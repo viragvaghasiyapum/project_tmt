@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
+            fx:controller="app.ui.controllers.MainController">
+   
+   <!-- Top Header Bar -->
+   <top>
+      <HBox alignment="CENTER_LEFT" prefHeight="60.0" styleClass="header-bar" spacing="10.0">
+         <padding>
+            <Insets left="15.0" right="15.0" />
+         </padding>
+         <Button fx:id="menuToggleBtn" mnemonicParsing="false" onAction="#toggleSidebar" 
+                 prefHeight="40.0" prefWidth="40.0" styleClass="menu-toggle-btn" text="☰" />
+         <Label styleClass="app-title" text="Thesis Management Tool">
+            <font>
+               <Font name="System Bold" size="18.0" />
+            </font>
+         </Label>
+         <Region HBox.hgrow="ALWAYS" />
+         <Label fx:id="currentUserLabel" text="User: Guest" styleClass="user-label">
+            <padding>
+               <Insets right="15.0" />
+            </padding>
+         </Label>
+         <Button mnemonicParsing="false" styleClass="header-btn" text="Settings" />
+         <Button mnemonicParsing="false" styleClass="header-btn" text="Help" />
+         <Button fx:id="logoutBtn" mnemonicParsing="false" onAction="#handleLogout" styleClass="logout-btn" text="Logout" />
+      </HBox>
+   </top>
+   
+   <!-- Left Sidebar -->
+   <left>
+      <VBox fx:id="sidebar" prefWidth="250.0" styleClass="sidebar">
+         <padding>
+            <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+         </padding>
+         
+         <!-- Navigation Menu -->
+         <Label styleClass="sidebar-section-title" text="NAVIGATION">
+            <padding>
+               <Insets bottom="10.0" left="5.0" top="20.0" />
+            </padding>
+         </Label>
+         
+         <Button fx:id="dashboardBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showDashboard" prefHeight="40.0" 
+                 styleClass="sidebar-btn, sidebar-btn-active" text="📊 Dashboard" />
+         
+         <Button fx:id="thesisGridBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showThesisGrid" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="📚 Thesis Grid" />
+         
+         <Button fx:id="thesisTimelineBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showThesisTimeline" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="📅 Thesis Timeline" />
+         
+         <Separator>
+            <VBox.margin>
+               <Insets bottom="10.0" top="10.0" />
+            </VBox.margin>
+         </Separator>
+         
+         <Label styleClass="sidebar-section-title" text="ENTITY MANAGEMENT">
+            <padding>
+               <Insets bottom="10.0" left="5.0" top="10.0" />
+            </padding>
+         </Label>
+         
+         <Button fx:id="studentsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showStudents" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="👥 Students" />
+         
+         <Button fx:id="examinersBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showExaminers" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="👨‍🏫 Examiners" />
+         
+         <Separator>
+            <VBox.margin>
+               <Insets bottom="10.0" top="10.0" />
+            </VBox.margin>
+         </Separator>
+         
+         <Label styleClass="sidebar-section-title" text="DATA MANAGEMENT">
+            <padding>
+               <Insets bottom="10.0" left="5.0" top="10.0" />
+            </padding>
+         </Label>
+         
+         <Button fx:id="importExportBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showImportExport" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="💾 Import/Export" />
+         
+         <Button fx:id="reportsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showReports" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="📈 Reports" />
+         
+         <Separator>
+            <VBox.margin>
+               <Insets bottom="10.0" top="10.0" />
+            </VBox.margin>
+         </Separator>
+         
+         <Label styleClass="sidebar-section-title" text="CONFIGURATION">
+            <padding>
+               <Insets bottom="10.0" left="5.0" top="10.0" />
+            </padding>
+         </Label>
+         
+         <Button fx:id="settingsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showSettings" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="⚙️ Settings" />
+         
+         <Region VBox.vgrow="ALWAYS" />
+         
+
+      </VBox>
+   </left>
+   
+   <!-- Main Content Area -->
+   <center>
+      <VBox fx:id="contentArea" styleClass="content-area">
+         <padding>
+            <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+         </padding>
+         
+         <!-- Dashboard Content -->
+         <fx:include fx:id="dashboardContent" source="dashboard.fxml" />
+         
+         <!-- Thesis Grid Content (Initially Hidden) -->
+         <fx:include fx:id="thesisGridContent" source="thesis-grid.fxml" visible="false" managed="false" />
+         
+         <!-- Timeline Content (Initially Hidden) -->
+         <fx:include fx:id="timelineContent" source="timeline.fxml" visible="false" managed="false" />
+         
+         <!-- Settings Content (Initially Hidden) -->
+         <fx:include fx:id="settingsContent" source="settings.fxml" visible="false" managed="false" />
+         
+         <!-- Table Content (Initially Hidden) -->
+         <VBox fx:id="tableContent" visible="false" managed="false" VBox.vgrow="ALWAYS">
+            <!-- Content Header -->
+            <HBox alignment="CENTER_LEFT" spacing="15.0">
+               <VBox.margin>
+                  <Insets bottom="20.0" />
+               </VBox.margin>
+               <Label fx:id="contentTitle" styleClass="content-title" text="Thesis Grid">
+                  <font>
+                     <Font name="System Bold" size="24.0" />
+                  </font>
+               </Label>
+               <Region HBox.hgrow="ALWAYS" />
+               <TextField fx:id="searchField" promptText="Search theses..." prefWidth="250.0" styleClass="search-field" />
+               <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
+                       styleClass="primary-btn" text="+ Add Thesis" />
+            </HBox>
+            
+            <!-- Main Table -->
+            <TableView fx:id="tableView" VBox.vgrow="ALWAYS" styleClass="main-table">
+               <columns>
+                  <TableColumn fx:id="colStudent" prefWidth="200.0" text="Student Name" />
+                  <TableColumn fx:id="colStudentId" prefWidth="120.0" text="Student ID" />
+                  <TableColumn fx:id="colTopic" prefWidth="300.0" text="Thesis Topic" />
+                  <TableColumn fx:id="colSupervisor" prefWidth="150.0" text="Supervisor" />
+                  <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
+                  <TableColumn fx:id="colStatus" prefWidth="100.0" text="Status" />
+                  <TableColumn fx:id="colActions" prefWidth="120.0" text="Actions" />
+               </columns>
+            </TableView>
+         </VBox>
+      </VBox>
+   </center>
+   
+   <!-- Status Bar -->
+   <bottom>
+      <HBox alignment="CENTER_LEFT" prefHeight="30.0" styleClass="status-bar" spacing="10.0">
+         <padding>
+            <Insets left="15.0" right="15.0" />
+         </padding>
+         <Label fx:id="statusLabel" text="Ready" />
+         <Region HBox.hgrow="ALWAYS" />
+         <Label fx:id="recordCountLabel" text="0 records" />
+      </HBox>
+   </bottom>
+</BorderPane>

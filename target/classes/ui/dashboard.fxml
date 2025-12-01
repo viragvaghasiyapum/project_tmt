@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<VBox xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
+      fx:controller="app.ui.controllers.DashboardController" spacing="20.0">
+   
+   <!-- Dashboard Header -->
+   <HBox alignment="CENTER_LEFT" spacing="15.0">
+      <Label styleClass="content-title" text="Dashboard">
+         <font>
+            <Font name="System Bold" size="24.0" />
+         </font>
+      </Label>
+      <Region HBox.hgrow="ALWAYS" />
+      <Button mnemonicParsing="false" onAction="#refreshDashboard" 
+              styleClass="header-btn-secondary" text="🔄 Refresh" />
+   </HBox>
+   
+   <!-- Statistics Tiles Row 1 - Responsive Grid -->
+   <HBox spacing="20.0" VBox.vgrow="NEVER">
+      <!-- Thesis Completed Tile -->
+      <VBox styleClass="dashboard-tile, tile-completed" spacing="10.0" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label styleClass="tile-icon" text="✅" />
+            <Label styleClass="tile-title" text="Completed" />
+         </HBox>
+         <Label fx:id="completedCount" styleClass="tile-number" text="12" />
+         <Label styleClass="tile-subtitle" text="Theses Completed" />
+      </VBox>
+      
+      <!-- Thesis In Progress Tile -->
+      <VBox styleClass="dashboard-tile, tile-in-progress" spacing="10.0" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label styleClass="tile-icon" text="⚡" />
+            <Label styleClass="tile-title" text="In Progress" />
+         </HBox>
+         <Label fx:id="inProgressCount" styleClass="tile-number" text="8" />
+         <Label styleClass="tile-subtitle" text="Theses Active" />
+      </VBox>
+      
+      <!-- Thesis In Review Tile -->
+      <VBox styleClass="dashboard-tile, tile-in-review" spacing="10.0" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label styleClass="tile-icon" text="📋" />
+            <Label styleClass="tile-title" text="In Review" />
+         </HBox>
+         <Label fx:id="inReviewCount" styleClass="tile-number" text="5" />
+         <Label styleClass="tile-subtitle" text="Theses Under Review" />
+      </VBox>
+   </HBox>
+   
+   <!-- Statistics Tiles Row 2 -->
+   <HBox spacing="20.0" VBox.vgrow="ALWAYS">
+      <!-- Approaching Deadline Tile -->
+      <VBox styleClass="dashboard-tile, tile-deadline" spacing="10.0" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label styleClass="tile-icon" text="⏰" />
+            <Label styleClass="tile-title" text="Approaching Deadlines" />
+         </HBox>
+         <VBox fx:id="deadlinesList" spacing="8.0" VBox.vgrow="ALWAYS">
+            <padding>
+               <Insets bottom="5.0" top="5.0" />
+            </padding>
+            <!-- Deadline items will be added programmatically (max 5) -->
+         </VBox>
+         <Button fx:id="showMoreDeadlinesBtn" mnemonicParsing="false" onAction="#showMoreDeadlines" 
+                 styleClass="show-more-btn" text="Show more..." visible="false" />
+      </VBox>
+      
+      <!-- Students Undertaken Thesis Tile -->
+      <VBox styleClass="dashboard-tile, tile-students" spacing="10.0" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label styleClass="tile-icon" text="🎓" />
+            <Label styleClass="tile-title" text="Students" />
+         </HBox>
+         
+         <VBox spacing="15.0" VBox.vgrow="ALWAYS">
+            <!-- BSc Students -->
+            <VBox spacing="5.0">
+               <Label styleClass="student-type-title" text="Bachelor (BSc)" />
+               <HBox alignment="CENTER_LEFT" spacing="10.0">
+                  <Label fx:id="bscCount" styleClass="student-count" text="15" />
+                  <Label styleClass="student-label" text="students" />
+               </HBox>
+            </VBox>
+            
+            <!-- MSc Students -->
+            <VBox spacing="5.0">
+               <Label styleClass="student-type-title" text="Master (MSc)" />
+               <HBox alignment="CENTER_LEFT" spacing="10.0">
+                  <Label fx:id="mscCount" styleClass="student-count" text="10" />
+                  <Label styleClass="student-label" text="students" />
+               </HBox>
+            </VBox>
+         </VBox>
+      </VBox>
+      
+      <!-- Upcoming Meetings Tile -->
+      <VBox styleClass="dashboard-tile, tile-meetings" spacing="10.0" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label styleClass="tile-icon" text="📅" />
+            <Label styleClass="tile-title" text="Upcoming Meetings" />
+         </HBox>
+         <VBox fx:id="meetingsList" spacing="8.0" VBox.vgrow="ALWAYS">
+            <padding>
+               <Insets bottom="5.0" top="5.0" />
+            </padding>
+            <!-- Meeting items will be added programmatically (max 5) -->
+         </VBox>
+         <Button fx:id="showMoreMeetingsBtn" mnemonicParsing="false" onAction="#showMoreMeetings" 
+                 styleClass="show-more-btn" text="Show more..." visible="false" />
+      </VBox>
+   </HBox>
+   
+   <!-- Quick Actions -->
+   <HBox alignment="CENTER_LEFT" spacing="15.0">
+      <VBox.margin>
+         <Insets top="10.0" />
+      </VBox.margin>
+      <Label styleClass="section-title" text="Quick Actions" />
+      <Region HBox.hgrow="ALWAYS" />
+      <Button mnemonicParsing="false" onAction="#quickAddThesis" 
+              styleClass="quick-action-btn" text="+ New Thesis" />
+      <Button mnemonicParsing="false" onAction="#quickAddStudent" 
+              styleClass="quick-action-btn" text="+ New Student" />
+      <Button mnemonicParsing="false" onAction="#quickScheduleMeeting" 
+              styleClass="quick-action-btn" text="📅 Schedule Meeting" />
+   </HBox>
+   
+</VBox>

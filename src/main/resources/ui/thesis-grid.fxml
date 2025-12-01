@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<VBox xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
+      fx:controller="app.ui.controllers.ThesisGridController" spacing="15.0">
+   
+   <!-- Grid Header -->
+   <HBox alignment="CENTER_LEFT" spacing="15.0">
+      <Label styleClass="content-title" text="Thesis Grid">
+         <font>
+            <Font name="System Bold" size="24.0" />
+         </font>
+      </Label>
+      <Region HBox.hgrow="ALWAYS" />
+      <Label fx:id="totalRecordsLabel" styleClass="records-info" text="0 records" />
+   </HBox>
+   
+   <!-- Search and Action Bar -->
+   <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="search-action-bar">
+      <padding>
+         <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+      </padding>
+      
+      <!-- Full Text Search -->
+      <HBox alignment="CENTER_LEFT" spacing="5.0" HBox.hgrow="ALWAYS">
+         <TextField fx:id="searchField" promptText="Search across all fields..." 
+                   styleClass="full-search-field" HBox.hgrow="ALWAYS" />
+         <Button fx:id="searchBtn" mnemonicParsing="false" onAction="#performSearch" 
+                 styleClass="search-btn" text="🔍" />
+         <Button fx:id="clearSearchBtn" mnemonicParsing="false" onAction="#clearSearch" 
+                 styleClass="clear-search-btn" text="✕" />
+      </HBox>
+      
+      <!-- Action Buttons -->
+      <HBox spacing="8.0" alignment="CENTER_RIGHT">
+         <!-- Bulk Actions Dropdown -->
+         <MenuButton fx:id="bulkActionsMenu" mnemonicParsing="false" styleClass="bulk-actions-btn" 
+                     text="Bulk Actions" disable="true">
+            <items>
+               <MenuItem fx:id="deleteSelectedMenuItem" mnemonicParsing="false" 
+                        onAction="#deleteSelected" text="🗑️ Delete Selected" />
+               <MenuItem fx:id="exportSelectedMenuItem" mnemonicParsing="false" 
+                        onAction="#exportSelected" text="📤 Export Selected" />
+               <MenuItem fx:id="markCompletedMenuItem" mnemonicParsing="false" 
+                        onAction="#markSelectedCompleted" text="✅ Mark as Completed" />
+            </items>
+         </MenuButton>
+         
+         <!-- Filters Button -->
+         <Button fx:id="filtersBtn" mnemonicParsing="false" onAction="#showFilters" 
+                 styleClass="filter-btn" text="🔧 Filters" />
+         
+         <!-- View Button -->
+         <Button fx:id="viewBtn" mnemonicParsing="false" onAction="#showViewOptions" 
+                 styleClass="view-btn" text="👁️ View" />
+         
+         <!-- Add New Button -->
+         <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
+                 styleClass="primary-btn" text="+ Add Thesis" />
+      </HBox>
+   </HBox>
+   
+   <!-- Active Filters Display -->
+   <HBox fx:id="activeFiltersContainer" spacing="5.0" visible="false" managed="false">
+      <Label styleClass="active-filters-label" text="Active Filters:" />
+      <ScrollPane fx:id="activeFiltersScroll" fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER">
+         <HBox fx:id="activeFiltersBox" spacing="5.0" />
+      </ScrollPane>
+      <Button fx:id="clearAllFiltersBtn" mnemonicParsing="false" onAction="#clearAllFilters" 
+              styleClass="clear-filters-btn" text="Clear All" />
+   </HBox>
+   
+   <!-- Main Table with ScrollPane for sticky column -->
+   <VBox VBox.vgrow="ALWAYS" styleClass="table-container">
+      <HBox VBox.vgrow="ALWAYS">
+         <!-- Sticky Checkbox Column -->
+         <VBox styleClass="sticky-column" prefWidth="50.0">
+            <!-- Sticky Header -->
+            <HBox alignment="CENTER" prefHeight="40.0" styleClass="sticky-header">
+               <CheckBox fx:id="selectAllCheckbox" onAction="#toggleSelectAll" />
+            </HBox>
+            
+            <!-- Sticky Column Content -->
+            <ScrollPane fx:id="stickyScrollPane" fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="NEVER">
+               <VBox fx:id="checkboxColumn" spacing="0.0" />
+            </ScrollPane>
+         </VBox>
+         
+         <!-- Main Table -->
+         <TableView fx:id="tableView" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS" styleClass="main-table">
+            <columns>
+               <TableColumn fx:id="colThesisId" prefWidth="100.0" text="Thesis ID" />
+               <TableColumn fx:id="colStudent" prefWidth="180.0" text="Student Name" />
+               <TableColumn fx:id="colStudentId" prefWidth="100.0" text="Student ID" />
+               <TableColumn fx:id="colTopic" prefWidth="300.0" text="Thesis Topic" />
+               <TableColumn fx:id="colSupervisor" prefWidth="150.0" text="Supervisor" />
+               <TableColumn fx:id="colExaminer" prefWidth="150.0" text="Examiner" />
+               <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
+               <TableColumn fx:id="colDeadline" prefWidth="120.0" text="Deadline" />
+               <TableColumn fx:id="colStatus" prefWidth="100.0" text="Status" />
+               <TableColumn fx:id="colProgress" prefWidth="80.0" text="Progress" />
+               <TableColumn fx:id="colGrade" prefWidth="80.0" text="Grade" />
+               <TableColumn fx:id="colActions" prefWidth="120.0" text="Actions" />
+            </columns>
+         </TableView>
+      </HBox>
+   </VBox>
+   
+   <!-- Pagination Controls -->
+   <HBox alignment="CENTER" spacing="15.0" styleClass="pagination-bar">
+      <padding>
+         <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+      </padding>
+      
+      <!-- Records per page -->
+      <HBox alignment="CENTER_LEFT" spacing="5.0">
+         <Label styleClass="pagination-label" text="Show:" />
+         <ComboBox fx:id="recordsPerPageCombo" styleClass="records-combo" value="25" />
+         <Label styleClass="pagination-label" text="per page" />
+      </HBox>
+      
+      <Region HBox.hgrow="ALWAYS" />
+      
+      <!-- Page Info -->
+      <Label fx:id="pageInfoLabel" styleClass="page-info" text="Page 1 of 1" />
+      
+      <Region HBox.hgrow="ALWAYS" />
+      
+      <!-- Pagination Buttons -->
+      <HBox spacing="5.0" alignment="CENTER">
+         <Button fx:id="firstPageBtn" mnemonicParsing="false" onAction="#goToFirstPage" 
+                 styleClass="pagination-btn" text="⏮️" />
+         <Button fx:id="prevPageBtn" mnemonicParsing="false" onAction="#goToPreviousPage" 
+                 styleClass="pagination-btn" text="◀️" />
+         
+         <HBox fx:id="pageNumbersContainer" spacing="2.0" alignment="CENTER" />
+         
+         <Button fx:id="nextPageBtn" mnemonicParsing="false" onAction="#goToNextPage" 
+                 styleClass="pagination-btn" text="▶️" />
+         <Button fx:id="lastPageBtn" mnemonicParsing="false" onAction="#goToLastPage" 
+                 styleClass="pagination-btn" text="⏭️" />
+      </HBox>
+      
+      <!-- Selected Items Info -->
+      <HBox alignment="CENTER_RIGHT" spacing="5.0">
+         <Label fx:id="selectedItemsLabel" styleClass="selected-info" text="0 selected" />
+      </HBox>
+   </HBox>
+   
+</VBox>

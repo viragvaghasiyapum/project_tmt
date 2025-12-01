@@ -1,0 +1,387 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="app.ui.controllers.SettingsController"
+            styleClass="settings-container">
+    
+    <!-- Top: Header -->
+    <top>
+        <VBox styleClass="settings-header">
+            <HBox alignment="CENTER_LEFT" spacing="15">
+                <Label text="⚙️ Settings" styleClass="settings-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="saveBtn" text="Save Changes" styleClass="save-settings-btn" onAction="#handleSave"/>
+                <Button fx:id="resetBtn" text="Reset to Defaults" styleClass="reset-settings-btn" onAction="#handleReset"/>
+                <padding>
+                    <Insets top="20" bottom="20" left="20" right="20"/>
+                </padding>
+            </HBox>
+            <Separator/>
+        </VBox>
+    </top>
+    
+    <!-- Center: Tab Pane -->
+    <center>
+        <TabPane fx:id="settingsTabPane" tabClosingPolicy="UNAVAILABLE" styleClass="settings-tab-pane">
+            
+            <!-- General Settings Tab -->
+            <Tab text="General" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Application Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Application Settings" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Application Language:" minWidth="200"/>
+                                <ComboBox fx:id="languageCombo" prefWidth="200">
+                                </ComboBox>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Theme:" minWidth="200"/>
+                                <ComboBox fx:id="themeCombo" prefWidth="200">
+                                </ComboBox>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Date Format:" minWidth="200"/>
+                                <ComboBox fx:id="dateFormatCombo" prefWidth="200">
+                                </ComboBox>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Time Format:" minWidth="200"/>
+                                <ComboBox fx:id="timeFormatCombo" prefWidth="200">
+                                </ComboBox>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Display Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Display Settings" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="showNotificationsCheck" text="Show desktop notifications"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="showStatusBarCheck" text="Show status bar"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="compactViewCheck" text="Use compact view"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Items per page:" minWidth="200"/>
+                                <Spinner fx:id="itemsPerPageSpinner" prefWidth="150" editable="true"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- Cron/Automation Settings Tab -->
+            <Tab text="Automation" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Auto-Save Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Auto-Save Configuration" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="autoSaveCheck" text="Enable auto-save"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Auto-save interval (minutes):" minWidth="250"/>
+                                <Spinner fx:id="autoSaveIntervalSpinner" prefWidth="150" editable="true"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Backup Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Automated Backups" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="autoBackupCheck" text="Enable automated backups"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Backup frequency:" minWidth="250"/>
+                                <ComboBox fx:id="backupFrequencyCombo" prefWidth="200">
+                                </ComboBox>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Backup time:" minWidth="250"/>
+                                <TextField fx:id="backupTimeField" promptText="HH:MM" prefWidth="150"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Backup location:" minWidth="250"/>
+                                <TextField fx:id="backupLocationField" prefWidth="300"/>
+                                <Button text="Browse..." onAction="#handleBrowseBackupLocation"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Keep backups for (days):" minWidth="250"/>
+                                <Spinner fx:id="backupRetentionSpinner" prefWidth="150" editable="true"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Reminder Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Reminders &amp; Notifications" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="meetingRemindersCheck" text="Send meeting reminders"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Remind before (minutes):" minWidth="250"/>
+                                <Spinner fx:id="reminderMinutesSpinner" prefWidth="150" editable="true"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="deadlineRemindersCheck" text="Send deadline reminders"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- Templates Tab -->
+            <Tab text="Templates" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Email Templates -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Email Templates" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <VBox spacing="10">
+                                <Label text="Meeting Invitation Template:" styleClass="subsection-label"/>
+                                <TextArea fx:id="meetingInviteTemplate" prefRowCount="4" wrapText="true" 
+                                         promptText="Enter meeting invitation template..."/>
+                            </VBox>
+                            
+                            <VBox spacing="10">
+                                <Label text="Meeting Reminder Template:" styleClass="subsection-label"/>
+                                <TextArea fx:id="meetingReminderTemplate" prefRowCount="4" wrapText="true" 
+                                         promptText="Enter meeting reminder template..."/>
+                            </VBox>
+                            
+                            <VBox spacing="10">
+                                <Label text="Thesis Submission Reminder:" styleClass="subsection-label"/>
+                                <TextArea fx:id="thesisReminderTemplate" prefRowCount="4" wrapText="true" 
+                                         promptText="Enter thesis reminder template..."/>
+                            </VBox>
+                        </VBox>
+                        
+                        <!-- Document Templates -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Document Templates" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Default thesis template:" minWidth="250"/>
+                                <TextField fx:id="thesisTemplateField" prefWidth="300"/>
+                                <Button text="Browse..." onAction="#handleBrowseThesisTemplate"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Report template:" minWidth="250"/>
+                                <TextField fx:id="reportTemplateField" prefWidth="300"/>
+                                <Button text="Browse..." onAction="#handleBrowseReportTemplate"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Certificate template:" minWidth="250"/>
+                                <TextField fx:id="certificateTemplateField" prefWidth="300"/>
+                                <Button text="Browse..." onAction="#handleBrowseCertificateTemplate"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Variable Reference -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Available Variables for Templates" styleClass="section-title"/>
+                            <Separator/>
+                            <Label text="You can use the following variables in your templates:" styleClass="help-text"/>
+                            <VBox spacing="5" styleClass="variables-list">
+                                <Label text="• {student_name} - Student's full name" styleClass="variable-item"/>
+                                <Label text="• {student_id} - Student ID number" styleClass="variable-item"/>
+                                <Label text="• {thesis_title} - Thesis title" styleClass="variable-item"/>
+                                <Label text="• {supervisor_name} - Supervisor's name" styleClass="variable-item"/>
+                                <Label text="• {meeting_date} - Meeting date" styleClass="variable-item"/>
+                                <Label text="• {meeting_time} - Meeting time" styleClass="variable-item"/>
+                                <Label text="• {meeting_location} - Meeting location" styleClass="variable-item"/>
+                                <Label text="• {deadline} - Submission deadline" styleClass="variable-item"/>
+                            </VBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- Database Tab -->
+            <Tab text="Database" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Database Connection -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Database Connection" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Host:" minWidth="150"/>
+                                <TextField fx:id="dbHostField" prefWidth="300" promptText="localhost"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Port:" minWidth="150"/>
+                                <TextField fx:id="dbPortField" prefWidth="150" promptText="3306"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Database Name:" minWidth="150"/>
+                                <TextField fx:id="dbNameField" prefWidth="300" promptText="thesis_db"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Username:" minWidth="150"/>
+                                <TextField fx:id="dbUsernameField" prefWidth="300" promptText="root"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Password:" minWidth="150"/>
+                                <PasswordField fx:id="dbPasswordField" prefWidth="300"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Button text="Test Connection" styleClass="test-connection-btn" onAction="#handleTestConnection"/>
+                                <Label fx:id="connectionStatusLabel" text="" styleClass="connection-status"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Database Maintenance -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Database Maintenance" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Button text="Optimize Database" styleClass="maintenance-btn" onAction="#handleOptimizeDatabase"/>
+                                <Label text="Optimize database tables for better performance" styleClass="help-text"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Button text="Clean Old Records" styleClass="maintenance-btn" onAction="#handleCleanRecords"/>
+                                <Label text="Remove old backup and temporary records" styleClass="help-text"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Button text="Export Database" styleClass="maintenance-btn" onAction="#handleExportDatabase"/>
+                                <Label text="Export database to SQL file" styleClass="help-text"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- Notifications Tab -->
+            <Tab text="Notifications" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Email Notifications -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Email Notifications" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="emailNotificationsCheck" text="Enable email notifications"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="SMTP Server:" minWidth="150"/>
+                                <TextField fx:id="smtpServerField" prefWidth="300" promptText="smtp.gmail.com"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="SMTP Port:" minWidth="150"/>
+                                <TextField fx:id="smtpPortField" prefWidth="150" promptText="587"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Email Address:" minWidth="150"/>
+                                <TextField fx:id="emailAddressField" prefWidth="300" promptText="your@email.com"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Email Password:" minWidth="150"/>
+                                <PasswordField fx:id="emailPasswordField" prefWidth="300"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="useSSLCheck" text="Use SSL/TLS"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Notification Preferences -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Notification Preferences" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyNewThesisCheck" text="Notify on new thesis submission"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyMeetingScheduledCheck" text="Notify when meeting is scheduled"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyStatusChangeCheck" text="Notify on thesis status change"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyDeadlineApproachingCheck" text="Notify when deadline is approaching"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+        </TabPane>
+    </center>
+    
+</BorderPane>
