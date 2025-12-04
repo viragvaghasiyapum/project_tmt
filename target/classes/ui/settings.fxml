@@ -154,10 +154,6 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="meetingRemindersCheck" text="Send meeting reminders"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Remind before (minutes):" minWidth="250"/>
                                 <Spinner fx:id="reminderMinutesSpinner" prefWidth="150" editable="true"/>
                             </HBox>
@@ -184,18 +180,6 @@
                             <Separator/>
                             
                             <VBox spacing="10">
-                                <Label text="Meeting Invitation Template:" styleClass="subsection-label"/>
-                                <TextArea fx:id="meetingInviteTemplate" prefRowCount="4" wrapText="true" 
-                                         promptText="Enter meeting invitation template..."/>
-                            </VBox>
-                            
-                            <VBox spacing="10">
-                                <Label text="Meeting Reminder Template:" styleClass="subsection-label"/>
-                                <TextArea fx:id="meetingReminderTemplate" prefRowCount="4" wrapText="true" 
-                                         promptText="Enter meeting reminder template..."/>
-                            </VBox>
-                            
-                            <VBox spacing="10">
                                 <Label text="Thesis Submission Reminder:" styleClass="subsection-label"/>
                                 <TextArea fx:id="thesisReminderTemplate" prefRowCount="4" wrapText="true" 
                                          promptText="Enter thesis reminder template..."/>
@@ -211,12 +195,6 @@
                                 <Label text="Default thesis template:" minWidth="250"/>
                                 <TextField fx:id="thesisTemplateField" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseThesisTemplate"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Report template:" minWidth="250"/>
-                                <TextField fx:id="reportTemplateField" prefWidth="300"/>
-                                <Button text="Browse..." onAction="#handleBrowseReportTemplate"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
@@ -236,9 +214,6 @@
                                 <Label text="• {student_id} - Student ID number" styleClass="variable-item"/>
                                 <Label text="• {thesis_title} - Thesis title" styleClass="variable-item"/>
                                 <Label text="• {supervisor_name} - Supervisor's name" styleClass="variable-item"/>
-                                <Label text="• {meeting_date} - Meeting date" styleClass="variable-item"/>
-                                <Label text="• {meeting_time} - Meeting time" styleClass="variable-item"/>
-                                <Label text="• {meeting_location} - Meeting location" styleClass="variable-item"/>
                                 <Label text="• {deadline} - Submission deadline" styleClass="variable-item"/>
                             </VBox>
                         </VBox>
@@ -363,10 +338,6 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <CheckBox fx:id="notifyNewThesisCheck" text="Notify on new thesis submission"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyMeetingScheduledCheck" text="Notify when meeting is scheduled"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">

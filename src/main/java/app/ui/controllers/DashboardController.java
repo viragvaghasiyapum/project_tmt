@@ -19,20 +19,15 @@ public class DashboardController {
     @FXML private Label bscCount;
     @FXML private Label mscCount;
     @FXML private VBox deadlinesList;
-    @FXML private VBox meetingsList;
     @FXML private Button showMoreDeadlinesBtn;
-    @FXML private Button showMoreMeetingsBtn;
     
     private List<DeadlineItem> allDeadlines;
-    private List<MeetingItem> allMeetings;
     private boolean showingAllDeadlines = false;
-    private boolean showingAllMeetings = false;
     private final int MAX_VISIBLE_ITEMS = 5;
     
     public void initialize() {
         loadDashboardData();
         populateDeadlines();
-        populateMeetings();
     }
     
     private void loadDashboardData() {
@@ -60,22 +55,6 @@ public class DashboardController {
         updateDeadlinesDisplay();
     }
     
-    private void populateMeetings() {
-        // Sample meeting data - extended list
-        allMeetings = Arrays.asList(
-            new MeetingItem(LocalDate.now().plusDays(1), 3),
-            new MeetingItem(LocalDate.now().plusDays(2), 1),
-            new MeetingItem(LocalDate.now().plusDays(5), 2),
-            new MeetingItem(LocalDate.now().plusDays(8), 4),
-            new MeetingItem(LocalDate.now().plusDays(10), 2),
-            new MeetingItem(LocalDate.now().plusDays(12), 1),
-            new MeetingItem(LocalDate.now().plusDays(15), 3),
-            new MeetingItem(LocalDate.now().plusDays(18), 2)
-        );
-        
-        updateMeetingsDisplay();
-    }
-    
     private void updateDeadlinesDisplay() {
         deadlinesList.getChildren().clear();
         
@@ -88,20 +67,6 @@ public class DashboardController {
         // Show/hide the "Show more" button
         showMoreDeadlinesBtn.setVisible(allDeadlines.size() > MAX_VISIBLE_ITEMS);
         showMoreDeadlinesBtn.setText(showingAllDeadlines ? "Show less..." : "Show more...");
-    }
-    
-    private void updateMeetingsDisplay() {
-        meetingsList.getChildren().clear();
-        
-        int itemsToShow = showingAllMeetings ? allMeetings.size() : Math.min(MAX_VISIBLE_ITEMS, allMeetings.size());
-        
-        for (int i = 0; i < itemsToShow; i++) {
-            meetingsList.getChildren().add(createMeetingItem(allMeetings.get(i)));
-        }
-        
-        // Show/hide the "Show more" button
-        showMoreMeetingsBtn.setVisible(allMeetings.size() > MAX_VISIBLE_ITEMS);
-        showMoreMeetingsBtn.setText(showingAllMeetings ? "Show less..." : "Show more...");
     }
     
     private HBox createDeadlineItem(DeadlineItem deadline) {
@@ -142,31 +107,10 @@ public class DashboardController {
         return item;
     }
     
-    private HBox createMeetingItem(MeetingItem meeting) {
-        HBox item = new HBox(10);
-        item.getStyleClass().add("meeting-item");
-        item.setPadding(new Insets(8, 0, 8, 0));
-        
-        Label date = new Label(meeting.getDate().format(DateTimeFormatter.ofPattern("MMM dd")));
-        date.getStyleClass().add("meeting-date");
-        date.setMinWidth(50);
-        
-        Label dayOfWeek = new Label(meeting.getDate().getDayOfWeek().toString().substring(0, 3));
-        dayOfWeek.getStyleClass().add("meeting-day");
-        
-        Label count = new Label(meeting.getMeetingCount() + " meeting" + (meeting.getMeetingCount() != 1 ? "s" : ""));
-        count.getStyleClass().add("meeting-count");
-        
-        item.getChildren().addAll(date, dayOfWeek, count);
-        
-        return item;
-    }
-    
     @FXML
     private void refreshDashboard() {
         loadDashboardData();
         populateDeadlines();
-        populateMeetings();
     }
     
     @FXML
@@ -176,27 +120,9 @@ public class DashboardController {
     }
     
     @FXML
-    private void showMoreMeetings() {
-        showingAllMeetings = !showingAllMeetings;
-        updateMeetingsDisplay();
-    }
-    
-    @FXML
     private void quickAddThesis() {
         // TODO: Open quick add thesis dialog
         System.out.println("Quick add thesis clicked");
-    }
-    
-    @FXML
-    private void quickAddStudent() {
-        // TODO: Open quick add student dialog
-        System.out.println("Quick add student clicked");
-    }
-    
-    @FXML
-    private void quickScheduleMeeting() {
-        // TODO: Open schedule meeting dialog
-        System.out.println("Schedule meeting clicked");
     }
     
     // Helper classes for data
@@ -214,18 +140,5 @@ public class DashboardController {
         public String getThesisId() { return thesisId; }
         public String getTitle() { return title; }
         public LocalDate getDeadline() { return deadline; }
-    }
-    
-    private static class MeetingItem {
-        private final LocalDate date;
-        private final int meetingCount;
-        
-        public MeetingItem(LocalDate date, int meetingCount) {
-            this.date = date;
-            this.meetingCount = meetingCount;
-        }
-        
-        public LocalDate getDate() { return date; }
-        public int getMeetingCount() { return meetingCount; }
     }
 }

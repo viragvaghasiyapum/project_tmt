@@ -113,25 +113,6 @@
             </VBox>
          </VBox>
       </VBox>
-      
-      <!-- Upcoming Meetings Tile -->
-      <VBox styleClass="dashboard-tile, tile-meetings" spacing="10.0" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS">
-         <padding>
-            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
-         </padding>
-         <HBox alignment="CENTER_LEFT" spacing="10.0">
-            <Label styleClass="tile-icon" text="📅" />
-            <Label styleClass="tile-title" text="Upcoming Meetings" />
-         </HBox>
-         <VBox fx:id="meetingsList" spacing="8.0" VBox.vgrow="ALWAYS">
-            <padding>
-               <Insets bottom="5.0" top="5.0" />
-            </padding>
-            <!-- Meeting items will be added programmatically (max 5) -->
-         </VBox>
-         <Button fx:id="showMoreMeetingsBtn" mnemonicParsing="false" onAction="#showMoreMeetings" 
-                 styleClass="show-more-btn" text="Show more..." visible="false" />
-      </VBox>
    </HBox>
    
    <!-- Quick Actions -->
@@ -143,10 +124,6 @@
       <Region HBox.hgrow="ALWAYS" />
       <Button mnemonicParsing="false" onAction="#quickAddThesis" 
               styleClass="quick-action-btn" text="+ New Thesis" />
-      <Button mnemonicParsing="false" onAction="#quickAddStudent" 
-              styleClass="quick-action-btn" text="+ New Student" />
-      <Button mnemonicParsing="false" onAction="#quickScheduleMeeting" 
-              styleClass="quick-action-btn" text="📅 Schedule Meeting" />
    </HBox>
    
 </VBox>

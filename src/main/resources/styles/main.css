@@ -1672,3 +1672,54 @@
 .logout-btn:hover {
     -fx-background-color: #c0392b;
 }
+
+/* ===== QR Scanner Status Indicator ===== */
+.scanner-status-box {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+    -fx-background-radius: 5;
+    -fx-padding: 5 10 5 10;
+}
+
+.scanner-label {
+    -fx-text-fill: #ecf0f1;
+    -fx-font-size: 13px;
+    -fx-font-weight: normal;
+}
+
+/* Scanner Status - Disconnected */
+.scanner-status-disconnected {
+    -fx-text-fill: #e74c3c;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+/* Scanner Status - Connected */
+.scanner-status-connected {
+    -fx-text-fill: #27ae60;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+/* Scanner Status - Scanning/Ready */
+.scanner-status-scanning {
+    -fx-text-fill: #f39c12;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.scanner-btn {
+    -fx-background-color: #3498db;
+    -fx-text-fill: white;
+    -fx-background-radius: 4;
+    -fx-padding: 5 12 5 12;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
+
+.scanner-btn:hover {
+    -fx-background-color: #2980b9;
+}
+
+.scanner-btn:pressed {
+    -fx-background-color: #21618c;
+}

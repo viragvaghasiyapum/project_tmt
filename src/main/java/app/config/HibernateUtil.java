@@ -8,17 +8,16 @@ public class HibernateUtil {
     private static final SessionFactory sessionFactory;
 
     static {
-        // Database connection disabled - using sample data only
-        sessionFactory = null;
-        /*
         try {
             Configuration config = new Configuration();
             config.configure();
             sessionFactory = config.buildSessionFactory();
+            System.out.println("✅ H2 Database initialized successfully");
         } catch (Throwable ex) {
+            System.err.println("❌ Failed to initialize H2 Database: " + ex.getMessage());
+            ex.printStackTrace();
             throw new ExceptionInInitializerError(ex);
         }
-        */
     }
 
     public static SessionFactory getSessionFactory() {

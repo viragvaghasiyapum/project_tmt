@@ -26,16 +26,12 @@ public class SettingsController {
     @FXML private TextField backupTimeField;
     @FXML private TextField backupLocationField;
     @FXML private Spinner<Integer> backupRetentionSpinner;
-    @FXML private CheckBox meetingRemindersCheck;
     @FXML private Spinner<Integer> reminderMinutesSpinner;
     @FXML private CheckBox deadlineRemindersCheck;
     
     // Templates
-    @FXML private TextArea meetingInviteTemplate;
-    @FXML private TextArea meetingReminderTemplate;
     @FXML private TextArea thesisReminderTemplate;
     @FXML private TextField thesisTemplateField;
-    @FXML private TextField reportTemplateField;
     @FXML private TextField certificateTemplateField;
     
     // Database Settings
@@ -54,7 +50,6 @@ public class SettingsController {
     @FXML private PasswordField emailPasswordField;
     @FXML private CheckBox useSSLCheck;
     @FXML private CheckBox notifyNewThesisCheck;
-    @FXML private CheckBox notifyMeetingScheduledCheck;
     @FXML private CheckBox notifyStatusChangeCheck;
     @FXML private CheckBox notifyDeadlineApproachingCheck;
     
@@ -101,12 +96,9 @@ public class SettingsController {
         autoBackupCheck.setSelected(false);
         backupFrequencyCombo.setValue("Daily");
         backupTimeField.setText("02:00");
-        meetingRemindersCheck.setSelected(true);
         deadlineRemindersCheck.setSelected(true);
         
         // Templates - Set default templates
-        meetingInviteTemplate.setText("Dear {student_name},\n\nYou are invited to a meeting on {meeting_date} at {meeting_time}.\nLocation: {meeting_location}\n\nRegards,\n{supervisor_name}");
-        meetingReminderTemplate.setText("Reminder: Meeting scheduled for {meeting_date} at {meeting_time}.\nLocation: {meeting_location}");
         thesisReminderTemplate.setText("Dear {student_name},\n\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\nPlease ensure timely submission.");
         
         // Database Settings - Load from config
@@ -121,7 +113,6 @@ public class SettingsController {
         smtpPortField.setText("587");
         useSSLCheck.setSelected(true);
         notifyNewThesisCheck.setSelected(true);
-        notifyMeetingScheduledCheck.setSelected(true);
         notifyStatusChangeCheck.setSelected(true);
         notifyDeadlineApproachingCheck.setSelected(true);
     }
@@ -142,11 +133,6 @@ public class SettingsController {
             backupTimeField.setDisable(!newVal);
             backupLocationField.setDisable(!newVal);
             backupRetentionSpinner.setDisable(!newVal);
-        });
-        
-        reminderMinutesSpinner.setDisable(!meetingRemindersCheck.isSelected());
-        meetingRemindersCheck.selectedProperty().addListener((obs, old, newVal) -> {
-            reminderMinutesSpinner.setDisable(!newVal);
         });
         
         // Email notification fields
@@ -211,11 +197,6 @@ public class SettingsController {
     @FXML
     private void handleBrowseThesisTemplate() {
         browseForFile(thesisTemplateField, "Select Thesis Template");
-    }
-    
-    @FXML
-    private void handleBrowseReportTemplate() {
-        browseForFile(reportTemplateField, "Select Report Template");
     }
     
     @FXML

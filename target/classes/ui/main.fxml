@@ -22,6 +22,16 @@
             </font>
          </Label>
          <Region HBox.hgrow="ALWAYS" />
+         
+         <!-- QR Scanner Status Indicator -->
+         <HBox alignment="CENTER" spacing="8" styleClass="scanner-status-box">
+            <Label text="🔍 Scanner:" styleClass="scanner-label"/>
+            <Label fx:id="scannerStatusLabel" text="Disconnected" styleClass="scanner-status-disconnected"/>
+            <Button fx:id="scannerConnectBtn" text="Connect" styleClass="scanner-btn" onAction="#handleScannerConnect"/>
+         </HBox>
+         
+         <Separator orientation="VERTICAL" prefHeight="30.0"/>
+         
          <Label fx:id="currentUserLabel" text="User: Guest" styleClass="user-label">
             <padding>
                <Insets right="15.0" />
@@ -55,30 +65,6 @@
                  mnemonicParsing="false" onAction="#showThesisGrid" prefHeight="40.0" 
                  styleClass="sidebar-btn" text="📚 Thesis Grid" />
          
-         <Button fx:id="thesisTimelineBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showThesisTimeline" prefHeight="40.0" 
-                 styleClass="sidebar-btn" text="📅 Thesis Timeline" />
-         
-         <Separator>
-            <VBox.margin>
-               <Insets bottom="10.0" top="10.0" />
-            </VBox.margin>
-         </Separator>
-         
-         <Label styleClass="sidebar-section-title" text="ENTITY MANAGEMENT">
-            <padding>
-               <Insets bottom="10.0" left="5.0" top="10.0" />
-            </padding>
-         </Label>
-         
-         <Button fx:id="studentsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showStudents" prefHeight="40.0" 
-                 styleClass="sidebar-btn" text="👥 Students" />
-         
-         <Button fx:id="examinersBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showExaminers" prefHeight="40.0" 
-                 styleClass="sidebar-btn" text="👨‍🏫 Examiners" />
-         
          <Separator>
             <VBox.margin>
                <Insets bottom="10.0" top="10.0" />
@@ -94,10 +80,6 @@
          <Button fx:id="importExportBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
                  mnemonicParsing="false" onAction="#showImportExport" prefHeight="40.0" 
                  styleClass="sidebar-btn" text="💾 Import/Export" />
-         
-         <Button fx:id="reportsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showReports" prefHeight="40.0" 
-                 styleClass="sidebar-btn" text="📈 Reports" />
          
          <Separator>
             <VBox.margin>
@@ -133,9 +115,6 @@
          
          <!-- Thesis Grid Content (Initially Hidden) -->
          <fx:include fx:id="thesisGridContent" source="thesis-grid.fxml" visible="false" managed="false" />
-         
-         <!-- Timeline Content (Initially Hidden) -->
-         <fx:include fx:id="timelineContent" source="timeline.fxml" visible="false" managed="false" />
          
          <!-- Settings Content (Initially Hidden) -->
          <fx:include fx:id="settingsContent" source="settings.fxml" visible="false" managed="false" />

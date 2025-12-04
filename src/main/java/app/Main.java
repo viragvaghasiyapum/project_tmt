@@ -22,7 +22,6 @@ public class Main extends Application {
         primaryStage.setResizable(false);
         primaryStage.show();
     }
-
     public static void main(String[] args) {
         launch(args);
     }
