@@ -1723,3 +1723,16 @@
 .scanner-btn:pressed {
     -fx-background-color: #21618c;
 }
+
+/* Hide sticky column - using table column checkboxes instead */
+.sticky-column {
+    -fx-pref-width: 0;
+    -fx-min-width: 0;
+    -fx-max-width: 0;
+}
+
+.sticky-header {
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+}

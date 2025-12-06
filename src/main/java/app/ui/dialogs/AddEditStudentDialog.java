@@ -1,205 +1,267 @@
 package app.ui.dialogs;
 
+import app.entities.Student;
+import app.services.StudentService;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
-// Data class for student information
-class StudentData {
-    private String name;
-    private String studentId;
-    private String email;
-    private String phone;
-    private String department;
-    private String program;
-    private LocalDate enrollmentDate;
-    private String notes;
+public class AddEditStudentDialog extends Dialog<Student> {
     
-    public StudentData(String name, String studentId, String email, String phone,
-                      String department, String program, LocalDate enrollmentDate, String notes) {
-        this.name = name;
-        this.studentId = studentId;
-        this.email = email;
-        this.phone = phone;
-        this.department = department;
-        this.program = program;
-        this.enrollmentDate = enrollmentDate;
-        this.notes = notes;
-    }
+    private StudentService studentService;
     
-    // Getters
-    public String getName() { return name; }
-    public String getStudentId() { return studentId; }
-    public String getEmail() { return email; }
-    public String getPhone() { return phone; }
-    public String getDepartment() { return department; }
-    public String getProgram() { return program; }
-    public LocalDate getEnrollmentDate() { return enrollmentDate; }
-    public String getNotes() { return notes; }
-}
-
-public class AddEditStudentDialog extends Dialog<StudentData> {
-    
-    private TextField nameField;
+    // Input fields
     private TextField studentIdField;
-    private TextField emailField;
+    private TextField nameField;
+    private TextField surnameField;
+    private TextField uniEmailField;
+    private TextField privateEmailField;
     private TextField phoneField;
-    private TextField departmentField;
-    private DatePicker enrollmentDatePicker;
-    private ComboBox<String> programComboBox;
-    private TextArea notesArea;
+    private TextField postalAddressField;
+    private DatePicker dobPicker;
+    private TextField birthPlaceField;
+    private TextField degreeField;
+    private TextField fieldOfStudyField;
+    private TextField examinationRegulationsField;
     
-    private StudentData existingStudent;
+    private Student existingStudent;
     private boolean isEditMode;
     
-    public AddEditStudentDialog(StudentData student) {
+    public AddEditStudentDialog(Student student) {
         this.existingStudent = student;
         this.isEditMode = student != null;
+        this.studentService = new StudentService();
         
         setTitle(isEditMode ? "Edit Student" : "Add New Student");
-        setHeaderText(isEditMode ? "Edit student information" : "Add a new student");
+        setHeaderText(isEditMode ? "Edit student details" : "Create a new student record");
         
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialogPane.setPrefWidth(600);
         
-        GridPane grid = createForm();
-        dialogPane.setContent(grid);
+        ScrollPane scrollPane = new ScrollPane();
+        scrollPane.setFitToWidth(true);
+        scrollPane.setPrefHeight(500);
         
+        VBox mainContent = createForm();
+        scrollPane.setContent(mainContent);
+        dialogPane.setContent(scrollPane);
+        
+        // Populate fields if editing
         if (isEditMode) {
             populateFields(student);
         }
         
+        // Convert the result when OK is clicked
         setResultConverter(dialogButton -> {
             if (dialogButton == ButtonType.OK) {
-                return createStudentFromFields();
+                if (validateFields()) {
+                    Student s = createStudentFromFields();
+                    if (s != null) {
+                        studentService.save(s);
+                        return s;
+                    }
+                }
             }
             return null;
         });
-        
-        Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
-        okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            if (!validateFields()) {
-                event.consume();
-            }
-        });
     }
     
-    private GridPane createForm() {
+    private VBox createForm() {
+        VBox mainBox = new VBox(15);
+        mainBox.setPadding(new Insets(20));
+        
         GridPane grid = new GridPane();
         grid.setHgap(10);
-        grid.setVgap(10);
-        grid.setPadding(new Insets(20, 150, 10, 10));
+        grid.setVgap(15);
         
         int row = 0;
-        
-        // Name
-        Label nameLabel = new Label("Full Name:*");
-        nameField = new TextField();
-        nameField.setPromptText("Enter student full name");
-        nameField.setPrefWidth(300);
-        grid.add(nameLabel, 0, row);
-        grid.add(nameField, 1, row++);
         
         // Student ID
         Label idLabel = new Label("Student ID:*");
         studentIdField = new TextField();
-        studentIdField.setPromptText("e.g., STU001");
+        studentIdField.setPromptText("Enter student ID (e.g., matriculation number)");
+        studentIdField.setPrefWidth(450);
         grid.add(idLabel, 0, row);
         grid.add(studentIdField, 1, row++);
         
-        // Email
-        Label emailLabel = new Label("Email:*");
-        emailField = new TextField();
-        emailField.setPromptText("student@university.edu");
-        grid.add(emailLabel, 0, row);
-        grid.add(emailField, 1, row++);
+        // Name
+        Label nameLabel = new Label("First Name:*");
+        nameField = new TextField();
+        nameField.setPromptText("Enter first name");
+        nameField.setPrefWidth(450);
+        grid.add(nameLabel, 0, row);
+        grid.add(nameField, 1, row++);
+        
+        // Surname
+        Label surnameLabel = new Label("Surname:*");
+        surnameField = new TextField();
+        surnameField.setPromptText("Enter surname");
+        surnameField.setPrefWidth(450);
+        grid.add(surnameLabel, 0, row);
+        grid.add(surnameField, 1, row++);
+        
+        // University Email
+        Label uniEmailLabel = new Label("University Email:*");
+        uniEmailField = new TextField();
+        uniEmailField.setPromptText("student@uni-marburg.de");
+        uniEmailField.setPrefWidth(450);
+        grid.add(uniEmailLabel, 0, row);
+        grid.add(uniEmailField, 1, row++);
+        
+        // Private Email
+        Label privateEmailLabel = new Label("Private Email:");
+        privateEmailField = new TextField();
+        privateEmailField.setPromptText("student@gmail.com");
+        privateEmailField.setPrefWidth(450);
+        grid.add(privateEmailLabel, 0, row);
+        grid.add(privateEmailField, 1, row++);
         
         // Phone
         Label phoneLabel = new Label("Phone:");
         phoneField = new TextField();
-        phoneField.setPromptText("+1 234 567 8900");
+        phoneField.setPromptText("+49 123 456789");
+        phoneField.setPrefWidth(450);
         grid.add(phoneLabel, 0, row);
         grid.add(phoneField, 1, row++);
         
-        // Department
-        Label deptLabel = new Label("Department:");
-        departmentField = new TextField();
-        departmentField.setPromptText("e.g., Computer Science");
-        grid.add(deptLabel, 0, row);
-        grid.add(departmentField, 1, row++);
+        // Postal Address
+        Label postalAddressLabel = new Label("Postal Address:");
+        postalAddressField = new TextField();
+        postalAddressField.setPromptText("Street, City, Postal Code");
+        postalAddressField.setPrefWidth(450);
+        grid.add(postalAddressLabel, 0, row);
+        grid.add(postalAddressField, 1, row++);
         
-        // Program
-        Label programLabel = new Label("Program:*");
-        programComboBox = new ComboBox<>();
-        programComboBox.getItems().addAll(
-            "Bachelor of Science (BSc)",
-            "Master of Science (MSc)",
-            "Doctor of Philosophy (PhD)",
-            "Master of Business Administration (MBA)"
-        );
-        programComboBox.setValue("Bachelor of Science (BSc)");
-        grid.add(programLabel, 0, row);
-        grid.add(programComboBox, 1, row++);
+        // Date of Birth
+        Label dobLabel = new Label("Date of Birth:*");
+        dobPicker = new DatePicker();
+        dobPicker.setPromptText("DD.MM.YYYY");
+        dobPicker.setPrefWidth(450);
+        grid.add(dobLabel, 0, row);
+        grid.add(dobPicker, 1, row++);
         
-        // Enrollment Date
-        Label enrollmentLabel = new Label("Enrollment Date:*");
-        enrollmentDatePicker = new DatePicker(LocalDate.now());
-        grid.add(enrollmentLabel, 0, row);
-        grid.add(enrollmentDatePicker, 1, row++);
+        // Birth Place
+        Label birthPlaceLabel = new Label("Birth Place:*");
+        birthPlaceField = new TextField();
+        birthPlaceField.setPromptText("City, Country");
+        birthPlaceField.setPrefWidth(450);
+        grid.add(birthPlaceLabel, 0, row);
+        grid.add(birthPlaceField, 1, row++);
         
-        // Notes
-        Label notesLabel = new Label("Notes:");
-        notesArea = new TextArea();
-        notesArea.setPromptText("Additional notes about the student");
-        notesArea.setPrefRowCount(3);
-        notesArea.setWrapText(true);
-        grid.add(notesLabel, 0, row);
-        grid.add(notesArea, 1, row++);
+        // Degree
+        Label degreeLabel = new Label("Degree:*");
+        degreeField = new TextField();
+        degreeField.setPromptText("e.g., Bachelor, Master, PhD");
+        degreeField.setPrefWidth(450);
+        grid.add(degreeLabel, 0, row);
+        grid.add(degreeField, 1, row++);
         
-        // Required fields note
-        Label noteLabel = new Label("* Required fields");
-        noteLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #e74c3c;");
-        grid.add(noteLabel, 1, row);
+        // Field of Study
+        Label fieldOfStudyLabel = new Label("Field of Study:*");
+        fieldOfStudyField = new TextField();
+        fieldOfStudyField.setPromptText("e.g., Computer Science, Mathematics");
+        fieldOfStudyField.setPrefWidth(450);
+        grid.add(fieldOfStudyLabel, 0, row);
+        grid.add(fieldOfStudyField, 1, row++);
         
-        return grid;
+        // Examination Regulations
+        Label examinationRegulationsLabel = new Label("Examination Regulations:*");
+        examinationRegulationsField = new TextField();
+        examinationRegulationsField.setPromptText("e.g., PO 2020, PO 2023");
+        examinationRegulationsField.setPrefWidth(450);
+        grid.add(examinationRegulationsLabel, 0, row);
+        grid.add(examinationRegulationsField, 1, row++);
+        
+        mainBox.getChildren().add(grid);
+        
+        return mainBox;
     }
     
-    private void populateFields(StudentData student) {
+    private void populateFields(Student student) {
+        if (student.getStudentId() != null) {
+            studentIdField.setText(student.getStudentId());
+        }
         nameField.setText(student.getName());
-        studentIdField.setText(student.getStudentId());
-        emailField.setText(student.getEmail());
-        phoneField.setText(student.getPhone());
-        departmentField.setText(student.getDepartment());
-        programComboBox.setValue(student.getProgram());
-        enrollmentDatePicker.setValue(student.getEnrollmentDate());
-        notesArea.setText(student.getNotes());
+        surnameField.setText(student.getSurname());
+        uniEmailField.setText(student.getUniEmail());
+        
+        if (student.getPrivateEmail() != null) {
+            privateEmailField.setText(student.getPrivateEmail());
+        }
+        if (student.getPhone() != null) {
+            phoneField.setText(student.getPhone());
+        }
+        if (student.getPostalAddress() != null) {
+            postalAddressField.setText(student.getPostalAddress());
+        }
+        if (student.getDob() != null) {
+            dobPicker.setValue(student.getDob());
+        }
+        if (student.getBirthPlace() != null) {
+            birthPlaceField.setText(student.getBirthPlace());
+        }
+        if (student.getDegree() != null) {
+            degreeField.setText(student.getDegree());
+        }
+        if (student.getFieldOfStudy() != null) {
+            fieldOfStudyField.setText(student.getFieldOfStudy());
+        }
+        if (student.getExaminationRegulations() != null) {
+            examinationRegulationsField.setText(student.getExaminationRegulations());
+        }
     }
     
     private boolean validateFields() {
         StringBuilder errors = new StringBuilder();
         
-        if (nameField.getText().trim().isEmpty()) {
-            errors.append("• Full Name is required\n");
-        }
         if (studentIdField.getText().trim().isEmpty()) {
             errors.append("• Student ID is required\n");
+        } else {
+            // Check for duplicate student ID
+            String studentId = studentIdField.getText().trim();
+            List<Student> allStudents = studentService.getAll();
+            boolean isDuplicate = allStudents.stream()
+                .filter(s -> !isEditMode || !s.getId().equals(existingStudent.getId()))
+                .anyMatch(s -> studentId.equals(s.getStudentId()));
+            if (isDuplicate) {
+                errors.append("• Student ID already exists\n");
+            }
         }
-        if (emailField.getText().trim().isEmpty()) {
-            errors.append("• Email is required\n");
-        } else if (!emailField.getText().contains("@")) {
-            errors.append("• Email must be valid\n");
+        if (nameField.getText().trim().isEmpty()) {
+            errors.append("• First Name is required\n");
         }
-        if (enrollmentDatePicker.getValue() == null) {
-            errors.append("• Enrollment Date is required\n");
+        if (surnameField.getText().trim().isEmpty()) {
+            errors.append("• Surname is required\n");
+        }
+        if (uniEmailField.getText().trim().isEmpty()) {
+            errors.append("• University Email is required\n");
+        }
+        if (dobPicker.getValue() == null) {
+            errors.append("• Date of Birth is required\n");
+        }
+        if (birthPlaceField.getText().trim().isEmpty()) {
+            errors.append("• Birth Place is required\n");
+        }
+        if (degreeField.getText().trim().isEmpty()) {
+            errors.append("• Degree is required\n");
+        }
+        if (fieldOfStudyField.getText().trim().isEmpty()) {
+            errors.append("• Field of Study is required\n");
+        }
+        if (examinationRegulationsField.getText().trim().isEmpty()) {
+            errors.append("• Examination Regulations is required\n");
         }
         
         if (errors.length() > 0) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Validation Error");
-            alert.setHeaderText("Please fix the following errors:");
+            alert.setHeaderText("Please correct the following errors:");
             alert.setContentText(errors.toString());
             alert.showAndWait();
             return false;
@@ -208,25 +270,47 @@ public class AddEditStudentDialog extends Dialog<StudentData> {
         return true;
     }
     
-    private StudentData createStudentFromFields() {
-        return new StudentData(
-            nameField.getText().trim(),
-            studentIdField.getText().trim(),
-            emailField.getText().trim(),
-            phoneField.getText().trim(),
-            departmentField.getText().trim(),
-            programComboBox.getValue(),
-            enrollmentDatePicker.getValue(),
-            notesArea.getText().trim()
-        );
+    private Student createStudentFromFields() {
+        Student student;
+        
+        if (isEditMode) {
+            student = existingStudent;
+        } else {
+            student = new Student();
+        }
+        
+        // Set Student ID
+        student.setStudentId(studentIdField.getText().trim());
+        
+        student.setName(nameField.getText().trim());
+        student.setSurname(surnameField.getText().trim());
+        student.setUniEmail(uniEmailField.getText().trim());
+        
+        if (!privateEmailField.getText().trim().isEmpty()) {
+            student.setPrivateEmail(privateEmailField.getText().trim());
+        }
+        if (!phoneField.getText().trim().isEmpty()) {
+            student.setPhone(phoneField.getText().trim());
+        }
+        if (!postalAddressField.getText().trim().isEmpty()) {
+            student.setPostalAddress(postalAddressField.getText().trim());
+        }
+        
+        student.setDob(dobPicker.getValue());
+        student.setBirthPlace(birthPlaceField.getText().trim());
+        student.setDegree(degreeField.getText().trim());
+        student.setFieldOfStudy(fieldOfStudyField.getText().trim());
+        student.setExaminationRegulations(examinationRegulationsField.getText().trim());
+        
+        return student;
     }
     
-    public static Optional<StudentData> showAddDialog() {
+    public static Optional<Student> showAddDialog() {
         AddEditStudentDialog dialog = new AddEditStudentDialog(null);
         return dialog.showAndWait();
     }
     
-    public static Optional<StudentData> showEditDialog(StudentData student) {
+    public static Optional<Student> showEditDialog(Student student) {
         AddEditStudentDialog dialog = new AddEditStudentDialog(student);
         return dialog.showAndWait();
     }

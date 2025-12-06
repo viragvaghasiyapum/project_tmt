@@ -1,11 +1,11 @@
 package app.config;
 
-import app.entities.User;
+import app.entities.AppUser;
 
 public class SessionManager {
     
     private static SessionManager instance;
-    private User currentUser;
+    private AppUser currentUser;
     
     private SessionManager() {}
     
@@ -16,7 +16,7 @@ public class SessionManager {
         return instance;
     }
     
-    public void login(User user) {
+    public void login(AppUser user) {
         this.currentUser = user;
     }
     
@@ -24,7 +24,7 @@ public class SessionManager {
         this.currentUser = null;
     }
     
-    public User getCurrentUser() {
+    public AppUser getCurrentUser() {
         return currentUser;
     }
     

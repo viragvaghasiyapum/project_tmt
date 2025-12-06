@@ -5,11 +5,15 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import app.services.DataInitializationService;
 
 public class Main extends Application {
 
     @Override
     public void start(Stage primaryStage) throws Exception {
+        // Initialize database with sample data if empty
+        initializeDatabase();
+        
         // Load login screen first
         Parent root = FXMLLoader.load(getClass().getResource("/ui/login.fxml"));
         Scene scene = new Scene(root, 500, 700);
@@ -22,6 +26,16 @@ public class Main extends Application {
         primaryStage.setResizable(false);
         primaryStage.show();
     }
+    
+    private void initializeDatabase() {
+        try {
+            DataInitializationService dataInit = new DataInitializationService();
+            dataInit.initializeDefaultData();
+        } catch (Exception e) {
+            System.err.println("⚠️ Warning: Could not initialize database - " + e.getMessage());
+        }
+    }
+    
     public static void main(String[] args) {
         launch(args);
     }

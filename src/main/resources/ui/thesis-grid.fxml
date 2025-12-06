@@ -93,17 +93,23 @@
          <!-- Main Table -->
          <TableView fx:id="tableView" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS" styleClass="main-table">
             <columns>
-               <TableColumn fx:id="colThesisId" prefWidth="100.0" text="Thesis ID" />
-               <TableColumn fx:id="colStudent" prefWidth="180.0" text="Student Name" />
-               <TableColumn fx:id="colStudentId" prefWidth="100.0" text="Student ID" />
-               <TableColumn fx:id="colTopic" prefWidth="300.0" text="Thesis Topic" />
-               <TableColumn fx:id="colSupervisor" prefWidth="150.0" text="Supervisor" />
-               <TableColumn fx:id="colExaminer" prefWidth="150.0" text="Examiner" />
-               <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
-               <TableColumn fx:id="colDeadline" prefWidth="120.0" text="Deadline" />
-               <TableColumn fx:id="colStatus" prefWidth="100.0" text="Status" />
-               <TableColumn fx:id="colProgress" prefWidth="80.0" text="Progress" />
-               <TableColumn fx:id="colGrade" prefWidth="80.0" text="Grade" />
+               <TableColumn fx:id="colCheckbox" prefWidth="50.0" text="" sortable="false" resizable="false" />
+               <TableColumn fx:id="colThesisId" prefWidth="80.0" text="ID" />
+               <TableColumn fx:id="colStudentId" prefWidth="80.0" text="Student ID" />
+               <TableColumn fx:id="colStudentName" prefWidth="150.0" text="Student Name" />
+               <TableColumn fx:id="colStudentEmail" prefWidth="180.0" text="Uni Email" />
+               <TableColumn fx:id="colDegree" prefWidth="100.0" text="Degree" />
+               <TableColumn fx:id="colFieldOfStudy" prefWidth="150.0" text="Field of Study" />
+               <TableColumn fx:id="colTitle" prefWidth="250.0" text="Thesis Title" />
+               <TableColumn fx:id="colExaminer" prefWidth="130.0" text="Examiner" />
+               <TableColumn fx:id="colReviewer" prefWidth="130.0" text="Reviewer" />
+               <TableColumn fx:id="colStartDate" prefWidth="110.0" text="Start Date" />
+               <TableColumn fx:id="colEndDate" prefWidth="110.0" text="End Date" />
+               <TableColumn fx:id="colSubmittedDate" prefWidth="120.0" text="Submitted" />
+               <TableColumn fx:id="colPreferredLang" prefWidth="80.0" text="Lang" />
+               <TableColumn fx:id="colAlumniPart" prefWidth="80.0" text="Alumni" />
+               <TableColumn fx:id="colRequirementMet" prefWidth="100.0" text="Req. Met" />
+               <TableColumn fx:id="colComment" prefWidth="200.0" text="Comment" />
                <TableColumn fx:id="colActions" prefWidth="120.0" text="Actions" />
             </columns>
          </TableView>

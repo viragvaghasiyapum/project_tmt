@@ -27,9 +27,15 @@ public class ScannedDataDialog extends Dialog<Boolean> {
             new ButtonType("Copy Data", ButtonBar.ButtonData.APPLY),
             ButtonType.CLOSE
         );
+        dialogPane.setPrefWidth(600);
+        
+        ScrollPane scrollPane = new ScrollPane();
+        scrollPane.setFitToWidth(true);
+        scrollPane.setPrefHeight(500);
         
         VBox content = createContent();
-        dialogPane.setContent(content);
+        scrollPane.setContent(content);
+        dialogPane.setContent(scrollPane);
         
         // Handle button actions
         Button copyButton = (Button) dialogPane.lookupButton(dialogPane.getButtonTypes().get(1));
@@ -46,7 +52,6 @@ public class ScannedDataDialog extends Dialog<Boolean> {
     private VBox createContent() {
         VBox vbox = new VBox(15);
         vbox.setPadding(new Insets(20));
-        vbox.setPrefWidth(500);
         
         // Raw data section
         Label rawLabel = new Label("Raw Data:");
@@ -70,11 +75,11 @@ public class ScannedDataDialog extends Dialog<Boolean> {
         int row = 0;
         for (Map.Entry<String, String> entry : parsedData.entrySet()) {
             Label keyLabel = new Label(entry.getKey() + ":");
-            keyLabel.setStyle("-fx-font-weight: bold; -fx-min-width: 120px;");
+            keyLabel.setStyle("-fx-font-weight: bold; -fx-min-width: 150px;");
             
             TextField valueField = new TextField(entry.getValue());
             valueField.setEditable(true);
-            valueField.setPrefWidth(300);
+            valueField.setPrefWidth(350);
             
             grid.add(keyLabel, 0, row);
             grid.add(valueField, 1, row);
@@ -110,7 +115,7 @@ public class ScannedDataDialog extends Dialog<Boolean> {
     /**
      * Parse QR code data with tab-delimited, quote-enclosed format
      * Expected format: 'value1'\t'value2'\t'value3'...
-     * Maps to thesis record fields in order
+     * Maps to database fields matching Student and Thesis entities
      */
     private Map<String, String> parseCSVData(String data) {
         Map<String, String> result = new LinkedHashMap<>();
@@ -133,37 +138,32 @@ public class ScannedDataDialog extends Dialog<Boolean> {
             }
         }
         
-        // Define field mapping based on thesis record structure
+        // Define field mapping based on database schema
+        // Student fields: name, surname, uni_email, private_email, postal_address, phone, dob, birth_place, degree, field_of_study, examination_regulations
+        // Thesis fields: title, examiner, reviewer, start_date, end_date, submitted_date, preferred_lang, alumni_participation, requirement_met, comment
         String[] fieldNames = {
-            "Supervisor",           // 0
-            "Examiner",            // 1
-            "Student ID",          // 2
-            "Family Name",         // 3
-            "Given Name",          // 4
-            "Department",          // 5
-            "Program",             // 6
-            "Semester",            // 7
-            "Submission Type",     // 8
-            "Thesis Title",        // 9
-            "Submission Date",     // 10
-            "Reserved 1",          // 11
-            "Reserved 2",          // 12
-            "Reserved 3",          // 13
-            "Reserved 4",          // 14
-            "Reserved 5",          // 15
-            "Reserved 6",          // 16
-            "Reserved 7",          // 17
-            "Student Email",       // 18
-            "Private Email",       // 19
-            "Phone",               // 20
-            "Mailing List",        // 21
-            "Address",             // 22
-            "Language",            // 23
-            "Birth Date",          // 24
-            "Birth Place",         // 25
-            "Status",              // 26
-            "Comments",            // 27
-            "Version Info"         // 28
+            "Student Name",                    // 0
+            "Student Surname",                 // 1
+            "University Email",                // 2
+            "Private Email",                   // 3
+            "Postal Address",                  // 4
+            "Phone",                           // 5
+            "Date of Birth",                   // 6
+            "Birth Place",                     // 7
+            "Degree",                          // 8
+            "Field of Study",                  // 9
+            "Examination Regulations",         // 10
+            "Thesis Title",                    // 11
+            "Examiner",                        // 12
+            "Reviewer",                        // 13
+            "Start Date",                      // 14
+            "End Date",                        // 15
+            "Submitted Date",                  // 16
+            "Preferred Language",              // 17
+            "Alumni Participation",            // 18
+            "Admission Req: Credit Points",    // 19
+            "Admission Req: Ind Sci Work",     // 20
+            "Comment"                          // 21
         };
         
         // Map values to field names

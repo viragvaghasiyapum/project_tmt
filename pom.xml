@@ -36,11 +36,11 @@
             <version>3.1.0</version>
         </dependency>
 
-        <!-- Hibernate ORM -->
+        <!-- Hibernate ORM (Jakarta-compatible) -->
         <dependency>
-            <groupId>org.hibernate</groupId>
+            <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
-            <version>5.6.15.Final</version>
+            <version>6.4.8.Final</version>
         </dependency>
 
         <!-- H2 Database -->

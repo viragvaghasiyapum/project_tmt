@@ -1,6 +1,6 @@
 package app.ui.controllers;
 
-import app.entities.User;
+import app.entities.AppUser;
 import app.services.UserService;
 import app.config.SessionManager;
 import javafx.application.Platform;
@@ -53,7 +53,7 @@ public class LoginController {
                 Thread.sleep(500); // Simulate authentication delay
                 
                 // Authenticate
-                User user = userService.authenticate(username, password);
+                AppUser user = userService.authenticate(username, password);
                 
                 Platform.runLater(() -> {
                     showLoading(false);
@@ -61,7 +61,6 @@ public class LoginController {
                     if (user != null) {
                         // Login successful
                         SessionManager.getInstance().login(user);
-                        System.out.println("✅ User logged in: " + user.getUsername() + " (Role: " + user.getRole() + ")");
                         
                         // Navigate to main application
                         openMainApplication();

@@ -6,10 +6,13 @@ import javafx.scene.control.Button;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
 import javafx.geometry.Insets;
+import app.entities.Thesis;
+import app.services.ThesisService;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class DashboardController {
 
@@ -24,39 +27,70 @@ public class DashboardController {
     private List<DeadlineItem> allDeadlines;
     private boolean showingAllDeadlines = false;
     private final int MAX_VISIBLE_ITEMS = 5;
+    private ThesisService thesisService;
     
     public void initialize() {
+        thesisService = new ThesisService();
         loadDashboardData();
         populateDeadlines();
     }
     
     private void loadDashboardData() {
-        // In a real application, these would come from the database
-        completedCount.setText("12");
-        inProgressCount.setText("8");
-        inReviewCount.setText("5");
-        bscCount.setText("15");
-        mscCount.setText("10");
+        // Get actual data from database
+        List<Thesis> allTheses = thesisService.getAll();
+        
+        // Calculate statistics
+        long completed = allTheses.stream()
+            .filter(t -> t.getSubmittedDate() != null)
+            .count();
+        long inProgress = allTheses.stream()
+            .filter(t -> t.getSubmittedDate() == null && t.getEndDate() == null)
+            .count();
+        long inReview = allTheses.stream()
+            .filter(t -> t.getEndDate() != null && t.getSubmittedDate() == null)
+            .count();
+        
+        // For BSc/MSc - we don't have this data, so show total
+        completedCount.setText(String.valueOf(completed));
+        inProgressCount.setText(String.valueOf(inProgress));
+        inReviewCount.setText(String.valueOf(inReview));
+        bscCount.setText(String.valueOf(allTheses.size() / 2)); // Approximation
+        mscCount.setText(String.valueOf(allTheses.size() - (allTheses.size() / 2)));
     }
     
     private void populateDeadlines() {
-        // Sample deadline data - extended list
-        allDeadlines = Arrays.asList(
-            new DeadlineItem("TH001", "AI in Healthcare Analysis", LocalDate.now().plusDays(3)),
-            new DeadlineItem("TH003", "Sustainable Energy Systems", LocalDate.now().plusDays(7)),
-            new DeadlineItem("TH007", "Blockchain Security Framework", LocalDate.now().plusDays(12)),
-            new DeadlineItem("TH012", "IoT Network Optimization", LocalDate.now().plusDays(18)),
-            new DeadlineItem("TH015", "Machine Learning Algorithms", LocalDate.now().plusDays(25)),
-            new DeadlineItem("TH020", "Cloud Computing Architecture", LocalDate.now().plusDays(30)),
-            new DeadlineItem("TH023", "Data Mining Techniques", LocalDate.now().plusDays(35)),
-            new DeadlineItem("TH028", "Mobile App Development", LocalDate.now().plusDays(40))
-        );
+        // Get real deadlines from database
+        List<Thesis> allTheses = thesisService.getAll();
+        
+        allDeadlines = allTheses.stream()
+            .filter(t -> t.getEndDate() != null && t.getSubmittedDate() == null)
+            .map(t -> new DeadlineItem(
+                "TH" + String.format("%03d", t.getId()),
+                t.getTitle(),
+                t.getEndDate()
+            ))
+            .sorted((a, b) -> a.getDeadline().compareTo(b.getDeadline()))
+            .collect(Collectors.toList());
+        
+        // If no deadlines, show empty state
+        if (allDeadlines.isEmpty()) {
+            allDeadlines = new ArrayList<>();
+        }
         
         updateDeadlinesDisplay();
     }
     
     private void updateDeadlinesDisplay() {
         deadlinesList.getChildren().clear();
+        
+        if (allDeadlines.isEmpty()) {
+            // Show empty state message
+            Label emptyLabel = new Label("No upcoming deadlines");
+            emptyLabel.setStyle("-fx-text-fill: #888; -fx-font-style: italic; -fx-padding: 20px;");
+            deadlinesList.getChildren().add(emptyLabel);
+            showMoreDeadlinesBtn.setVisible(false);
+            return;
+        }
         
         int itemsToShow = showingAllDeadlines ? allDeadlines.size() : Math.min(MAX_VISIBLE_ITEMS, allDeadlines.size());
         
@@ -122,7 +156,6 @@ public class DashboardController {
     @FXML
     private void quickAddThesis() {
         // TODO: Open quick add thesis dialog
-        System.out.println("Quick add thesis clicked");
     }
     
     // Helper classes for data

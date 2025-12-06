@@ -6,11 +6,11 @@
 <?import javafx.scene.text.*?>
 
 <VBox xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
-      fx:controller="app.ui.controllers.ThesisGridController" spacing="15.0">
+      fx:controller="app.ui.controllers.StudentGridController" spacing="15.0">
    
    <!-- Grid Header -->
    <HBox alignment="CENTER_LEFT" spacing="15.0">
-      <Label styleClass="content-title" text="Thesis Grid">
+      <Label styleClass="content-title" text="Student Records">
          <font>
             <Font name="System Bold" size="24.0" />
          </font>
@@ -27,7 +27,7 @@
       
       <!-- Full Text Search -->
       <HBox alignment="CENTER_LEFT" spacing="5.0" HBox.hgrow="ALWAYS">
-         <TextField fx:id="searchField" promptText="Search across all fields..." 
+         <TextField fx:id="searchField" promptText="Search students by name, email, degree..." 
                    styleClass="full-search-field" HBox.hgrow="ALWAYS" />
          <Button fx:id="searchBtn" mnemonicParsing="false" onAction="#performSearch" 
                  styleClass="search-btn" text="🔍" />
@@ -45,33 +45,13 @@
                         onAction="#deleteSelected" text="🗑️ Delete Selected" />
                <MenuItem fx:id="exportSelectedMenuItem" mnemonicParsing="false" 
                         onAction="#exportSelected" text="📤 Export Selected" />
-               <MenuItem fx:id="markCompletedMenuItem" mnemonicParsing="false" 
-                        onAction="#markSelectedCompleted" text="✅ Mark as Completed" />
             </items>
          </MenuButton>
          
-         <!-- Filters Button -->
-         <Button fx:id="filtersBtn" mnemonicParsing="false" onAction="#showFilters" 
-                 styleClass="filter-btn" text="🔧 Filters" />
-         
-         <!-- View Button -->
-         <Button fx:id="viewBtn" mnemonicParsing="false" onAction="#showViewOptions" 
-                 styleClass="view-btn" text="👁️ View" />
-         
          <!-- Add New Button -->
-         <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
-                 styleClass="primary-btn" text="+ Add Thesis" />
+         <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewStudent" 
+                 styleClass="primary-btn" text="+ Add Student" />
       </HBox>
-   </HBox>
-   
-   <!-- Active Filters Display -->
-   <HBox fx:id="activeFiltersContainer" spacing="5.0" visible="false" managed="false">
-      <Label styleClass="active-filters-label" text="Active Filters:" />
-      <ScrollPane fx:id="activeFiltersScroll" fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER">
-         <HBox fx:id="activeFiltersBox" spacing="5.0" />
-      </ScrollPane>
-      <Button fx:id="clearAllFiltersBtn" mnemonicParsing="false" onAction="#clearAllFilters" 
-              styleClass="clear-filters-btn" text="Clear All" />
    </HBox>
    
    <!-- Main Table with ScrollPane for sticky column -->
@@ -93,17 +73,20 @@
          <!-- Main Table -->
          <TableView fx:id="tableView" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS" styleClass="main-table">
             <columns>
-               <TableColumn fx:id="colThesisId" prefWidth="100.0" text="Thesis ID" />
-               <TableColumn fx:id="colStudent" prefWidth="180.0" text="Student Name" />
-               <TableColumn fx:id="colStudentId" prefWidth="100.0" text="Student ID" />
-               <TableColumn fx:id="colTopic" prefWidth="300.0" text="Thesis Topic" />
-               <TableColumn fx:id="colSupervisor" prefWidth="150.0" text="Supervisor" />
-               <TableColumn fx:id="colExaminer" prefWidth="150.0" text="Examiner" />
-               <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
-               <TableColumn fx:id="colDeadline" prefWidth="120.0" text="Deadline" />
-               <TableColumn fx:id="colStatus" prefWidth="100.0" text="Status" />
-               <TableColumn fx:id="colProgress" prefWidth="80.0" text="Progress" />
-               <TableColumn fx:id="colGrade" prefWidth="80.0" text="Grade" />
+               <TableColumn fx:id="colCheckbox" prefWidth="50.0" text="" sortable="false" resizable="false" />
+               <TableColumn fx:id="colId" prefWidth="60.0" text="ID" />
+               <TableColumn fx:id="colStudentId" prefWidth="120.0" text="Student ID" />
+               <TableColumn fx:id="colName" prefWidth="120.0" text="First Name" />
+               <TableColumn fx:id="colSurname" prefWidth="120.0" text="Surname" />
+               <TableColumn fx:id="colUniEmail" prefWidth="200.0" text="University Email" />
+               <TableColumn fx:id="colPrivateEmail" prefWidth="180.0" text="Private Email" />
+               <TableColumn fx:id="colPhone" prefWidth="130.0" text="Phone" />
+               <TableColumn fx:id="colPostalAddress" prefWidth="200.0" text="Postal Address" />
+               <TableColumn fx:id="colDob" prefWidth="110.0" text="Date of Birth" />
+               <TableColumn fx:id="colBirthPlace" prefWidth="150.0" text="Birth Place" />
+               <TableColumn fx:id="colDegree" prefWidth="100.0" text="Degree" />
+               <TableColumn fx:id="colFieldOfStudy" prefWidth="150.0" text="Field of Study" />
+               <TableColumn fx:id="colExamRegulations" prefWidth="150.0" text="Exam Regulations" />
                <TableColumn fx:id="colActions" prefWidth="120.0" text="Actions" />
             </columns>
          </TableView>
@@ -150,5 +133,4 @@
          <Label fx:id="selectedItemsLabel" styleClass="selected-info" text="0 selected" />
       </HBox>
    </HBox>
-   
 </VBox>

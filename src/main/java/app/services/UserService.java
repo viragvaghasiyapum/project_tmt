@@ -1,14 +1,12 @@
 package app.services;
 
-import app.entities.User;
+import app.entities.AppUser;
 import app.config.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
-import org.hibernate.query.Query;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 
@@ -27,54 +25,26 @@ public class UserService {
     }
     
     // Authenticate user
-    public User authenticate(String username, String password) {
-        // Database disabled - using in-memory authentication
-        System.out.println("🔐 Authentication attempt for: " + username);
-        
-        // Default admin user for testing
-        if ("admin".equals(username) && "admin".equals(password)) {
-            User admin = new User("admin", hashPassword("admin"), "admin@tmt.com", "Administrator");
-            admin.setRole("ADMIN");
-            admin.setLastLogin(LocalDateTime.now());
-            System.out.println("✅ Authentication successful (in-memory admin)");
-            return admin;
-        }
-        
-        // Test user
-        if ("user".equals(username) && "user".equals(password)) {
-            User user = new User("user", hashPassword("user"), "user@tmt.com", "Regular User");
-            user.setRole("USER");
-            user.setLastLogin(LocalDateTime.now());
-            System.out.println("✅ Authentication successful (in-memory user)");
-            return user;
-        }
-        
-        System.out.println("❌ Authentication failed - Invalid credentials");
-        return null;
-        
-        /*
-        // Database authentication code (uncomment when DB is enabled)
+    public AppUser authenticate(String username, String password) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            String hql = "FROM User WHERE username = :username AND isActive = true";
-            Query<User> query = session.createQuery(hql, User.class);
-            query.setParameter("username", username);
+            AppUser user = session.createQuery(
+                "FROM AppUser WHERE username = :username", AppUser.class)
+                .setParameter("username", username)
+                .uniqueResult();
             
-            User user = query.uniqueResult();
+            if (user == null) {
+                return null;
+            }
             
-            if (user != null && verifyPassword(password, user.getPassword())) {
-                // Update last login
-                Transaction transaction = session.beginTransaction();
-                user.setLastLogin(LocalDateTime.now());
-                session.update(user);
-                transaction.commit();
-                
+            if (verifyPassword(password, user.getPasswordHash())) {
                 return user;
             }
         } catch (Exception e) {
             System.err.println("Error during authentication: " + e.getMessage());
+            e.printStackTrace();
         }
+        
         return null;
-        */
     }
     
     private boolean verifyPassword(String plainPassword, String hashedPassword) {
@@ -82,81 +52,116 @@ public class UserService {
     }
     
     // Register new user
-    public boolean register(String username, String password, String email, String fullName) {
-        // Database disabled - registration simulated
-        System.out.println("📝 User registration simulated: " + username);
-        return true;
-        
-        /*
-        // Database registration code (uncomment when DB is enabled)
+    public boolean register(String username, String password, String role) {
+        Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            // Check if username already exists
-            String checkHql = "SELECT COUNT(*) FROM User WHERE username = :username";
-            Query<Long> checkQuery = session.createQuery(checkHql, Long.class);
-            checkQuery.setParameter("username", username);
+            // Check if username already exists using HQL
+            Long count = session.createQuery(
+                "SELECT COUNT(u) FROM AppUser u WHERE u.username = :username", Long.class)
+                .setParameter("username", username)
+                .getSingleResult();
             
-            if (checkQuery.uniqueResult() > 0) {
+            if (count > 0) {
                 System.err.println("Username already exists: " + username);
                 return false;
             }
             
             // Create new user
-            Transaction transaction = session.beginTransaction();
-            User newUser = new User(username, hashPassword(password), email, fullName);
-            session.save(newUser);
+            AppUser newUser = new AppUser(username, hashPassword(password), role);
+            
+            transaction = session.beginTransaction();
+            session.persist(newUser);
             transaction.commit();
             
             return true;
         } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
             System.err.println("Error during registration: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
-        */
     }
     
-    // Get all users (admin function)
-    public List<User> getAllUsers() {
-        // Database disabled - using empty list
-        System.out.println("👥 Get all users simulated");
-        return List.of();
-        
-        /*
-        // Database code (uncomment when DB is enabled)
+    // Get user by ID
+    public AppUser findById(Long id) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Query<User> query = session.createQuery("FROM User", User.class);
-            return query.getResultList();
+            return session.get(AppUser.class, id);
+        } catch (Exception e) {
+            System.err.println("Error finding user: " + e.getMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
+    
+    // Get user by username
+    public AppUser getUserByUsername(String username) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery(
+                "FROM AppUser WHERE username = :username", AppUser.class)
+                .setParameter("username", username)
+                .uniqueResult();
+        } catch (Exception e) {
+            System.err.println("Error finding user by username: " + e.getMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
+    
+    // Get all users
+    public List<AppUser> getAll() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery("FROM AppUser", AppUser.class)
+                .getResultList();
         } catch (Exception e) {
             System.err.println("Error fetching users: " + e.getMessage());
+            e.printStackTrace();
             return List.of();
         }
-        */
     }
     
     // Update user
-    public boolean updateUser(User user) {
-        System.out.println("✏️ Update user simulated: " + user.getUsername());
-        return true;
-        
-        /*
+    public void update(AppUser user) {
+        Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Transaction transaction = session.beginTransaction();
-            session.update(user);
+            transaction = session.beginTransaction();
+            session.merge(user);
             transaction.commit();
-            return true;
         } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
             System.err.println("Error updating user: " + e.getMessage());
-            return false;
+            e.printStackTrace();
         }
-        */
+    }
+    
+    // Delete user
+    public void delete(AppUser user) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            session.remove(user);
+            transaction.commit();
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error deleting user: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
     
     // Change password
-    public boolean changePassword(String username, String oldPassword, String newPassword) {
-        User user = authenticate(username, oldPassword);
-        if (user != null) {
-            user.setPassword(hashPassword(newPassword));
-            return updateUser(user);
+    public boolean changePassword(AppUser user, String oldPassword, String newPassword) {
+        if (!verifyPassword(oldPassword, user.getPasswordHash())) {
+            System.err.println("Invalid old password");
+            return false;
         }
-        return false;
+        
+        user.setPasswordHash(hashPassword(newPassword));
+        update(user);
+        return true;
     }
 }

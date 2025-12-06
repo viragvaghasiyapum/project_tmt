@@ -2,6 +2,7 @@ package app.config;
 
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
+import app.entities.*;
 
 public class HibernateUtil {
 
@@ -11,8 +12,14 @@ public class HibernateUtil {
         try {
             Configuration config = new Configuration();
             config.configure();
+            
+            // Explicitly add annotated entity classes
+            config.addAnnotatedClass(AppUser.class);
+            config.addAnnotatedClass(Student.class);
+            config.addAnnotatedClass(Thesis.class);
+            config.addAnnotatedClass(Config.class);
+            
             sessionFactory = config.buildSessionFactory();
-            System.out.println("✅ H2 Database initialized successfully");
         } catch (Throwable ex) {
             System.err.println("❌ Failed to initialize H2 Database: " + ex.getMessage());
             ex.printStackTrace();

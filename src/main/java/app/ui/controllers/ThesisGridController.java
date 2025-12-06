@@ -6,18 +6,13 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.Node;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.scene.layout.Priority;
 import javafx.geometry.Insets;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
-import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.stage.Stage;
-import javafx.stage.Modality;
-import javafx.scene.Scene;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -26,7 +21,8 @@ import java.util.stream.Collectors;
 import java.util.function.Predicate;
 import java.util.Optional;
 
-import app.entities.ThesisRecord;
+import app.entities.Thesis;
+import app.entities.Student;
 import app.services.ThesisService;
 import app.ui.dialogs.AddEditThesisDialog;
 
@@ -58,19 +54,25 @@ public class ThesisGridController {
     @FXML private ScrollPane stickyScrollPane;
     
     // Table
-    @FXML private TableView<ThesisRecord> tableView;
-    @FXML private TableColumn<ThesisRecord, String> colThesisId;
-    @FXML private TableColumn<ThesisRecord, String> colStudent;
-    @FXML private TableColumn<ThesisRecord, String> colStudentId;
-    @FXML private TableColumn<ThesisRecord, String> colTopic;
-    @FXML private TableColumn<ThesisRecord, String> colSupervisor;
-    @FXML private TableColumn<ThesisRecord, String> colExaminer;
-    @FXML private TableColumn<ThesisRecord, LocalDate> colStartDate;
-    @FXML private TableColumn<ThesisRecord, LocalDate> colDeadline;
-    @FXML private TableColumn<ThesisRecord, String> colStatus;
-    @FXML private TableColumn<ThesisRecord, String> colProgress;
-    @FXML private TableColumn<ThesisRecord, String> colGrade;
-    @FXML private TableColumn<ThesisRecord, Void> colActions;
+    @FXML private TableView<Thesis> tableView;
+    @FXML private TableColumn<Thesis, Void> colCheckbox;
+    @FXML private TableColumn<Thesis, String> colThesisId;
+    @FXML private TableColumn<Thesis, String> colStudentId;
+    @FXML private TableColumn<Thesis, String> colStudentName;
+    @FXML private TableColumn<Thesis, String> colStudentEmail;
+    @FXML private TableColumn<Thesis, String> colDegree;
+    @FXML private TableColumn<Thesis, String> colFieldOfStudy;
+    @FXML private TableColumn<Thesis, String> colTitle;
+    @FXML private TableColumn<Thesis, String> colExaminer;
+    @FXML private TableColumn<Thesis, String> colReviewer;
+    @FXML private TableColumn<Thesis, LocalDate> colStartDate;
+    @FXML private TableColumn<Thesis, LocalDate> colEndDate;
+    @FXML private TableColumn<Thesis, LocalDate> colSubmittedDate;
+    @FXML private TableColumn<Thesis, String> colPreferredLang;
+    @FXML private TableColumn<Thesis, Boolean> colAlumniPart;
+    @FXML private TableColumn<Thesis, Boolean> colRequirementMet;
+    @FXML private TableColumn<Thesis, String> colComment;
+    @FXML private TableColumn<Thesis, Void> colActions;
     
     // Pagination
     @FXML private ComboBox<String> recordsPerPageCombo;
@@ -84,30 +86,44 @@ public class ThesisGridController {
     @FXML private HBox pageNumbersContainer;
     
     // Data and State
-    private ObservableList<ThesisRecord> allData;
-    private FilteredList<ThesisRecord> filteredData;
-    private SortedList<ThesisRecord> sortedData;
-    private ObservableList<ThesisRecord> currentPageData;
+    private ObservableList<Thesis> allData;
+    private FilteredList<Thesis> filteredData;
+    private SortedList<Thesis> sortedData;
+    private ObservableList<Thesis> currentPageData;
     
-    private Map<ThesisRecord, CheckBox> rowCheckBoxes = new HashMap<>();
-    private Map<String, Predicate<ThesisRecord>> activeFilters = new HashMap<>();
+    private Map<Thesis, CheckBox> rowCheckBoxes = new HashMap<>();
+    private Map<String, Predicate<Thesis>> activeFilters = new HashMap<>();
     
     // Pagination State
     private int currentPage = 0;
     private int recordsPerPage = 25;
     private int totalPages = 0;
     
+    private ThesisService thesisService;
+    
+    // Static instance for cross-controller communication
+    private static ThesisGridController instance;
+    
     // Column Visibility
     private Map<String, BooleanProperty> columnVisibility = new HashMap<>();
     
+    public ThesisGridController() {
+        instance = this;
+    }
+    
+    public static ThesisGridController getInstance() {
+        return instance;
+    }
+    
     public void initialize() {
+        thesisService = new ThesisService();
         initializeData();
         setupTable();
         setupSearch();
         setupPagination();
         setupColumnVisibility();
         setupStickyColumn();
-        loadSampleData();
+        loadData();
         updateDisplay();
     }
     
@@ -118,92 +134,410 @@ public class ThesisGridController {
         currentPageData = FXCollections.observableArrayList();
         
         tableView.setItems(currentPageData);
+        tableView.setEditable(true);
         sortedData.comparatorProperty().bind(tableView.comparatorProperty());
     }
     
     private void setupTable() {
-        // Configure columns
-        colThesisId.setCellValueFactory(cellData -> 
-            new javafx.beans.property.SimpleStringProperty("TH" + String.format("%03d", 
-                Math.abs(cellData.getValue().hashCode() % 1000))));
-        colStudent.setCellValueFactory(new PropertyValueFactory<>("studentName"));
-        colStudentId.setCellValueFactory(new PropertyValueFactory<>("studentId"));
-        colTopic.setCellValueFactory(new PropertyValueFactory<>("topic"));
-        colSupervisor.setCellValueFactory(cellData -> 
-            new javafx.beans.property.SimpleStringProperty("Dr. " + 
-                Arrays.asList("Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia").get(
-                    Math.abs(cellData.getValue().hashCode() % 6))));
-        colExaminer.setCellValueFactory(cellData -> 
-            new javafx.beans.property.SimpleStringProperty("Prof. " + 
-                Arrays.asList("Davis", "Miller", "Wilson", "Moore", "Taylor", "Anderson").get(
-                    Math.abs(cellData.getValue().hashCode() % 6))));
-        colStartDate.setCellValueFactory(new PropertyValueFactory<>("startDate"));
-        colDeadline.setCellValueFactory(cellData -> {
-            LocalDate startDate = cellData.getValue().getStartDate();
-            return new javafx.beans.property.SimpleObjectProperty<>(startDate != null ? startDate.plusMonths(6) : null);
-        });
-        colStatus.setCellValueFactory(cellData -> 
-            new javafx.beans.property.SimpleStringProperty(
-                Arrays.asList("In Progress", "Completed", "Under Review", "Approved", "Rejected").get(
-                    Math.abs(cellData.getValue().hashCode() % 5))));
-        colProgress.setCellValueFactory(cellData -> 
-            new javafx.beans.property.SimpleStringProperty((Math.abs(cellData.getValue().hashCode() % 100) + 1) + "%"));
-        colGrade.setCellValueFactory(cellData -> 
-            new javafx.beans.property.SimpleStringProperty(
-                Math.random() > 0.3 ? Arrays.asList("A", "B+", "B", "C+", "C").get(
-                    Math.abs(cellData.getValue().hashCode() % 5)) : "-"));
+        // Configure columns based on database schema
         
-        // Format date columns
-        setupDateColumn(colStartDate);
-        setupDateColumn(colDeadline);
+        // Thesis ID with checkbox
+        setupCheckboxColumn();
+        
+        // Regular Thesis ID column
+        colThesisId.setCellValueFactory(cellData -> 
+            new javafx.beans.property.SimpleStringProperty(
+                cellData.getValue().getId() != null ? cellData.getValue().getId().toString() : "-"));
+        
+        // Student ID (from Student record, not database ID)
+        colStudentId.setCellValueFactory(cellData -> {
+            Student student = cellData.getValue().getStudent();
+            return new javafx.beans.property.SimpleStringProperty(
+                student != null ? student.getStudentId() : "N/A");
+        });
+        
+        // Student details
+        colStudentName.setCellValueFactory(cellData -> {
+            Student student = cellData.getValue().getStudent();
+            return new javafx.beans.property.SimpleStringProperty(
+                student != null ? student.getFullName() : "N/A");
+        });
+        
+        colStudentEmail.setCellValueFactory(cellData -> {
+            Student student = cellData.getValue().getStudent();
+            return new javafx.beans.property.SimpleStringProperty(
+                student != null ? student.getUniEmail() : "N/A");
+        });
+        
+        colDegree.setCellValueFactory(cellData -> {
+            Student student = cellData.getValue().getStudent();
+            return new javafx.beans.property.SimpleStringProperty(
+                student != null && student.getDegree() != null ? student.getDegree() : "N/A");
+        });
+        
+        colFieldOfStudy.setCellValueFactory(cellData -> {
+            Student student = cellData.getValue().getStudent();
+            return new javafx.beans.property.SimpleStringProperty(
+                student != null && student.getFieldOfStudy() != null ? student.getFieldOfStudy() : "N/A");
+        });
+        
+        // Thesis details (editable)
+        colTitle.setCellValueFactory(new PropertyValueFactory<>("title"));
+        setupEditableTextColumn(colTitle, (thesis, newValue) -> {
+            thesis.setTitle(newValue);
+            thesisService.save(thesis);
+        });
+        
+        colExaminer.setCellValueFactory(new PropertyValueFactory<>("examiner"));
+        setupEditableTextColumn(colExaminer, (thesis, newValue) -> {
+            thesis.setExaminer(newValue);
+            thesisService.save(thesis);
+        });
+        
+        colReviewer.setCellValueFactory(new PropertyValueFactory<>("reviewer"));
+        setupEditableTextColumn(colReviewer, (thesis, newValue) -> {
+            thesis.setReviewer(newValue);
+            thesisService.save(thesis);
+        });
+        
+        // Date columns (editable)
+        colStartDate.setCellValueFactory(new PropertyValueFactory<>("startDate"));
+        setupEditableDateColumn(colStartDate, (thesis, newValue) -> {
+            thesis.setStartDate(newValue);
+            thesisService.save(thesis);
+        });
+        
+        colEndDate.setCellValueFactory(new PropertyValueFactory<>("endDate"));
+        setupEditableDateColumn(colEndDate, (thesis, newValue) -> {
+            thesis.setEndDate(newValue);
+            thesisService.save(thesis);
+        });
+        
+        colSubmittedDate.setCellValueFactory(new PropertyValueFactory<>("submittedDate"));
+        setupEditableDateColumn(colSubmittedDate, (thesis, newValue) -> {
+            thesis.setSubmittedDate(newValue);
+            thesisService.save(thesis);
+        });
+        
+        // Language (editable)
+        colPreferredLang.setCellValueFactory(new PropertyValueFactory<>("preferredLang"));
+        setupEditableTextColumn(colPreferredLang, (thesis, newValue) -> {
+            thesis.setPreferredLang(newValue);
+            thesisService.save(thesis);
+        });
+        
+        // Boolean columns (checkboxes)
+        colAlumniPart.setCellValueFactory(new PropertyValueFactory<>("alumniParticipation"));
+        colRequirementMet.setCellValueFactory(new PropertyValueFactory<>("requirementMet"));
+        
+        // Comment (editable)
+        colComment.setCellValueFactory(new PropertyValueFactory<>("comment"));
+        setupEditableTextColumn(colComment, (thesis, newValue) -> {
+            thesis.setComment(newValue);
+            thesisService.save(thesis);
+        });
+        
+        // Format boolean columns
+        setupBooleanColumn(colAlumniPart);
+        setupBooleanColumn(colRequirementMet);
         
         // Setup actions column
         setupActionsColumn();
-        
-        // Setup status column with styling
-        setupStatusColumn();
     }
     
-    private void setupDateColumn(TableColumn<ThesisRecord, LocalDate> column) {
-        column.setCellFactory(col -> new TableCell<ThesisRecord, LocalDate>() {
+    @FunctionalInterface
+    private interface CellUpdateHandler<T> {
+        void update(Thesis thesis, T newValue);
+    }
+    
+    private void setupEditableTextColumn(TableColumn<Thesis, String> column, CellUpdateHandler<String> updateHandler) {
+        column.setEditable(false); // Disable default editing behavior
+        column.setCellFactory(col -> new TableCell<Thesis, String>() {
+            private TextField textField;
+            private String originalValue;
+            private Thesis editingThesis;
+            
+            {
+                // Enable editing only on double-click
+                setOnMouseClicked(event -> {
+                    if (event.getClickCount() == 2 && !isEmpty()) {
+                        // Temporarily enable column editing
+                        column.setEditable(true);
+                        getTableView().edit(getIndex(), getTableColumn());
+                        column.setEditable(false);
+                        event.consume();
+                    }
+                });
+            }
+            
             @Override
-            protected void updateItem(LocalDate date, boolean empty) {
-                super.updateItem(date, empty);
-                if (empty || date == null) {
+            public void startEdit() {
+                super.startEdit();
+                if (textField == null) {
+                    createTextField();
+                }
+                editingThesis = getTableView().getItems().get(getIndex());
+                originalValue = getItem();
+                textField.setText(originalValue != null ? originalValue : "");
+                setText(null);
+                setGraphic(textField);
+                textField.selectAll();
+                textField.requestFocus();
+            }
+            
+            @Override
+            public void cancelEdit() {
+                super.cancelEdit();
+                setText(getItem());
+                setGraphic(null);
+            }
+            
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
                     setText(null);
+                    setGraphic(null);
                 } else {
-                    setText(date.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")));
+                    if (isEditing()) {
+                        if (textField != null) {
+                            textField.setText(getItem());
+                        }
+                        setText(null);
+                        setGraphic(textField);
+                    } else {
+                        setText(getItem());
+                        setGraphic(null);
+                    }
+                }
+            }
+            
+            private void createTextField() {
+                textField = new TextField();
+                textField.setOnKeyPressed(event -> {
+                    switch (event.getCode()) {
+                        case ENTER:
+                            commitValue();
+                            event.consume();
+                            break;
+                        case ESCAPE:
+                            textField.setText(originalValue);
+                            cancelEdit();
+                            event.consume();
+                            break;
+                        default:
+                            break;
+                    }
+                });
+                textField.focusedProperty().addListener((obs, oldVal, newVal) -> {
+                    if (!newVal) {
+                        // Lost focus - cancel edit and restore original value
+                        textField.setText(originalValue);
+                        cancelEdit();
+                    }
+                });
+            }
+            
+            private void commitValue() {
+                if (editingThesis == null) {
+                    return;
+                }
+                String newValue = textField.getText();
+                updateHandler.update(editingThesis, newValue);
+                commitEdit(newValue);
+                getTableView().refresh();
+                editingThesis = null;
+                getTableView().requestFocus();
+            }
+        });
+    }
+    
+    private void setupEditableDateColumn(TableColumn<Thesis, LocalDate> column, CellUpdateHandler<LocalDate> updateHandler) {
+        column.setEditable(false); // Disable default editing behavior
+        column.setCellFactory(col -> new TableCell<Thesis, LocalDate>() {
+            private DatePicker datePicker;
+            private LocalDate originalValue;
+            private Thesis editingThesis;
+            private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+            
+            {
+                // Enable editing only on double-click
+                setOnMouseClicked(event -> {
+                    if (event.getClickCount() == 2 && !isEmpty()) {
+                        // Temporarily enable column editing
+                        column.setEditable(true);
+                        getTableView().edit(getIndex(), getTableColumn());
+                        column.setEditable(false);
+                        event.consume();
+                    }
+                });
+            }
+            
+            @Override
+            public void startEdit() {
+                super.startEdit();
+                if (datePicker == null) {
+                    createDatePicker();
+                }
+                editingThesis = getTableView().getItems().get(getIndex());
+                originalValue = getItem();
+                datePicker.setValue(originalValue);
+                setText(null);
+                setGraphic(datePicker);
+                datePicker.requestFocus();
+                datePicker.show();
+            }
+            
+            @Override
+            public void cancelEdit() {
+                super.cancelEdit();
+                setText(getItem() != null ? getItem().format(formatter) : null);
+                setGraphic(null);
+            }
+            
+            @Override
+            protected void updateItem(LocalDate item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    if (isEditing()) {
+                        if (datePicker != null) {
+                            datePicker.setValue(getItem());
+                        }
+                        setText(null);
+                        setGraphic(datePicker);
+                    } else {
+                        setText(item.format(formatter));
+                        setGraphic(null);
+                    }
+                }
+            }
+            
+            private void createDatePicker() {
+                datePicker = new DatePicker();
+                datePicker.setOnKeyPressed(event -> {
+                    switch (event.getCode()) {
+                        case ENTER:
+                            commitValue();
+                            event.consume();
+                            break;
+                        case ESCAPE:
+                            datePicker.setValue(originalValue);
+                            cancelEdit();
+                            event.consume();
+                            break;
+                        default:
+                            break;
+                    }
+                });
+                datePicker.focusedProperty().addListener((obs, oldVal, newVal) -> {
+                    if (!newVal && !datePicker.isShowing()) {
+                        // Lost focus and popup is closed - cancel edit and restore original value
+                        datePicker.setValue(originalValue);
+                        cancelEdit();
+                    }
+                });
+            }
+            
+            private void commitValue() {
+                if (editingThesis == null) {
+                    return;
+                }
+                LocalDate newValue = datePicker.getValue();
+                updateHandler.update(editingThesis, newValue);
+                commitEdit(newValue);
+                getTableView().refresh();
+                editingThesis = null;
+                getTableView().requestFocus();
+            }
+        });
+    }
+    
+    private void setupBooleanColumn(TableColumn<Thesis, Boolean> column) {
+        column.setCellFactory(col -> new TableCell<Thesis, Boolean>() {
+            @Override
+            protected void updateItem(Boolean value, boolean empty) {
+                super.updateItem(value, empty);
+                if (empty || value == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    if (value) {
+                        setText("✓");
+                        setStyle("-fx-text-fill: #28a745; -fx-font-weight: bold; -fx-alignment: center;");
+                    } else {
+                        setText("✗");
+                        setStyle("-fx-text-fill: #6c757d; -fx-alignment: center;");
+                    }
                 }
             }
         });
     }
     
-    private void setupStatusColumn() {
-        colStatus.setCellFactory(column -> new TableCell<ThesisRecord, String>() {
+    private void setupCheckboxColumn() {
+        colCheckbox.setCellFactory(column -> new TableCell<Thesis, Void>() {
+            private final CheckBox checkBox = new CheckBox();
+            private Long recordId;
+            
+            {
+                checkBox.getStyleClass().add("grid-checkbox");
+                
+                checkBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
+                    if (!isEmpty() && recordId != null) {
+                        Thesis thesis = getTableView().getItems().get(getIndex());
+                        if (newVal) {
+                            rowCheckBoxes.put(thesis, checkBox);
+                        } else {
+                            rowCheckBoxes.remove(thesis);
+                        }
+                        updateLabels();
+                        updateBulkActionsState();
+                    }
+                });
+            }
+            
             @Override
-            protected void updateItem(String status, boolean empty) {
-                super.updateItem(status, empty);
-                if (empty || status == null) {
-                    setText(null);
-                    setStyle("");
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                    recordId = null;
                 } else {
-                    setText(status);
-                    String style = switch (status) {
-                        case "Completed" -> "-fx-background-color: #d4edda; -fx-text-fill: #155724;";
-                        case "In Progress" -> "-fx-background-color: #d1ecf1; -fx-text-fill: #0c5460;";
-                        case "Under Review" -> "-fx-background-color: #fff3cd; -fx-text-fill: #856404;";
-                        case "Approved" -> "-fx-background-color: #d4edda; -fx-text-fill: #155724;";
-                        case "Rejected" -> "-fx-background-color: #f8d7da; -fx-text-fill: #721c24;";
-                        default -> "";
-                    };
-                    setStyle(style + " -fx-background-radius: 12; -fx-padding: 4 8 4 8;");
+                    Thesis thesis = getTableView().getItems().get(getIndex());
+                    recordId = thesis.getId();
+                    checkBox.setUserData(recordId); // Store ID as user data
+                    checkBox.setSelected(rowCheckBoxes.containsKey(thesis));
+                    setGraphic(checkBox);
                 }
             }
+        });
+        
+        // Setup select all checkbox in column header
+        CheckBox headerCheckbox = new CheckBox();
+        headerCheckbox.getStyleClass().add("grid-header-checkbox");
+        colCheckbox.setGraphic(headerCheckbox);
+        
+        headerCheckbox.setOnAction(e -> {
+            boolean selected = headerCheckbox.isSelected();
+            rowCheckBoxes.clear();
+            if (selected) {
+                for (Thesis thesis : currentPageData) {
+                    CheckBox cb = new CheckBox();
+                    cb.setSelected(true);
+                    cb.setUserData(thesis.getId());
+                    rowCheckBoxes.put(thesis, cb);
+                }
+            }
+            tableView.refresh();
+            updateLabels();
+            updateBulkActionsState();
         });
     }
     
     private void setupActionsColumn() {
-        colActions.setCellFactory(column -> new TableCell<ThesisRecord, Void>() {
+        colActions.setCellFactory(column -> new TableCell<Thesis, Void>() {
             private final Button editBtn = new Button("✏️");
             private final Button deleteBtn = new Button("🗑️");
             private final HBox buttons = new HBox(5, editBtn, deleteBtn);
@@ -213,12 +547,12 @@ public class ThesisGridController {
                 deleteBtn.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 
                 editBtn.setOnAction(e -> {
-                    ThesisRecord thesis = getTableView().getItems().get(getIndex());
+                    Thesis thesis = getTableView().getItems().get(getIndex());
                     editThesis(thesis);
                 });
                 
                 deleteBtn.setOnAction(e -> {
-                    ThesisRecord thesis = getTableView().getItems().get(getIndex());
+                    Thesis thesis = getTableView().getItems().get(getIndex());
                     deleteThesis(thesis);
                 });
             }
@@ -242,12 +576,13 @@ public class ThesisGridController {
         });
     }
     
-    private Predicate<ThesisRecord> createSearchPredicate(String searchText) {
+    private Predicate<Thesis> createSearchPredicate(String searchText) {
         String lowerSearchText = searchText.toLowerCase();
         return thesis -> {
-            return thesis.getStudentName().toLowerCase().contains(lowerSearchText) ||
-                   thesis.getStudentId().toLowerCase().contains(lowerSearchText) ||
-                   thesis.getTopic().toLowerCase().contains(lowerSearchText) ||
+            String studentName = thesis.getStudent() != null ? thesis.getStudent().getFullName() : "";
+            String title = thesis.getTitle() != null ? thesis.getTitle() : "";
+            return studentName.toLowerCase().contains(lowerSearchText) ||
+                   title.toLowerCase().contains(lowerSearchText) ||
                    (thesis.getStartDate() != null && thesis.getStartDate().toString().contains(lowerSearchText));
         };
     }
@@ -263,28 +598,20 @@ public class ThesisGridController {
     }
     
     private void setupColumnVisibility() {
-        for (TableColumn<ThesisRecord, ?> column : tableView.getColumns()) {
+        for (TableColumn<Thesis, ?> column : tableView.getColumns()) {
             columnVisibility.put(column.getText(), new SimpleBooleanProperty(true));
             column.visibleProperty().bind(columnVisibility.get(column.getText()));
         }
     }
     
     private void setupStickyColumn() {
-        // Bind sticky scroll to table scroll
-        tableView.skinProperty().addListener((obs, oldSkin, newSkin) -> {
-            if (newSkin != null) {
-                ScrollBar vScrollBar = getTableViewScrollBar(tableView, "vertical");
-                if (vScrollBar != null) {
-                    vScrollBar.valueProperty().addListener((obs2, oldVal, newVal) -> {
-                        stickyScrollPane.setVvalue(newVal.doubleValue());
-                    });
-                }
-            }
-        });
-        
-        // Setup select all functionality
-        selectAllCheckbox.getStyleClass().add("grid-checkbox");
-        selectAllCheckbox.setOnAction(e -> toggleSelectAll());
+        // Hide the old sticky column since we're using table column checkboxes
+        checkboxColumn.setVisible(false);
+        checkboxColumn.setManaged(false);
+        selectAllCheckbox.setVisible(false);
+        selectAllCheckbox.setManaged(false);
+        stickyScrollPane.setVisible(false);
+        stickyScrollPane.setManaged(false);
     }
     
     private ScrollBar getTableViewScrollBar(TableView<?> tableView, String orientation) {
@@ -301,12 +628,20 @@ public class ThesisGridController {
         return null;
     }
     
-    private void loadSampleData() {
-        // Database disabled - using sample data directly
+    private void loadData() {
         ThesisService thesisService = new ThesisService();
-        List<ThesisRecord> records = thesisService.getAll();
+        List<Thesis> records = thesisService.getAll();
         allData.addAll(records);
-        System.out.println("✅ Loaded " + records.size() + " sample records");
+    }
+    
+    /**
+     * Refresh thesis grid data - used when student data is updated
+     */
+    public void refreshData() {
+        allData.clear();
+        rowCheckBoxes.clear();
+        loadData();
+        updateDisplay();
     }
 
     
@@ -321,7 +656,7 @@ public class ThesisGridController {
     }
     
     private void applyFilters() {
-        Predicate<ThesisRecord> combinedPredicate = activeFilters.values().stream()
+        Predicate<Thesis> combinedPredicate = activeFilters.values().stream()
             .reduce(Predicate::and)
             .orElse(thesis -> true);
         
@@ -389,7 +724,7 @@ public class ThesisGridController {
         checkboxColumn.getChildren().clear();
         rowCheckBoxes.clear();
         
-        for (ThesisRecord record : currentPageData) {
+        for (Thesis record : currentPageData) {
             CheckBox checkBox = new CheckBox();
             checkBox.getStyleClass().add("grid-checkbox");
             checkBox.setPadding(new Insets(12, 0, 12, 0));
@@ -411,7 +746,7 @@ public class ThesisGridController {
             activeFiltersContainer.setManaged(true);
             
             activeFiltersBox.getChildren().clear();
-            for (Map.Entry<String, Predicate<ThesisRecord>> entry : activeFilters.entrySet()) {
+            for (Map.Entry<String, Predicate<Thesis>> entry : activeFilters.entrySet()) {
                 Label filterTag = new Label(entry.getKey().toUpperCase());
                 filterTag.getStyleClass().add("filter-tag");
                 
@@ -450,16 +785,19 @@ public class ThesisGridController {
     
     @FXML private void showFilters() {
         // TODO: Implement filters popup
-        System.out.println("Show filters popup");
     }
     
     @FXML private void showViewOptions() {
         // TODO: Implement view options popup
-        System.out.println("Show view options popup");
     }
     
     @FXML private void addNewThesis() {
-        System.out.println("Add new thesis");
+        Optional<Thesis> result = AddEditThesisDialog.showAddDialog();
+        result.ifPresent(thesis -> {
+            allData.add(thesis);
+            tableView.refresh();
+            updateDisplay();
+        });
     }
     
     @FXML private void toggleSelectAll() {
@@ -510,7 +848,7 @@ public class ThesisGridController {
     
     // Bulk Actions
     @FXML private void deleteSelected() {
-        List<ThesisRecord> selectedItems = getSelectedItems();
+        List<Thesis> selectedItems = getSelectedItems();
         if (!selectedItems.isEmpty()) {
             Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
             alert.setTitle("Delete Selected");
@@ -527,13 +865,13 @@ public class ThesisGridController {
     }
     
     @FXML private void exportSelected() {
-        List<ThesisRecord> selectedItems = getSelectedItems();
-        System.out.println("Export " + selectedItems.size() + " selected items");
+        List<Thesis> selectedItems = getSelectedItems();
+        // TODO: Implement export functionality
     }
     
     @FXML private void markSelectedCompleted() {
-        List<ThesisRecord> selectedItems = getSelectedItems();
-        System.out.println("Mark " + selectedItems.size() + " items as completed");
+        List<Thesis> selectedItems = getSelectedItems();
+        // TODO: Implement mark as completed functionality
     }
     
     @FXML private void clearAllFilters() {
@@ -542,20 +880,19 @@ public class ThesisGridController {
         applyFilters();
     }
     
-    private List<ThesisRecord> getSelectedItems() {
+    private List<Thesis> getSelectedItems() {
         return rowCheckBoxes.entrySet().stream()
             .filter(entry -> entry.getValue().isSelected())
             .map(Map.Entry::getKey)
             .collect(Collectors.toList());
     }
     
-    private void editThesis(ThesisRecord thesis) {
-        Optional<ThesisRecord> result = AddEditThesisDialog.showEditDialog(thesis);
+    private void editThesis(Thesis thesis) {
+        Optional<Thesis> result = AddEditThesisDialog.showEditDialog(thesis);
         result.ifPresent(updatedThesis -> {
             // Refresh table view
             tableView.refresh();
             updateDisplay();
-            System.out.println("✓ Thesis updated: " + updatedThesis.getTopic());
             
             // Update in database (when enabled)
             ThesisService service = new ThesisService();
@@ -563,17 +900,16 @@ public class ThesisGridController {
         });
     }
     
-    private void deleteThesis(ThesisRecord thesis) {
+    private void deleteThesis(Thesis thesis) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Delete Thesis");
         alert.setHeaderText("Delete thesis record?");
-        alert.setContentText("Are you sure you want to delete '" + thesis.getTopic() + "'?");
+        alert.setContentText("Are you sure you want to delete '" + thesis.getTitle() + "'?");
         
         alert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
                 allData.remove(thesis);
                 updateDisplay();
-                System.out.println("✓ Thesis deleted: " + thesis.getTopic());
                 
                 // Delete from database (when enabled)
                 ThesisService service = new ThesisService();

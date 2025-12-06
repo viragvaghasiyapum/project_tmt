@@ -71,6 +71,22 @@
             </VBox.margin>
          </Separator>
          
+         <Label styleClass="sidebar-section-title" text="ENTITY MANAGEMENT">
+            <padding>
+               <Insets bottom="10.0" left="5.0" top="10.0" />
+            </padding>
+         </Label>
+         
+         <Button fx:id="studentsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showStudents" prefHeight="40.0" 
+                 styleClass="sidebar-btn" text="👤 Students" />
+         
+         <Separator>
+            <VBox.margin>
+               <Insets bottom="10.0" top="10.0" />
+            </VBox.margin>
+         </Separator>
+         
          <Label styleClass="sidebar-section-title" text="DATA MANAGEMENT">
             <padding>
                <Insets bottom="10.0" left="5.0" top="10.0" />
@@ -116,40 +132,11 @@
          <!-- Thesis Grid Content (Initially Hidden) -->
          <fx:include fx:id="thesisGridContent" source="thesis-grid.fxml" visible="false" managed="false" />
          
+         <!-- Students Grid Content (Initially Hidden) -->
+         <fx:include fx:id="studentGridContent" source="student-grid.fxml" visible="false" managed="false" />
+         
          <!-- Settings Content (Initially Hidden) -->
          <fx:include fx:id="settingsContent" source="settings.fxml" visible="false" managed="false" />
-         
-         <!-- Table Content (Initially Hidden) -->
-         <VBox fx:id="tableContent" visible="false" managed="false" VBox.vgrow="ALWAYS">
-            <!-- Content Header -->
-            <HBox alignment="CENTER_LEFT" spacing="15.0">
-               <VBox.margin>
-                  <Insets bottom="20.0" />
-               </VBox.margin>
-               <Label fx:id="contentTitle" styleClass="content-title" text="Thesis Grid">
-                  <font>
-                     <Font name="System Bold" size="24.0" />
-                  </font>
-               </Label>
-               <Region HBox.hgrow="ALWAYS" />
-               <TextField fx:id="searchField" promptText="Search theses..." prefWidth="250.0" styleClass="search-field" />
-               <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
-                       styleClass="primary-btn" text="+ Add Thesis" />
-            </HBox>
-            
-            <!-- Main Table -->
-            <TableView fx:id="tableView" VBox.vgrow="ALWAYS" styleClass="main-table">
-               <columns>
-                  <TableColumn fx:id="colStudent" prefWidth="200.0" text="Student Name" />
-                  <TableColumn fx:id="colStudentId" prefWidth="120.0" text="Student ID" />
-                  <TableColumn fx:id="colTopic" prefWidth="300.0" text="Thesis Topic" />
-                  <TableColumn fx:id="colSupervisor" prefWidth="150.0" text="Supervisor" />
-                  <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
-                  <TableColumn fx:id="colStatus" prefWidth="100.0" text="Status" />
-                  <TableColumn fx:id="colActions" prefWidth="120.0" text="Actions" />
-               </columns>
-            </TableView>
-         </VBox>
       </VBox>
    </center>
    

@@ -1,226 +1,610 @@
 package app.ui.dialogs;
 
-import app.entities.ThesisRecord;
+import app.entities.Thesis;
+import app.entities.Student;
+import app.services.StudentService;
+import app.services.ThesisService;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.util.Callback;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
-public class AddEditThesisDialog extends Dialog<ThesisRecord> {
+public class AddEditThesisDialog extends Dialog<Thesis> {
     
-    private TextField studentNameField;
-    private TextField studentIdField;
-    private TextField topicField;
-    private TextField supervisorField;
+    // Services
+    private ThesisService thesisService;
+    private StudentService studentService;
+    
+    // All students list for filtering
+    private List<Student> allStudents;
+    
+    // Student fields - for selection or creation
+    private RadioButton selectExistingStudentRadio;
+    private RadioButton createNewStudentRadio;
+    private ComboBox<Student> studentComboBox;
+    private VBox newStudentFields;
+    
+    // New student input fields
+    private TextField newStudentStudentIdField;
+    private TextField newStudentNameField;
+    private TextField newStudentSurnameField;
+    private TextField newStudentUniEmailField;
+    private TextField newStudentPrivateEmailField;
+    private TextField newStudentPhoneField;
+    private TextField newStudentPostalAddressField;
+    private DatePicker newStudentDobPicker;
+    private TextField newStudentBirthPlaceField;
+    private TextField newStudentDegreeField;
+    private TextField newStudentFieldOfStudyField;
+    private TextField newStudentExaminationRegulationsField;
+    
+    // Thesis fields (matching database schema exactly)
+    private TextArea titleField;
     private TextField examinerField;
+    private TextField reviewerField;
     private DatePicker startDatePicker;
-    private DatePicker deadlinePicker;
-    private ComboBox<String> statusComboBox;
-    private Slider progressSlider;
-    private Label progressLabel;
-    private ComboBox<String> gradeComboBox;
+    private DatePicker endDatePicker;
+    private DatePicker submittedDatePicker;
+    private ComboBox<String> preferredLangComboBox;
+    private CheckBox alumniParticipationCheck;
+    private CheckBox requirementMetCheck;
+    private TextArea commentField;
     
-    private ThesisRecord existingThesis;
+    private Thesis existingThesis;
     private boolean isEditMode;
     
-    public AddEditThesisDialog(ThesisRecord thesis) {
+    public AddEditThesisDialog(Thesis thesis) {
         this.existingThesis = thesis;
         this.isEditMode = thesis != null;
+        this.studentService = new StudentService();
+        this.thesisService = new ThesisService();
         
         setTitle(isEditMode ? "Edit Thesis" : "Add New Thesis");
-        setHeaderText(isEditMode ? "Edit thesis record" : "Create a new thesis record");
+        setHeaderText(isEditMode ? "Edit thesis registration details" : "Create a new thesis registration");
         
-        // Set dialog icon
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialogPane.setPrefWidth(750);
         
-        // Create form
-        GridPane grid = createForm();
-        dialogPane.setContent(grid);
+        ScrollPane scrollPane = new ScrollPane();
+        scrollPane.setFitToWidth(true);
+        scrollPane.setPrefHeight(650);
         
-        // Populate fields if editing
+        VBox mainContent = createForm();
+        scrollPane.setContent(mainContent);
+        dialogPane.setContent(scrollPane);
+
+        // Load students
+        loadStudents();
+        
+        // If editing, populate fields
         if (isEditMode) {
             populateFields(thesis);
+            // Disable student selection in edit mode
+            selectExistingStudentRadio.setDisable(true);
+            createNewStudentRadio.setDisable(true);
+            studentComboBox.setDisable(true);
+            newStudentFields.setDisable(true);
+        } else {
+            // Set defaults for new thesis
+            startDatePicker.setValue(LocalDate.now());
+            preferredLangComboBox.setValue("DE");
+            createNewStudentRadio.setSelected(true);
+            toggleStudentInputMode();
         }
         
-        // Result converter
+        // Convert the result when OK is clicked
         setResultConverter(dialogButton -> {
             if (dialogButton == ButtonType.OK) {
-                return createThesisFromFields();
+                if (validateFields()) {
+                    Thesis t = createThesisFromFields();
+                    if (t != null) {
+                        thesisService.save(t);
+                        return t;
+                    }
+                }
             }
             return null;
         });
-        
-        // Validation
-        Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
-        okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            if (!validateFields()) {
-                event.consume();
-            }
-        });
     }
     
-    private GridPane createForm() {
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
-        grid.setPadding(new Insets(20, 150, 10, 10));
+    private VBox createForm() {
+        VBox mainBox = new VBox(15);
+        mainBox.setPadding(new Insets(20));
+        
+        // Section 1: Student Information
+        mainBox.getChildren().add(createSectionHeader("Student Information"));
+        mainBox.getChildren().add(createStudentSection());
+        
+        // Section 2: Thesis Details
+        mainBox.getChildren().add(createSectionHeader("Thesis Details"));
+        mainBox.getChildren().add(createThesisDetailsSection());
+        
+        // Section 3: Supervision
+        mainBox.getChildren().add(createSectionHeader("Supervision"));
+        mainBox.getChildren().add(createSupervisionSection());
+        
+        // Section 4: Timeline
+        mainBox.getChildren().add(createSectionHeader("Timeline"));
+        mainBox.getChildren().add(createTimelineSection());
+        
+        // Section 5: Additional Requirements
+        mainBox.getChildren().add(createSectionHeader("Admission Requirements"));
+        mainBox.getChildren().add(createRequirementsSection());
+        
+        // Section 6: Alumni Participation
+        mainBox.getChildren().add(createSectionHeader("Alumni Participation (Optional)"));
+        mainBox.getChildren().add(createAlumniSection());
+        
+        // Section 6: Comments
+        mainBox.getChildren().add(createSectionHeader("Comments"));
+        mainBox.getChildren().add(createCommentsSection());
+        
+        return mainBox;
+    }
+    
+    private Label createSectionHeader(String text) {
+        Label header = new Label(text);
+        header.setFont(Font.font("System", FontWeight.BOLD, 14));
+        header.setStyle("-fx-text-fill: #2c3e50;");
+        return header;
+    }
+    
+    private VBox createStudentSection() {
+        VBox vbox = new VBox(10);
+        
+        // Radio buttons for selection mode
+        ToggleGroup studentToggle = new ToggleGroup();
+        selectExistingStudentRadio = new RadioButton("Select existing student");
+        createNewStudentRadio = new RadioButton("Create new student");
+        selectExistingStudentRadio.setToggleGroup(studentToggle);
+        createNewStudentRadio.setToggleGroup(studentToggle);
+        
+        selectExistingStudentRadio.setOnAction(e -> toggleStudentInputMode());
+        createNewStudentRadio.setOnAction(e -> toggleStudentInputMode());
+        
+        vbox.getChildren().addAll(selectExistingStudentRadio, createNewStudentRadio);
+        
+        // Existing student selection
+        studentComboBox = new ComboBox<>();
+        studentComboBox.setPrefWidth(500);
+        studentComboBox.setPromptText("Type to search or select a student");
+        studentComboBox.setEditable(true);
+        studentComboBox.setButtonCell(new StudentListCell());
+        studentComboBox.setCellFactory(listView -> new StudentListCell());
+        
+        // Add converter to handle editable ComboBox properly
+        studentComboBox.setConverter(new javafx.util.StringConverter<Student>() {
+            @Override
+            public String toString(Student student) {
+                return student == null ? "" : student.toString();
+            }
+            
+            @Override
+            public Student fromString(String string) {
+                // Return the selected item if the string matches
+                Student selected = studentComboBox.getSelectionModel().getSelectedItem();
+                if (selected != null && selected.toString().equals(string)) {
+                    return selected;
+                }
+                // Try to find matching student in items
+                for (Student student : studentComboBox.getItems()) {
+                    if (student.toString().equals(string)) {
+                        return student;
+                    }
+                }
+                return null;
+            }
+        });
+        
+        setupStudentComboBoxFiltering();
+        vbox.getChildren().add(studentComboBox);
+        
+        // New student fields container
+        newStudentFields = new VBox(10);
+        GridPane newStudentGrid = new GridPane();
+        newStudentGrid.setHgap(10);
+        newStudentGrid.setVgap(10);
         
         int row = 0;
         
-        // Student Name
-        Label studentNameLabel = new Label("Student Name:*");
-        studentNameField = new TextField();
-        studentNameField.setPromptText("Enter student name");
-        studentNameField.setPrefWidth(300);
-        grid.add(studentNameLabel, 0, row);
-        grid.add(studentNameField, 1, row++);
-        
         // Student ID
-        Label studentIdLabel = new Label("Student ID:*");
-        studentIdField = new TextField();
-        studentIdField.setPromptText("e.g., STU001");
-        grid.add(studentIdLabel, 0, row);
-        grid.add(studentIdField, 1, row++);
+        Label idLabel = new Label("Student ID:*");
+        newStudentStudentIdField = new TextField();
+        newStudentStudentIdField.setPromptText("Enter student ID (e.g., matriculation number)");
+        newStudentStudentIdField.setPrefWidth(500);
+        newStudentGrid.add(idLabel, 0, row);
+        newStudentGrid.add(newStudentStudentIdField, 1, row++);
         
-        // Topic
-        Label topicLabel = new Label("Thesis Topic:*");
-        topicField = new TextField();
-        topicField.setPromptText("Enter thesis topic");
-        grid.add(topicLabel, 0, row);
-        grid.add(topicField, 1, row++);
+        // Name
+        Label nameLabel = new Label("First Name:*");
+        newStudentNameField = new TextField();
+        newStudentNameField.setPromptText("Enter first name");
+        newStudentNameField.setPrefWidth(500);
+        newStudentGrid.add(nameLabel, 0, row);
+        newStudentGrid.add(newStudentNameField, 1, row++);
         
-        // Supervisor
-        Label supervisorLabel = new Label("Supervisor:*");
-        supervisorField = new TextField();
-        supervisorField.setPromptText("e.g., Dr. Smith");
-        grid.add(supervisorLabel, 0, row);
-        grid.add(supervisorField, 1, row++);
+        // Surname
+        Label surnameLabel = new Label("Surname:*");
+        newStudentSurnameField = new TextField();
+        newStudentSurnameField.setPromptText("Enter surname");
+        newStudentSurnameField.setPrefWidth(500);
+        newStudentGrid.add(surnameLabel, 0, row);
+        newStudentGrid.add(newStudentSurnameField, 1, row++);
         
-        // Examiner
-        Label examinerLabel = new Label("Examiner:");
-        examinerField = new TextField();
-        examinerField.setPromptText("e.g., Prof. Johnson");
-        grid.add(examinerLabel, 0, row);
-        grid.add(examinerField, 1, row++);
+        // University Email
+        Label uniEmailLabel = new Label("University Email:*");
+        newStudentUniEmailField = new TextField();
+        newStudentUniEmailField.setPromptText("student@uni-marburg.de");
+        newStudentUniEmailField.setPrefWidth(500);
+        newStudentGrid.add(uniEmailLabel, 0, row);
+        newStudentGrid.add(newStudentUniEmailField, 1, row++);
         
-        // Start Date
-        Label startDateLabel = new Label("Start Date:*");
-        startDatePicker = new DatePicker(LocalDate.now());
-        grid.add(startDateLabel, 0, row);
-        grid.add(startDatePicker, 1, row++);
+        // Private Email
+        Label privateEmailLabel = new Label("Private Email:");
+        newStudentPrivateEmailField = new TextField();
+        newStudentPrivateEmailField.setPromptText("student@gmail.com");
+        newStudentPrivateEmailField.setPrefWidth(500);
+        newStudentGrid.add(privateEmailLabel, 0, row);
+        newStudentGrid.add(newStudentPrivateEmailField, 1, row++);
         
-        // Deadline
-        Label deadlineLabel = new Label("Deadline:");
-        deadlinePicker = new DatePicker(LocalDate.now().plusMonths(6));
-        grid.add(deadlineLabel, 0, row);
-        grid.add(deadlinePicker, 1, row++);
+        // Phone
+        Label phoneLabel = new Label("Phone:");
+        newStudentPhoneField = new TextField();
+        newStudentPhoneField.setPromptText("+49 123 456789");
+        newStudentPhoneField.setPrefWidth(500);
+        newStudentGrid.add(phoneLabel, 0, row);
+        newStudentGrid.add(newStudentPhoneField, 1, row++);
         
-        // Status
-        Label statusLabel = new Label("Status:*");
-        statusComboBox = new ComboBox<>();
-        statusComboBox.getItems().addAll(
-            "In Progress",
-            "Completed",
-            "Under Review",
-            "Approved",
-            "Revision Required",
-            "On Hold",
-            "Cancelled"
-        );
-        statusComboBox.setValue("In Progress");
-        grid.add(statusLabel, 0, row);
-        grid.add(statusComboBox, 1, row++);
+        // Postal Address
+        Label postalAddressLabel = new Label("Postal Address:");
+        newStudentPostalAddressField = new TextField();
+        newStudentPostalAddressField.setPromptText("Street, City, Postal Code");
+        newStudentPostalAddressField.setPrefWidth(500);
+        newStudentGrid.add(postalAddressLabel, 0, row);
+        newStudentGrid.add(newStudentPostalAddressField, 1, row++);
         
-        // Progress
-        Label progressLabel = new Label("Progress:");
-        VBox progressBox = new VBox(5);
-        progressSlider = new Slider(0, 100, 0);
-        progressSlider.setShowTickLabels(true);
-        progressSlider.setShowTickMarks(true);
-        progressSlider.setMajorTickUnit(25);
-        progressSlider.setBlockIncrement(5);
-        this.progressLabel = new Label("0%");
-        progressSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
-            this.progressLabel.setText(String.format("%.0f%%", newVal.doubleValue()));
-        });
-        HBox progressLabelBox = new HBox(10, progressSlider, this.progressLabel);
-        progressBox.getChildren().add(progressLabelBox);
-        grid.add(progressLabel, 0, row);
-        grid.add(progressBox, 1, row++);
+        // Date of Birth
+        Label dobLabel = new Label("Date of Birth:*");
+        newStudentDobPicker = new DatePicker();
+        newStudentDobPicker.setPromptText("DD/MM/YYYY");
+        newStudentDobPicker.setPrefWidth(500);
+        newStudentGrid.add(dobLabel, 0, row);
+        newStudentGrid.add(newStudentDobPicker, 1, row++);
         
-        // Grade
-        Label gradeLabel = new Label("Grade:");
-        gradeComboBox = new ComboBox<>();
-        gradeComboBox.getItems().addAll(
-            "Pending",
-            "A",
-            "B+",
-            "B",
-            "C+",
-            "C",
-            "D",
-            "F"
-        );
-        gradeComboBox.setValue("Pending");
-        grid.add(gradeLabel, 0, row);
-        grid.add(gradeComboBox, 1, row++);
+        // Birth Place
+        Label birthPlaceLabel = new Label("Birth Place:*");
+        newStudentBirthPlaceField = new TextField();
+        newStudentBirthPlaceField.setPromptText("City, Country");
+        newStudentBirthPlaceField.setPrefWidth(500);
+        newStudentGrid.add(birthPlaceLabel, 0, row);
+        newStudentGrid.add(newStudentBirthPlaceField, 1, row++);
         
-        // Required fields note
-        Label noteLabel = new Label("* Required fields");
-        noteLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #e74c3c;");
-        grid.add(noteLabel, 1, row);
+        // Degree
+        Label degreeLabel = new Label("Degree:*");
+        newStudentDegreeField = new TextField();
+        newStudentDegreeField.setPromptText("e.g., Bachelor, Master, PhD");
+        newStudentDegreeField.setPrefWidth(500);
+        newStudentGrid.add(degreeLabel, 0, row);
+        newStudentGrid.add(newStudentDegreeField, 1, row++);
+        
+        // Field of Study
+        Label fieldOfStudyLabel = new Label("Field of Study:*");
+        newStudentFieldOfStudyField = new TextField();
+        newStudentFieldOfStudyField.setPromptText("e.g., Computer Science, Mathematics");
+        newStudentFieldOfStudyField.setPrefWidth(500);
+        newStudentGrid.add(fieldOfStudyLabel, 0, row);
+        newStudentGrid.add(newStudentFieldOfStudyField, 1, row++);
+        
+        // Examination Regulations
+        Label examinationRegulationsLabel = new Label("Examination Regulations:*");
+        newStudentExaminationRegulationsField = new TextField();
+        newStudentExaminationRegulationsField.setPromptText("e.g., Since Summer 2018, Since Winter 2023/24");
+        newStudentExaminationRegulationsField.setPrefWidth(500);
+        newStudentGrid.add(examinationRegulationsLabel, 0, row);
+        newStudentGrid.add(newStudentExaminationRegulationsField, 1, row++);
+        
+        newStudentFields.getChildren().add(newStudentGrid);
+        vbox.getChildren().add(newStudentFields);
+        
+        return vbox;
+    }
+    
+    private GridPane createThesisDetailsSection() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        
+        int row = 0;
+        
+        // Title
+        Label titleLabel = new Label("Title:*");
+        titleField = new TextArea();
+        titleField.setPromptText("Enter the full thesis title");
+        titleField.setPrefRowCount(3);
+        titleField.setPrefWidth(500);
+        titleField.setWrapText(true);
+        grid.add(titleLabel, 0, row);
+        grid.add(titleField, 1, row++);
+        
+        // Preferred Language
+        Label preferredLangLabel = new Label("Preferred Language:*");
+        preferredLangComboBox = new ComboBox<>();
+        preferredLangComboBox.getItems().addAll("DE", "EN");
+        preferredLangComboBox.setValue("DE");
+        preferredLangComboBox.setPrefWidth(500);
+        grid.add(preferredLangLabel, 0, row);
+        grid.add(preferredLangComboBox, 1, row++);
         
         return grid;
     }
     
-    private void populateFields(ThesisRecord thesis) {
-        studentNameField.setText(thesis.getStudentName());
-        studentIdField.setText(thesis.getStudentId());
-        topicField.setText(thesis.getTopic());
-        supervisorField.setText(thesis.getSupervisor());
-        examinerField.setText(thesis.getExaminer());
+    private GridPane createSupervisionSection() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        
+        int row = 0;
+        
+        // Examiner
+        Label examinerLabel = new Label("Examiner:*");
+        examinerField = new TextField();
+        examinerField.setPromptText("e.g., Prof. Dr. Max Mustermann");
+        examinerField.setPrefWidth(500);
+        grid.add(examinerLabel, 0, row);
+        grid.add(examinerField, 1, row++);
+        
+        // Reviewer
+        Label reviewerLabel = new Label("Reviewer:*");
+        reviewerField = new TextField();
+        reviewerField.setPromptText("e.g., Dr. Maria Schmidt");
+        reviewerField.setPrefWidth(500);
+        grid.add(reviewerLabel, 0, row);
+        grid.add(reviewerField, 1, row++);
+        
+        return grid;
+    }
+    
+    private GridPane createTimelineSection() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        
+        int row = 0;
+        
+        // Start Date
+        Label startDateLabel = new Label("Start Date:*");
+        startDatePicker = new DatePicker();
+        startDatePicker.setPromptText("DD/MM/YYYY");
+        startDatePicker.setPrefWidth(500);
+        grid.add(startDateLabel, 0, row);
+        grid.add(startDatePicker, 1, row++);
+        
+        // End Date
+        Label endDateLabel = new Label("End Date:");
+        endDatePicker = new DatePicker();
+        endDatePicker.setPromptText("Expected or actual completion date");
+        endDatePicker.setPrefWidth(500);
+        grid.add(endDateLabel, 0, row);
+        grid.add(endDatePicker, 1, row++);
+        
+        // Submitted Date
+        Label submittedDateLabel = new Label("Submitted Date:");
+        submittedDatePicker = new DatePicker();
+        submittedDatePicker.setPromptText("Date when thesis was submitted");
+        submittedDatePicker.setPrefWidth(500);
+        grid.add(submittedDateLabel, 0, row);
+        grid.add(submittedDatePicker, 1, row++);
+        
+        return grid;
+    }
+    
+    private GridPane createRequirementsSection() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(15);
+        
+        int row = 0;
+        
+        requirementMetCheck = new CheckBox("All Requirements Met");
+        grid.add(requirementMetCheck, 0, row++, 2, 1);
+        
+        return grid;
+    }
+    
+    private GridPane createAlumniSection() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(15);
+        
+        int row = 0;
+        
+        alumniParticipationCheck = new CheckBox("Participate in Alumni Program");
+        grid.add(alumniParticipationCheck, 0, row++, 2, 1);
+        
+        return grid;
+    }
+    
+    private GridPane createCommentsSection() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        
+        int row = 0;
+        
+        // Comment
+        Label commentLabel = new Label("Comments:");
+        commentField = new TextArea();
+        commentField.setPromptText("Additional notes, requirements, or special considerations");
+        commentField.setPrefRowCount(4);
+        commentField.setPrefWidth(500);
+        commentField.setWrapText(true);
+        grid.add(commentLabel, 0, row);
+        grid.add(commentField, 1, row++);
+        
+        return grid;
+    }
+    
+    private void toggleStudentInputMode() {
+        boolean selectExisting = selectExistingStudentRadio.isSelected();
+        studentComboBox.setVisible(selectExisting);
+        studentComboBox.setManaged(selectExisting);
+        newStudentFields.setVisible(!selectExisting);
+        newStudentFields.setManaged(!selectExisting);
+    }
+    
+    private void loadStudents() {
+        allStudents = studentService.getAll();
+        studentComboBox.getItems().setAll(allStudents);
+    }
+    
+    private void setupStudentComboBoxFiltering() {
+        studentComboBox.getEditor().textProperty().addListener((obs, oldValue, newValue) -> {
+            // Skip filtering when a student is selected (to avoid infinite loop)
+            Student selectedItem = studentComboBox.getSelectionModel().getSelectedItem();
+            if (selectedItem != null && newValue != null && newValue.equals(selectedItem.toString())) {
+                return;
+            }
+            
+            if (newValue == null || newValue.isEmpty()) {
+                studentComboBox.getItems().setAll(allStudents);
+                studentComboBox.hide();
+            } else {
+                String filterText = newValue.toLowerCase();
+                List<Student> filtered = new ArrayList<>();
+                
+                for (Student student : allStudents) {
+                    String studentText = student.toString().toLowerCase();
+                    if (studentText.contains(filterText)) {
+                        filtered.add(student);
+                    }
+                }
+                
+                studentComboBox.getItems().setAll(filtered);
+                
+                if (!filtered.isEmpty() && !studentComboBox.isShowing()) {
+                    studentComboBox.show();
+                }
+            }
+        });
+    }
+    
+    private void populateFields(Thesis thesis) {
+        if (thesis.getStudent() != null) {
+            studentComboBox.setValue(thesis.getStudent());
+            selectExistingStudentRadio.setSelected(true);
+            toggleStudentInputMode();
+        }
+        
+        if (thesis.getTitle() != null) {
+            titleField.setText(thesis.getTitle());
+        }
+        
+        if (thesis.getExaminer() != null) {
+            examinerField.setText(thesis.getExaminer());
+        }
+        if (thesis.getReviewer() != null) {
+            reviewerField.setText(thesis.getReviewer());
+        }
         
         if (thesis.getStartDate() != null) {
             startDatePicker.setValue(thesis.getStartDate());
         }
-        if (thesis.getDeadline() != null) {
-            deadlinePicker.setValue(thesis.getDeadline());
+        if (thesis.getEndDate() != null) {
+            endDatePicker.setValue(thesis.getEndDate());
         }
-        if (thesis.getStatus() != null) {
-            statusComboBox.setValue(thesis.getStatus());
+        if (thesis.getSubmittedDate() != null) {
+            submittedDatePicker.setValue(thesis.getSubmittedDate());
         }
-        if (thesis.getProgress() != null) {
-            progressSlider.setValue(thesis.getProgress());
+        
+        if (thesis.getPreferredLang() != null) {
+            preferredLangComboBox.setValue(thesis.getPreferredLang());
         }
-        if (thesis.getGrade() != null) {
-            gradeComboBox.setValue(thesis.getGrade());
+        if (thesis.getAlumniParticipation() != null) {
+            alumniParticipationCheck.setSelected(thesis.getAlumniParticipation());
+        }
+        if (thesis.getRequirementMet() != null) {
+            requirementMetCheck.setSelected(thesis.getRequirementMet());
+        }
+        
+        if (thesis.getComment() != null) {
+            commentField.setText(thesis.getComment());
         }
     }
     
     private boolean validateFields() {
         StringBuilder errors = new StringBuilder();
         
-        if (studentNameField.getText().trim().isEmpty()) {
-            errors.append("• Student Name is required\n");
+        // Student validation
+        if (selectExistingStudentRadio.isSelected()) {
+            if (studentComboBox.getValue() == null) {
+                errors.append("• Student selection is required\n");
+            }
+        } else {
+            // Validate new student fields
+            if (newStudentStudentIdField.getText().trim().isEmpty()) {
+                errors.append("• Student ID is required\n");
+            } else {
+                // Check for duplicate student ID
+                String studentId = newStudentStudentIdField.getText().trim();
+                List<Student> allStudents = studentService.getAll();
+                boolean isDuplicate = allStudents.stream()
+                    .anyMatch(s -> studentId.equals(s.getStudentId()));
+                if (isDuplicate) {
+                    errors.append("• Student ID already exists\n");
+                }
+            }
+            if (newStudentNameField.getText().trim().isEmpty()) {
+                errors.append("• Student First Name is required\n");
+            }
+            if (newStudentSurnameField.getText().trim().isEmpty()) {
+                errors.append("• Student Surname is required\n");
+            }
+            if (newStudentUniEmailField.getText().trim().isEmpty()) {
+                errors.append("• Student University Email is required\n");
+            } else if (!newStudentUniEmailField.getText().trim().matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                errors.append("• Student University Email must be a valid email address\n");
+            }
+            if (newStudentDegreeField.getText().trim().isEmpty()) {
+                errors.append("• Student Degree is required\n");
+            }
+            if (newStudentFieldOfStudyField.getText().trim().isEmpty()) {
+                errors.append("• Student Field of Study is required\n");
+            }
+            if (newStudentExaminationRegulationsField.getText().trim().isEmpty()) {
+                errors.append("• Student Examination Regulations is required\n");
+            }
+            if (newStudentDobPicker.getValue() == null) {
+                errors.append("• Student Date of Birth is required\n");
+            }
+            if (newStudentBirthPlaceField.getText().trim().isEmpty()) {
+                errors.append("• Student Birth Place is required\n");
+            }
         }
-        if (studentIdField.getText().trim().isEmpty()) {
-            errors.append("• Student ID is required\n");
+        
+        // Thesis validation
+        if (titleField.getText().trim().isEmpty()) {
+            errors.append("• Title is required\n");
         }
-        if (topicField.getText().trim().isEmpty()) {
-            errors.append("• Thesis Topic is required\n");
+        if (examinerField.getText().trim().isEmpty()) {
+            errors.append("• Examiner is required\n");
         }
-        if (supervisorField.getText().trim().isEmpty()) {
-            errors.append("• Supervisor is required\n");
+        if (reviewerField.getText().trim().isEmpty()) {
+            errors.append("• Reviewer is required\n");
         }
         if (startDatePicker.getValue() == null) {
             errors.append("• Start Date is required\n");
+        }
+        if (preferredLangComboBox.getValue() == null || preferredLangComboBox.getValue().trim().isEmpty()) {
+            errors.append("• Preferred Language is required\n");
         }
         
         if (errors.length() > 0) {
@@ -235,29 +619,98 @@ public class AddEditThesisDialog extends Dialog<ThesisRecord> {
         return true;
     }
     
-    private ThesisRecord createThesisFromFields() {
-        ThesisRecord thesis = isEditMode ? existingThesis : new ThesisRecord();
+    private Thesis createThesisFromFields() {
+        Student student;
         
-        thesis.setStudentName(studentNameField.getText().trim());
-        thesis.setStudentId(studentIdField.getText().trim());
-        thesis.setTopic(topicField.getText().trim());
-        thesis.setSupervisor(supervisorField.getText().trim());
+        // Get or create student
+        if (selectExistingStudentRadio.isSelected()) {
+            // Use getSelectedItem() instead of getValue() for editable ComboBox
+            student = studentComboBox.getSelectionModel().getSelectedItem();
+            if (student == null) {
+                throw new IllegalStateException("Please select a valid student from the dropdown");
+            }
+        } else {
+            // Create new student
+            student = new Student();
+            student.setStudentId(newStudentStudentIdField.getText().trim());
+            student.setName(newStudentNameField.getText().trim());
+            student.setSurname(newStudentSurnameField.getText().trim());
+            student.setUniEmail(newStudentUniEmailField.getText().trim());
+            
+            if (!newStudentPrivateEmailField.getText().trim().isEmpty()) {
+                student.setPrivateEmail(newStudentPrivateEmailField.getText().trim());
+            }
+            if (!newStudentPhoneField.getText().trim().isEmpty()) {
+                student.setPhone(newStudentPhoneField.getText().trim());
+            }
+            if (!newStudentPostalAddressField.getText().trim().isEmpty()) {
+                student.setPostalAddress(newStudentPostalAddressField.getText().trim());
+            }
+            student.setDob(newStudentDobPicker.getValue());
+            student.setBirthPlace(newStudentBirthPlaceField.getText().trim());
+            
+            student.setDegree(newStudentDegreeField.getText().trim());
+            student.setFieldOfStudy(newStudentFieldOfStudyField.getText().trim());
+            student.setExaminationRegulations(newStudentExaminationRegulationsField.getText().trim());
+            
+            // Save student first to get the ID
+            try {
+                studentService.save(student);
+                // Reload to get the persisted student with ID
+                List<Student> students = studentService.getAll();
+                student = students.stream()
+                    .filter(s -> s.getUniEmail().equals(newStudentUniEmailField.getText().trim()))
+                    .findFirst()
+                    .orElse(student);
+            } catch (Exception e) {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Error");
+                alert.setHeaderText("Failed to create student");
+                alert.setContentText("Could not create student record: " + e.getMessage());
+                alert.showAndWait();
+                return null;
+            }
+        }
+        
+        // Create or update thesis
+        Thesis thesis = isEditMode ? existingThesis : new Thesis();
+        
+        thesis.setStudent(student);
+        thesis.setTitle(titleField.getText().trim());
         thesis.setExaminer(examinerField.getText().trim());
+        thesis.setReviewer(reviewerField.getText().trim());
         thesis.setStartDate(startDatePicker.getValue());
-        thesis.setDeadline(deadlinePicker.getValue());
-        thesis.setStatus(statusComboBox.getValue());
-        thesis.setProgress((int) progressSlider.getValue());
-        thesis.setGrade(gradeComboBox.getValue());
+        thesis.setEndDate(endDatePicker.getValue());
+        thesis.setSubmittedDate(submittedDatePicker.getValue());
+        thesis.setPreferredLang(preferredLangComboBox.getValue());
+        thesis.setAlumniParticipation(alumniParticipationCheck.isSelected());
+        thesis.setRequirementMet(requirementMetCheck.isSelected());
+        
+        String comment = commentField.getText().trim();
+        thesis.setComment(comment.isEmpty() ? null : comment);
         
         return thesis;
     }
     
-    public static Optional<ThesisRecord> showAddDialog() {
+    // Custom cell for displaying Student in ComboBox
+    private static class StudentListCell extends ListCell<Student> {
+        @Override
+        protected void updateItem(Student student, boolean empty) {
+            super.updateItem(student, empty);
+            if (empty || student == null) {
+                setText(null);
+            } else {
+                setText(student.getFullName() + " (" + student.getUniEmail() + ")");
+            }
+        }
+    }
+    
+    public static Optional<Thesis> showAddDialog() {
         AddEditThesisDialog dialog = new AddEditThesisDialog(null);
         return dialog.showAndWait();
     }
     
-    public static Optional<ThesisRecord> showEditDialog(ThesisRecord thesis) {
+    public static Optional<Thesis> showEditDialog(Thesis thesis) {
         AddEditThesisDialog dialog = new AddEditThesisDialog(thesis);
         return dialog.showAndWait();
     }

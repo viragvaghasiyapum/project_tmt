@@ -105,7 +105,6 @@ public class QRScannerService {
             
             updateStatus("Connected to " + portName);
             connectedProperty.set(true);
-            System.out.println("✓ QR Scanner connected: " + portName);
             
             return true;
             
@@ -123,13 +122,11 @@ public class QRScannerService {
         if (comPort != null && comPort.isOpen()) {
             comPort.removeDataListener();
             comPort.closePort();
-            String portName = comPort.getSystemPortName();
             comPort = null;
             
             updateStatus("Disconnected");
             connectedProperty.set(false);
             scanningProperty.set(false);
-            System.out.println("✓ QR Scanner disconnected: " + portName);
         }
     }
     
@@ -152,8 +149,6 @@ public class QRScannerService {
             // Complete data received
             String completeData = bufferContent.trim();
             dataBuffer.setLength(0); // Clear buffer
-            
-            System.out.println("📷 QR Code scanned: " + completeData);
             
             // Notify listener on JavaFX thread
             if (onDataReceived != null) {
