@@ -8,6 +8,7 @@ import javafx.stage.Stage;
 import app.services.DataInitializationService;
 import app.services.FullTextSearchService;
 import app.services.ConfigService;
+import app.services.BackupSchedulerService;
 import app.config.DatabaseIndexManager;
 
 public class Main extends Application {
@@ -16,6 +17,9 @@ public class Main extends Application {
     public void start(Stage primaryStage) throws Exception {
         // Initialize database with sample data if empty
         initializeDatabase();
+        
+        // Start automated backup scheduler
+        BackupSchedulerService.getInstance().startScheduler();
         
         // Load login screen first
         Parent root = FXMLLoader.load(getClass().getResource("/ui/login.fxml"));
@@ -28,6 +32,11 @@ public class Main extends Application {
         primaryStage.setScene(scene);
         primaryStage.setResizable(false);
         primaryStage.show();
+        
+        // Shutdown backup scheduler on close
+        primaryStage.setOnCloseRequest(event -> {
+            BackupSchedulerService.getInstance().shutdown();
+        });
     }
     
     private void initializeDatabase() {

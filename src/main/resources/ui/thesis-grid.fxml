@@ -104,8 +104,8 @@
                <TableColumn fx:id="colTitle" prefWidth="250.0" text="Thesis Title" />
                <TableColumn fx:id="colExaminer" prefWidth="130.0" text="Examiner" />
                <TableColumn fx:id="colReviewer" prefWidth="130.0" text="Reviewer" />
-               <TableColumn fx:id="colStartDate" prefWidth="110.0" text="Start Date" />
-               <TableColumn fx:id="colEndDate" prefWidth="110.0" text="End Date" />
+               <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
+               <TableColumn fx:id="colEndDate" prefWidth="120.0" text="End Date" />
                <TableColumn fx:id="colSubmittedDate" prefWidth="120.0" text="Submitted" />
                <TableColumn fx:id="colPreferredLang" prefWidth="80.0" text="Lang" />
                <TableColumn fx:id="colAlumniPart" prefWidth="80.0" text="Alumni" />

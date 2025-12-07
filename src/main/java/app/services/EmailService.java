@@ -1,0 +1,415 @@
+package app.services;
+
+import jakarta.mail.*;
+import jakarta.mail.internet.*;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDField;
+import java.io.File;
+import java.io.IOException;
+import java.util.Properties;
+import java.util.logging.Logger;
+
+/**
+ * Email service for sending notifications via SMTP
+ */
+public class EmailService {
+    
+    private static final Logger LOGGER = Logger.getLogger(EmailService.class.getName());
+    
+    private final ConfigService configService;
+    
+    public EmailService() {
+        this.configService = new ConfigService();
+    }
+    
+    /**
+     * Send a plain text email
+     */
+    public boolean sendEmail(String to, String subject, String body) {
+        return sendEmail(to, subject, body, false);
+    }
+    
+    /**
+     * Send an email with HTML support option
+     */
+    public boolean sendEmail(String to, String subject, String body, boolean isHtml) {
+        return sendEmail(to, subject, body, isHtml, null);
+    }
+    
+    /**
+     * Send an email with optional attachment
+     */
+    public boolean sendEmail(String to, String subject, String body, boolean isHtml, File attachment) {
+        if (!isEmailEnabled()) {
+            LOGGER.warning("Email notifications are disabled");
+            return false;
+        }
+        
+        try {
+            // Get SMTP configuration
+            String smtpServer = configService.getSetting("smtp_server", "smtp.gmail.com");
+            String smtpPort = configService.getSetting("smtp_port", "587");
+            String fromEmail = configService.getSetting("email_address", "");
+            String password = configService.getSetting("email_password", "");
+            boolean useSSL = configService.getBooleanSetting("use_ssl", true);
+            
+            // Validate configuration
+            if (fromEmail.isEmpty() || password.isEmpty()) {
+                LOGGER.warning("Email address or password not configured");
+                return false;
+            }
+            
+            // Setup mail properties
+            Properties props = new Properties();
+            props.put("mail.smtp.host", smtpServer);
+            props.put("mail.smtp.port", smtpPort);
+            props.put("mail.smtp.auth", "true");
+            
+            if (useSSL) {
+                props.put("mail.smtp.starttls.enable", "true");
+                props.put("mail.smtp.ssl.protocols", "TLSv1.2");
+            }
+            
+            // Create session with authentication
+            Session session = Session.getInstance(props, new Authenticator() {
+                @Override
+                protected PasswordAuthentication getPasswordAuthentication() {
+                    return new PasswordAuthentication(fromEmail, password);
+                }
+            });
+            
+            // Create message
+            Message message = new MimeMessage(session);
+            message.setFrom(new InternetAddress(fromEmail));
+            message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(to));
+            message.setSubject(subject);
+            
+            if (attachment != null && attachment.exists()) {
+                // Create multipart message with attachment
+                Multipart multipart = new MimeMultipart();
+                
+                // Add text/html part
+                MimeBodyPart textPart = new MimeBodyPart();
+                if (isHtml) {
+                    textPart.setContent(body, "text/html; charset=utf-8");
+                } else {
+                    textPart.setText(body);
+                }
+                multipart.addBodyPart(textPart);
+                
+                // Add attachment
+                MimeBodyPart attachmentPart = new MimeBodyPart();
+                attachmentPart.attachFile(attachment);
+                multipart.addBodyPart(attachmentPart);
+                
+                message.setContent(multipart);
+            } else {
+                // No attachment - simple message
+                if (isHtml) {
+                    message.setContent(body, "text/html; charset=utf-8");
+                } else {
+                    message.setText(body);
+                }
+            }
+            
+            // Send message
+            Transport.send(message);
+            
+            LOGGER.info("Email sent successfully to: " + to);
+            return true;
+            
+        } catch (Exception e) {
+            LOGGER.severe("Failed to send email: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    /**
+     * Send test email to verify configuration
+     */
+    public EmailTestResult sendTestEmail() {
+        String toEmail = configService.getSetting("email_address", "");
+        
+        if (toEmail.isEmpty()) {
+            return new EmailTestResult(false, "Email address not configured");
+        }
+        
+        String subject = "TMT - Test Email";
+        String body = "This is a test email from Thesis Management Tool.\n\n" +
+                     "If you receive this message, your SMTP configuration is working correctly!\n\n" +
+                     "Date: " + java.time.LocalDateTime.now() + "\n" +
+                     "Server: " + configService.getSetting("smtp_server", "N/A");
+        
+        boolean success = sendEmail(toEmail, subject, body);
+        
+        if (success) {
+            return new EmailTestResult(true, "Test email sent successfully to " + toEmail);
+        } else {
+            return new EmailTestResult(false, "Failed to send test email. Check your SMTP settings and credentials.");
+        }
+    }
+    
+    /**
+     * Send test email with thesis template attachment
+     */
+    public EmailTestResult sendTestEmailWithTemplate() {
+        String toEmail = configService.getSetting("email_address", "");
+        
+        if (toEmail.isEmpty()) {
+            return new EmailTestResult(false, "Email address not configured");
+        }
+        
+        // Get thesis template path
+        String templatePath = configService.getSetting("thesis_template_path", "");
+        
+        if (templatePath.isEmpty()) {
+            return new EmailTestResult(false, "Thesis template not configured. Please set the template path in Settings.");
+        }
+        
+        File templateFile = new File(templatePath);
+        
+        if (!templateFile.exists()) {
+            return new EmailTestResult(false, "Thesis template file not found at: " + templatePath);
+        }
+        
+        String subject = "TMT - Test Email with Thesis Template";
+        
+        // Email body with test variable values
+        String body = "This is a test email from Thesis Management Tool with a filled thesis template attachment.\n\n" +
+                     "If you receive this message with the filled template, your SMTP configuration is working correctly!\n\n" +
+                     "Test Data Variables:\n" +
+                     "  {student_id} → 3455657\n" +
+                     "  {student_name} → Test Student\n" +
+                     "  {thesis_title} → Sample Thesis Title\n" +
+                     "  {supervisor_name} → Dr. Test Supervisor\n" +
+                     "  {examiner} → Dr. Test Examiner\n" +
+                     "  {reviewer} → Dr. Test Reviewer\n" +
+                     "  {start_date} → 01.01.2025\n" +
+                     "  {end_date} → 31.12.2025\n" +
+                     "  {submission_date} → 07.12.2025\n\n" +
+                     "Attached: Filled_" + templateFile.getName() + "\n" +
+                     "Date: " + java.time.LocalDateTime.now() + "\n" +
+                     "Server: " + configService.getSetting("smtp_server", "N/A");
+        
+        // Fill template
+        File fileToSend = templateFile;
+        String fileName = templateFile.getName().toLowerCase();
+        
+        try {
+            if (fileName.endsWith(".pdf")) {
+                fileToSend = fillPdfTemplate(templateFile);
+                LOGGER.info("PDF template filled successfully: " + fileToSend.getAbsolutePath());
+            } else {
+                LOGGER.warning("Unsupported template format: " + fileName + ", sending original file");
+            }
+        } catch (Exception e) {
+            LOGGER.warning("Could not fill template, sending original: " + e.getMessage());
+            fileToSend = templateFile;
+        }
+        
+        boolean success = sendEmail(toEmail, subject, body, false, fileToSend);
+        
+        // Clean up temporary filled PDF
+        if (fileToSend != templateFile && fileToSend.exists()) {
+            fileToSend.delete();
+        }
+        
+        if (success) {
+            return new EmailTestResult(true, "Test email with filled template sent successfully to " + toEmail);
+        } else {
+            return new EmailTestResult(false, "Failed to send test email with template. Check your SMTP settings and credentials.");
+        }
+    }
+    
+    /**
+     * List all field names in a PDF for debugging
+     */
+    private void listPdfFields(File pdfFile) {
+        try (PDDocument document = Loader.loadPDF(pdfFile)) {
+            PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
+            
+            if (acroForm != null) {
+                LOGGER.info("=== PDF Form Fields Found ===");
+                for (PDField field : acroForm.getFields()) {
+                    String fieldName = field.getFullyQualifiedName();
+                    String fieldValue = field.getValueAsString();
+                    String fieldType = field.getFieldType();
+                    LOGGER.info("  Field Name: '" + fieldName + "' | Type: " + fieldType + " | Current Value: '" + fieldValue + "'");
+                }
+                LOGGER.info("=== Total Fields: " + acroForm.getFields().size() + " ===");
+            } else {
+                LOGGER.warning("PDF does not contain any form fields (AcroForm is null) - this PDF likely has text placeholders instead");
+            }
+        } catch (Exception e) {
+            LOGGER.severe("Error listing PDF fields: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Fill PDF template with test data
+     */
+    private File fillPdfTemplate(File templateFile) throws IOException {
+        // First, list all available fields for debugging
+        LOGGER.info("Analyzing PDF template structure...");
+        listPdfFields(templateFile);
+        
+        // Create temporary file for filled PDF
+        File filledPdf = File.createTempFile("filled_thesis_", ".pdf");
+        
+        try (PDDocument document = Loader.loadPDF(templateFile)) {
+            PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
+            
+            boolean hasFormFields = false;
+            
+            // Try to fill form fields first
+            if (acroForm != null) {
+                // Auto-fill fields that contain placeholders
+                for (PDField field : acroForm.getFields()) {
+                    String fieldName = field.getFullyQualifiedName();
+                    String currentValue = field.getValueAsString();
+                    
+                    if (currentValue != null && !currentValue.isEmpty()) {
+                        // Replace placeholders in the current value
+                        String newValue = replacePlaceholders(currentValue);
+                        if (!newValue.equals(currentValue)) {
+                            fillField(acroForm, fieldName, newValue);
+                            LOGGER.info("Auto-filled field '" + fieldName + "': " + currentValue + " → " + newValue);
+                        }
+                    }
+                }
+                
+                // Flatten the form (make fields non-editable)
+                acroForm.flatten();
+                hasFormFields = true;
+                LOGGER.info("Filled PDF form fields successfully");
+            }
+            
+            if (!hasFormFields) {
+                LOGGER.warning("No form fields found in PDF");
+            }
+            
+            document.save(filledPdf);
+        }
+        
+        return filledPdf;
+    }
+    
+    /**
+     * Replace placeholders in text with actual values
+     */
+    private String replacePlaceholders(String text) {
+        if (text == null) return text;
+        
+        return text
+            .replace("{student_id}", "3455657")
+            .replace("{student_name}", "Test Student")
+            .replace("{thesis_title}", "Sample Thesis Title")
+            .replace("{supervisor_name}", "Dr. Test Supervisor")
+            .replace("{examiner}", "Dr. Test Examiner")
+            .replace("{reviewer}", "Dr. Test Reviewer")
+            .replace("{start_date}", "01.01.2025")
+            .replace("{end_date}", "31.12.2025")
+            .replace("{submission_date}", "07.12.2025");
+    }
+    
+    /**
+     * Fill a single PDF field
+     */
+    private void fillField(PDAcroForm acroForm, String fieldName, String value) {
+        try {
+            PDField field = acroForm.getField(fieldName);
+            if (field != null) {
+                field.setValue(value);
+                LOGGER.info("Filled field: " + fieldName + " = " + value);
+            } else {
+                LOGGER.warning("Field not found in PDF: " + fieldName);
+            }
+        } catch (IOException e) {
+            LOGGER.warning("Could not fill field " + fieldName + ": " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Check if email notifications are enabled
+     */
+    public boolean isEmailEnabled() {
+        return configService.getBooleanSetting("email_notifications", false);
+    }
+    
+    /**
+     * Send backup notification
+     */
+    public void sendBackupNotification(String backupPath, boolean success) {
+        if (!isEmailEnabled()) return;
+        
+        boolean notifyBackup = configService.getBooleanSetting("notify_backup_type", true);
+        if (!notifyBackup) return;
+        
+        String toEmail = configService.getSetting("email_address", "");
+        String subject = success ? "TMT - Backup Completed Successfully" : "TMT - Backup Failed";
+        
+        String body;
+        if (success) {
+            body = "Automated backup completed successfully.\n\n" +
+                   "Backup Location: " + backupPath + "\n" +
+                   "Date/Time: " + java.time.LocalDateTime.now() + "\n\n" +
+                   "Your thesis data has been safely backed up.";
+        } else {
+            body = "Automated backup failed.\n\n" +
+                   "Date/Time: " + java.time.LocalDateTime.now() + "\n\n" +
+                   "Please check the backup settings and try again.";
+        }
+        
+        sendEmail(toEmail, subject, body);
+    }
+    
+    /**
+     * Send thesis deadline reminder
+     */
+    public void sendDeadlineReminder(String studentEmail, String studentName, 
+                                     String thesisTitle, String deadline) {
+        if (!isEmailEnabled()) return;
+        
+        boolean notifyDeadline = configService.getBooleanSetting("notify_deadline", true);
+        if (!notifyDeadline) return;
+        
+        String template = configService.getSetting("thesis_reminder_template", 
+            "Dear {student_name},\n\n" +
+            "This is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\n" +
+            "Please ensure timely submission.");
+        
+        // Replace template variables
+        String body = template
+            .replace("{student_name}", studentName)
+            .replace("{thesis_title}", thesisTitle)
+            .replace("{deadline}", deadline);
+        
+        String subject = "Thesis Deadline Reminder - " + thesisTitle;
+        
+        sendEmail(studentEmail, subject, body);
+    }
+    
+    /**
+     * Result of email test operation
+     */
+    public static class EmailTestResult {
+        private final boolean success;
+        private final String message;
+        
+        public EmailTestResult(boolean success, String message) {
+            this.success = success;
+            this.message = message;
+        }
+        
+        public boolean isSuccess() {
+            return success;
+        }
+        
+        public String getMessage() {
+            return message;
+        }
+    }
+}

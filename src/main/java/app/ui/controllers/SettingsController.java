@@ -4,43 +4,35 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
+import app.services.ConfigService;
+import app.services.BackupSchedulerService;
+import app.services.EmailService;
+import app.config.DatabaseIndexManager;
 import java.io.File;
 
 public class SettingsController {
     
+    private ConfigService configService;
+    
     // General Settings
     @FXML private ComboBox<String> languageCombo;
-    @FXML private ComboBox<String> themeCombo;
-    @FXML private ComboBox<String> dateFormatCombo;
-    @FXML private ComboBox<String> timeFormatCombo;
-    @FXML private CheckBox showNotificationsCheck;
-    @FXML private CheckBox showStatusBarCheck;
-    @FXML private CheckBox compactViewCheck;
-    @FXML private Spinner<Integer> itemsPerPageSpinner;
+    @FXML private CheckBox notifyDeadlineCheck;
+    @FXML private CheckBox notifyEmailActivityCheck;
+    @FXML private CheckBox notifyBackupCheck;
+    @FXML private CheckBox notifyExportImportCheck;
+    @FXML private Spinner<Integer> deadlineReminderDaysSpinner;
     
-    // Automation Settings
-    @FXML private CheckBox autoSaveCheck;
-    @FXML private Spinner<Integer> autoSaveIntervalSpinner;
+    // Backup Settings
     @FXML private CheckBox autoBackupCheck;
     @FXML private ComboBox<String> backupFrequencyCombo;
     @FXML private TextField backupTimeField;
     @FXML private TextField backupLocationField;
     @FXML private Spinner<Integer> backupRetentionSpinner;
-    @FXML private Spinner<Integer> reminderMinutesSpinner;
-    @FXML private CheckBox deadlineRemindersCheck;
     
     // Templates
     @FXML private TextArea thesisReminderTemplate;
     @FXML private TextField thesisTemplateField;
     @FXML private TextField certificateTemplateField;
-    
-    // Database Settings
-    @FXML private TextField dbHostField;
-    @FXML private TextField dbPortField;
-    @FXML private TextField dbNameField;
-    @FXML private TextField dbUsernameField;
-    @FXML private PasswordField dbPasswordField;
-    @FXML private Label connectionStatusLabel;
     
     // Notifications
     @FXML private CheckBox emailNotificationsCheck;
@@ -60,70 +52,61 @@ public class SettingsController {
     
     @FXML
     public void initialize() {
+        configService = new ConfigService();
         setupSpinners();
         loadSettings();
         setupListeners();
+        
+        // Start backup scheduler
+        BackupSchedulerService.getInstance().startScheduler();
     }
     
     private void setupSpinners() {
         // Setup spinner value factories
-        itemsPerPageSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(10, 100, 25, 5));
-        autoSaveIntervalSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 60, 5, 1));
         backupRetentionSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 365, 30, 1));
-        reminderMinutesSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 120, 15, 5));
+        deadlineReminderDaysSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 30, 7, 1));
         
         // Populate ComboBoxes
         languageCombo.getItems().addAll("English", "German", "French", "Spanish");
-        themeCombo.getItems().addAll("Light", "Dark", "Auto");
-        dateFormatCombo.getItems().addAll("MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD");
-        timeFormatCombo.getItems().addAll("12-hour (AM/PM)", "24-hour");
         backupFrequencyCombo.getItems().addAll("Daily", "Weekly", "Monthly");
     }
     
     private void loadSettings() {
-        // Load current settings from preferences/database
-        // General Settings - Set defaults
-        languageCombo.setValue("English");
-        themeCombo.setValue("Light");
-        dateFormatCombo.setValue("MM/DD/YYYY");
-        timeFormatCombo.setValue("12-hour (AM/PM)");
-        showNotificationsCheck.setSelected(true);
-        showStatusBarCheck.setSelected(true);
-        compactViewCheck.setSelected(false);
+        // Load settings from database
+        languageCombo.setValue(configService.getSetting("language", "English"));
+        notifyDeadlineCheck.setSelected(configService.getBooleanSetting("notify_deadline_type", true));
+        notifyEmailActivityCheck.setSelected(configService.getBooleanSetting("notify_email_activity_type", true));
+        notifyBackupCheck.setSelected(configService.getBooleanSetting("notify_backup_type", true));
+        notifyExportImportCheck.setSelected(configService.getBooleanSetting("notify_export_import_type", true));
+        deadlineReminderDaysSpinner.getValueFactory().setValue(configService.getIntSetting("deadline_reminder_days", 7));
         
-        // Automation Settings - Set defaults
-        autoSaveCheck.setSelected(true);
-        autoBackupCheck.setSelected(false);
-        backupFrequencyCombo.setValue("Daily");
-        backupTimeField.setText("02:00");
-        deadlineRemindersCheck.setSelected(true);
+        // Automation Settings
+        autoBackupCheck.setSelected(configService.getBooleanSetting("auto_backup", false));
+        backupFrequencyCombo.setValue(configService.getSetting("backup_frequency", "Daily"));
+        backupTimeField.setText(configService.getSetting("backup_time", "02:00"));
+        backupLocationField.setText(configService.getSetting("backup_location", ""));
+        backupRetentionSpinner.getValueFactory().setValue(configService.getIntSetting("backup_retention", 30));
         
-        // Templates - Set default templates
-        thesisReminderTemplate.setText("Dear {student_name},\n\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\nPlease ensure timely submission.");
+        // Templates
+        thesisReminderTemplate.setText(configService.getSetting("thesis_reminder_template", 
+            "Dear {student_name},\\n\\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\\n\\nPlease ensure timely submission."));
+        thesisTemplateField.setText(configService.getSetting("thesis_template_path", ""));
+        certificateTemplateField.setText(configService.getSetting("certificate_template_path", ""));
         
-        // Database Settings - Load from config
-        dbHostField.setText("localhost");
-        dbPortField.setText("3306");
-        dbNameField.setText("thesis_db");
-        dbUsernameField.setText("root");
-        
-        // Notifications - Set defaults
-        emailNotificationsCheck.setSelected(false);
-        smtpServerField.setText("smtp.gmail.com");
-        smtpPortField.setText("587");
-        useSSLCheck.setSelected(true);
-        notifyNewThesisCheck.setSelected(true);
-        notifyStatusChangeCheck.setSelected(true);
-        notifyDeadlineApproachingCheck.setSelected(true);
+        // Email Notifications
+        emailNotificationsCheck.setSelected(configService.getBooleanSetting("email_notifications", false));
+        smtpServerField.setText(configService.getSetting("smtp_server", "smtp.gmail.com"));
+        smtpPortField.setText(configService.getSetting("smtp_port", "587"));
+        emailAddressField.setText(configService.getSetting("email_address", ""));
+        emailPasswordField.setText(configService.getSetting("email_password", ""));
+        useSSLCheck.setSelected(configService.getBooleanSetting("use_ssl", true));
+        notifyNewThesisCheck.setSelected(configService.getBooleanSetting("notify_new_thesis", true));
+        notifyStatusChangeCheck.setSelected(configService.getBooleanSetting("notify_status_change", true));
+        notifyDeadlineApproachingCheck.setSelected(configService.getBooleanSetting("notify_deadline", true));
     }
     
     private void setupListeners() {
         // Enable/disable related fields based on checkboxes
-        autoSaveIntervalSpinner.setDisable(!autoSaveCheck.isSelected());
-        autoSaveCheck.selectedProperty().addListener((obs, old, newVal) -> {
-            autoSaveIntervalSpinner.setDisable(!newVal);
-        });
-        
         backupFrequencyCombo.setDisable(!autoBackupCheck.isSelected());
         backupTimeField.setDisable(!autoBackupCheck.isSelected());
         backupLocationField.setDisable(!autoBackupCheck.isSelected());
@@ -152,18 +135,54 @@ public class SettingsController {
     
     @FXML
     private void handleSave() {
-        // Save all settings to preferences/database
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Settings Saved");
-        alert.setHeaderText(null);
-        alert.setContentText("All settings have been saved successfully!");
-        alert.showAndWait();
-        
-        // TODO: Implement actual save logic
-        // - Save to preferences file
-        // - Update database configuration
-        // - Apply theme changes
-        // - etc.
+        try {
+            // Save General Settings
+            configService.saveSetting("language", languageCombo.getValue());
+            configService.saveSetting("notify_deadline_type", String.valueOf(notifyDeadlineCheck.isSelected()));
+            configService.saveSetting("notify_email_activity_type", String.valueOf(notifyEmailActivityCheck.isSelected()));
+            configService.saveSetting("notify_backup_type", String.valueOf(notifyBackupCheck.isSelected()));
+            configService.saveSetting("notify_export_import_type", String.valueOf(notifyExportImportCheck.isSelected()));
+            configService.saveSetting("deadline_reminder_days", String.valueOf(deadlineReminderDaysSpinner.getValue()));
+            
+            // Save Automation Settings
+            configService.saveSetting("auto_backup", String.valueOf(autoBackupCheck.isSelected()));
+            configService.saveSetting("backup_frequency", backupFrequencyCombo.getValue());
+            configService.saveSetting("backup_time", backupTimeField.getText());
+            configService.saveSetting("backup_location", backupLocationField.getText());
+            configService.saveSetting("backup_retention", String.valueOf(backupRetentionSpinner.getValue()));
+            
+            // Save Templates
+            configService.saveSetting("thesis_reminder_template", thesisReminderTemplate.getText());
+            configService.saveSetting("thesis_template_path", thesisTemplateField.getText());
+            configService.saveSetting("certificate_template_path", certificateTemplateField.getText());
+            
+            // Save Email Settings
+            configService.saveSetting("email_notifications", String.valueOf(emailNotificationsCheck.isSelected()));
+            configService.saveSetting("smtp_server", smtpServerField.getText());
+            configService.saveSetting("smtp_port", smtpPortField.getText());
+            configService.saveSetting("email_address", emailAddressField.getText());
+            configService.saveSetting("email_password", emailPasswordField.getText());
+            configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
+            configService.saveSetting("notify_new_thesis", String.valueOf(notifyNewThesisCheck.isSelected()));
+            configService.saveSetting("notify_status_change", String.valueOf(notifyStatusChangeCheck.isSelected()));
+            configService.saveSetting("notify_deadline", String.valueOf(notifyDeadlineApproachingCheck.isSelected()));
+            
+            // Restart backup scheduler if auto-backup settings changed
+            BackupSchedulerService.getInstance().restartScheduler();
+            
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("Settings Saved");
+            alert.setHeaderText(null);
+            alert.setContentText("All settings have been saved successfully!");
+            alert.showAndWait();
+            
+        } catch (Exception e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Save Error");
+            alert.setHeaderText("Failed to save settings");
+            alert.setContentText("Error: " + e.getMessage());
+            alert.showAndWait();
+        }
     }
     
     @FXML
@@ -217,71 +236,35 @@ public class SettingsController {
         }
     }
     
-    @FXML
-    private void handleTestConnection() {
-        connectionStatusLabel.setText("Testing connection...");
-        connectionStatusLabel.setStyle("-fx-text-fill: #f39c12;");
-        
-        // Simulate connection test
-        // TODO: Implement actual database connection test
-        new Thread(() -> {
-            try {
-                Thread.sleep(1500); // Simulate delay
-                javafx.application.Platform.runLater(() -> {
-                    connectionStatusLabel.setText("✓ Connection successful!");
-                    connectionStatusLabel.setStyle("-fx-text-fill: #27ae60;");
-                });
-            } catch (InterruptedException e) {
-                javafx.application.Platform.runLater(() -> {
-                    connectionStatusLabel.setText("✗ Connection failed!");
-                    connectionStatusLabel.setStyle("-fx-text-fill: #e74c3c;");
-                });
-            }
-        }).start();
-    }
     
     @FXML
     private void handleOptimizeDatabase() {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Optimize Database");
-        alert.setHeaderText("Database Optimization");
-        alert.setContentText("Database optimization completed successfully!");
-        alert.showAndWait();
-    }
-    
-    @FXML
-    private void handleCleanRecords() {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Clean Records");
-        confirm.setHeaderText("Clean Old Records");
-        confirm.setContentText("This will remove old backup and temporary records. Continue?");
+        confirm.setTitle("Optimize Database");
+        confirm.setHeaderText("Database Optimization");
+        confirm.setContentText("This will rebuild indexes and update statistics. Continue?");
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
-                Alert success = new Alert(Alert.AlertType.INFORMATION);
-                success.setTitle("Records Cleaned");
-                success.setContentText("Old records have been removed successfully!");
-                success.showAndWait();
+                try {
+                    // Run database optimization
+                    DatabaseIndexManager.createSearchIndexes();
+                    DatabaseIndexManager.analyzeStatistics();
+                    
+                    Alert success = new Alert(Alert.AlertType.INFORMATION);
+                    success.setTitle("Optimization Complete");
+                    success.setHeaderText(null);
+                    success.setContentText("Database optimization completed successfully!");
+                    success.showAndWait();
+                } catch (Exception e) {
+                    Alert error = new Alert(Alert.AlertType.ERROR);
+                    error.setTitle("Optimization Failed");
+                    error.setHeaderText("Database optimization failed");
+                    error.setContentText("Error: " + e.getMessage());
+                    error.showAndWait();
+                }
             }
         });
-    }
-    
-    @FXML
-    private void handleExportDatabase() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Export Database");
-        chooser.setInitialFileName("thesis_db_backup.sql");
-        chooser.getExtensionFilters().add(
-            new FileChooser.ExtensionFilter("SQL Files", "*.sql")
-        );
-        File file = chooser.showSaveDialog(settingsTabPane.getScene().getWindow());
-        
-        if (file != null) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Export Complete");
-            alert.setContentText("Database exported to: " + file.getAbsolutePath());
-            alert.showAndWait();
-        }
     }
     
     // Dropdown Management Methods
@@ -309,5 +292,250 @@ public class SettingsController {
     @FXML
     private void manageFieldsOfStudy() {
         app.ui.dialogs.ManageDropdownDialog.show("field_of_study", "Fields of Study");
+    }
+    
+    @FXML
+    private void handleManualBackup() {
+        // Validate backup location
+        String backupLocation = backupLocationField.getText();
+        if (backupLocation == null || backupLocation.trim().isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Backup Location Required");
+            alert.setHeaderText("Please configure backup location");
+            alert.setContentText("You must set a backup location before performing a backup.");
+            alert.showAndWait();
+            return;
+        }
+        
+        // Save current backup location if changed
+        configService.saveSetting("backup_location", backupLocation);
+        
+        // Show progress
+        Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
+        progressAlert.setTitle("Backup in Progress");
+        progressAlert.setHeaderText("Creating backup...");
+        progressAlert.setContentText("Please wait while the backup is being created.");
+        progressAlert.show();
+        
+        // Perform backup in background thread
+        new Thread(() -> {
+            try {
+                BackupSchedulerService.BackupResult result = 
+                    BackupSchedulerService.getInstance().performManualBackup();
+                
+                // Update UI on JavaFX thread
+                javafx.application.Platform.runLater(() -> {
+                    progressAlert.close();
+                    
+                    if (result.isSuccess()) {
+                        Alert success = new Alert(Alert.AlertType.INFORMATION);
+                        success.setTitle("Backup Successful");
+                        success.setHeaderText("Backup completed successfully");
+                        success.setContentText("Backup saved to:\n" + result.getBackupPath());
+                        success.showAndWait();
+                    } else {
+                        Alert error = new Alert(Alert.AlertType.ERROR);
+                        error.setTitle("Backup Failed");
+                        error.setHeaderText("Failed to create backup");
+                        error.setContentText("Error: " + result.getErrorMessage());
+                        error.showAndWait();
+                    }
+                });
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> {
+                    progressAlert.close();
+                    Alert error = new Alert(Alert.AlertType.ERROR);
+                    error.setTitle("Backup Error");
+                    error.setHeaderText("An error occurred during backup");
+                    error.setContentText("Error: " + e.getMessage());
+                    error.showAndWait();
+                });
+            }
+        }).start();
+    }
+    
+    @FXML
+    private void handleTestEmail() {
+        // Validate email configuration
+        if (!emailNotificationsCheck.isSelected()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Email Notifications Disabled");
+            alert.setHeaderText("Please enable email notifications");
+            alert.setContentText("Check 'Enable email notifications' before testing.");
+            alert.showAndWait();
+            return;
+        }
+        
+        String emailAddress = emailAddressField.getText();
+        String emailPassword = emailPasswordField.getText();
+        String smtpServer = smtpServerField.getText();
+        String smtpPort = smtpPortField.getText();
+        
+        if (emailAddress == null || emailAddress.trim().isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Email Address Required");
+            alert.setHeaderText("Please enter email address");
+            alert.setContentText("You must configure your email address before testing.");
+            alert.showAndWait();
+            return;
+        }
+        
+        if (emailPassword == null || emailPassword.trim().isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Email Password Required");
+            alert.setHeaderText("Please enter email password");
+            alert.setContentText("You must configure your email password before testing.");
+            alert.showAndWait();
+            return;
+        }
+        
+        // Save current settings first
+        configService.saveSetting("email_notifications", "true");
+        configService.saveSetting("smtp_server", smtpServer);
+        configService.saveSetting("smtp_port", smtpPort);
+        configService.saveSetting("email_address", emailAddress);
+        configService.saveSetting("email_password", emailPassword);
+        configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
+        
+        // Show progress
+        Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
+        progressAlert.setTitle("Sending Test Email");
+        progressAlert.setHeaderText("Testing SMTP configuration...");
+        progressAlert.setContentText("Please wait while we send a test email to " + emailAddress);
+        progressAlert.show();
+        
+        // Send test email in background thread
+        new Thread(() -> {
+            try {
+                EmailService emailService = new EmailService();
+                EmailService.EmailTestResult result = emailService.sendTestEmail();
+                
+                // Update UI on JavaFX thread
+                javafx.application.Platform.runLater(() -> {
+                    progressAlert.close();
+                    
+                    if (result.isSuccess()) {
+                        Alert success = new Alert(Alert.AlertType.INFORMATION);
+                        success.setTitle("Test Email Sent");
+                        success.setHeaderText("SMTP configuration is working!");
+                        success.setContentText(result.getMessage() + "\n\nPlease check your inbox.");
+                        success.showAndWait();
+                    } else {
+                        Alert error = new Alert(Alert.AlertType.ERROR);
+                        error.setTitle("Test Email Failed");
+                        error.setHeaderText("Failed to send test email");
+                        error.setContentText(result.getMessage() + "\n\nPlease verify your SMTP settings and credentials.");
+                        error.showAndWait();
+                    }
+                });
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> {
+                    progressAlert.close();
+                    Alert error = new Alert(Alert.AlertType.ERROR);
+                    error.setTitle("Email Error");
+                    error.setHeaderText("An error occurred while testing email");
+                    error.setContentText("Error: " + e.getMessage());
+                    error.showAndWait();
+                });
+            }
+        }).start();
+    }
+    
+    @FXML
+    private void handleTestEmailWithTemplate() {
+        // Validate email configuration
+        if (!emailNotificationsCheck.isSelected()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Email Notifications Disabled");
+            alert.setHeaderText("Please enable email notifications");
+            alert.setContentText("Check 'Enable email notifications' before testing.");
+            alert.showAndWait();
+            return;
+        }
+        
+        String emailAddress = emailAddressField.getText();
+        String emailPassword = emailPasswordField.getText();
+        String smtpServer = smtpServerField.getText();
+        String smtpPort = smtpPortField.getText();
+        String templatePath = thesisTemplateField.getText();
+        
+        if (emailAddress == null || emailAddress.trim().isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Email Address Required");
+            alert.setHeaderText("Please enter email address");
+            alert.setContentText("You must configure your email address before testing.");
+            alert.showAndWait();
+            return;
+        }
+        
+        if (emailPassword == null || emailPassword.trim().isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Email Password Required");
+            alert.setHeaderText("Please enter email password");
+            alert.setContentText("You must configure your email password before testing.");
+            alert.showAndWait();
+            return;
+        }
+        
+        if (templatePath == null || templatePath.trim().isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Template Not Configured");
+            alert.setHeaderText("Please configure thesis template");
+            alert.setContentText("You must set the thesis template path in the Document Templates section above.");
+            alert.showAndWait();
+            return;
+        }
+        
+        // Save current settings first
+        configService.saveSetting("email_notifications", "true");
+        configService.saveSetting("smtp_server", smtpServer);
+        configService.saveSetting("smtp_port", smtpPort);
+        configService.saveSetting("email_address", emailAddress);
+        configService.saveSetting("email_password", emailPassword);
+        configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
+        configService.saveSetting("thesis_template_path", templatePath);
+        
+        // Show progress
+        Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
+        progressAlert.setTitle("Sending Test Email with Template");
+        progressAlert.setHeaderText("Testing SMTP configuration...");
+        progressAlert.setContentText("Please wait while we send a test email with template attachment to " + emailAddress);
+        progressAlert.show();
+        
+        // Send test email in background thread
+        new Thread(() -> {
+            try {
+                EmailService emailService = new EmailService();
+                EmailService.EmailTestResult result = emailService.sendTestEmailWithTemplate();
+                
+                // Update UI on JavaFX thread
+                javafx.application.Platform.runLater(() -> {
+                    progressAlert.close();
+                    
+                    if (result.isSuccess()) {
+                        Alert success = new Alert(Alert.AlertType.INFORMATION);
+                        success.setTitle("Test Email with Template Sent");
+                        success.setHeaderText("SMTP configuration is working!");
+                        success.setContentText(result.getMessage() + "\n\nPlease check your inbox for the email with attached template.");
+                        success.showAndWait();
+                    } else {
+                        Alert error = new Alert(Alert.AlertType.ERROR);
+                        error.setTitle("Test Email Failed");
+                        error.setHeaderText("Failed to send test email with template");
+                        error.setContentText(result.getMessage());
+                        error.showAndWait();
+                    }
+                });
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> {
+                    progressAlert.close();
+                    Alert error = new Alert(Alert.AlertType.ERROR);
+                    error.setTitle("Email Error");
+                    error.setHeaderText("An error occurred while testing email");
+                    error.setContentText("Error: " + e.getMessage());
+                    error.showAndWait();
+                });
+            }
+        }).start();
     }
 }

@@ -206,4 +206,38 @@ public class ConfigService {
             cacheInitialized = true;
         }
     }
+    
+    /**
+     * Get application setting value
+     */
+    public String getSetting(String key, String defaultValue) {
+        return getValue("app_settings", key, defaultValue);
+    }
+    
+    /**
+     * Save application setting
+     */
+    public void saveSetting(String key, String value) {
+        setValue("app_settings", key, value, "setting");
+    }
+    
+    /**
+     * Get boolean setting
+     */
+    public boolean getBooleanSetting(String key, boolean defaultValue) {
+        String value = getSetting(key, String.valueOf(defaultValue));
+        return Boolean.parseBoolean(value);
+    }
+    
+    /**
+     * Get integer setting
+     */
+    public int getIntSetting(String key, int defaultValue) {
+        String value = getSetting(key, String.valueOf(defaultValue));
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
+    }
 }

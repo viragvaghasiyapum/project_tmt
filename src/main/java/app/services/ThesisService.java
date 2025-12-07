@@ -483,4 +483,50 @@ public class ThesisService {
             default -> "t.id"; // Default sort by ID
         };
     }
+    
+    /**
+     * Get dashboard statistics without loading all entities
+     * Returns [completed, inProgress, inReview]
+     */
+    public long[] getDashboardStats() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            String hql = """
+                SELECT 
+                    COUNT(CASE WHEN t.submittedDate IS NOT NULL THEN 1 END),
+                    COUNT(CASE WHEN t.submittedDate IS NULL AND t.endDate IS NULL THEN 1 END),
+                    COUNT(CASE WHEN t.endDate IS NOT NULL AND t.submittedDate IS NULL THEN 1 END)
+                FROM Thesis t
+            """;
+            
+            Object[] result = session.createQuery(hql, Object[].class).getSingleResult();
+            return new long[] {
+                ((Number) result[0]).longValue(),
+                ((Number) result[1]).longValue(),
+                ((Number) result[2]).longValue()
+            };
+        } catch (Exception e) {
+            System.err.println("Error getting dashboard stats: " + e.getMessage());
+            return new long[] {0, 0, 0};
+        }
+    }
+    
+    /**
+     * Get upcoming deadlines without loading all entities
+     */
+    public List<Thesis> getUpcomingDeadlines() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            String hql = """
+                FROM Thesis t 
+                LEFT JOIN FETCH t.student
+                WHERE t.endDate IS NOT NULL 
+                  AND t.submittedDate IS NULL
+                ORDER BY t.endDate ASC
+            """;
+            
+            return session.createQuery(hql, Thesis.class).getResultList();
+        } catch (Exception e) {
+            System.err.println("Error getting upcoming deadlines: " + e.getMessage());
+            return List.of();
+        }
+    }
 }

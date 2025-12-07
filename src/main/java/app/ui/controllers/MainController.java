@@ -35,6 +35,7 @@ public class MainController {
     @FXML private VBox dashboardContent;
     @FXML private VBox thesisGridContent;
     @FXML private VBox studentGridContent;
+    @FXML private ScrollPane importExportContent;
     @FXML private BorderPane settingsContent;
     
     // Status bar components
@@ -137,6 +138,10 @@ public class MainController {
             studentGridContent.setVisible(false);
             studentGridContent.setManaged(false);
         }
+        if (importExportContent != null) {
+            importExportContent.setVisible(false);
+            importExportContent.setManaged(false);
+        }
         if (settingsContent != null) {
             settingsContent.setVisible(false);
             settingsContent.setManaged(false);
@@ -157,6 +162,11 @@ public class MainController {
             if (studentGridContent != null) {
                 studentGridContent.setVisible(true);
                 studentGridContent.setManaged(true);
+            }
+        } else if ("Import/Export".equals(title)) {
+            if (importExportContent != null) {
+                importExportContent.setVisible(true);
+                importExportContent.setManaged(true);
             }
         } else if ("Settings".equals(title)) {
             if (settingsContent != null) {

@@ -135,6 +135,9 @@
          <!-- Students Grid Content (Initially Hidden) -->
          <fx:include fx:id="studentGridContent" source="student-grid.fxml" visible="false" managed="false" />
          
+         <!-- Import/Export Content (Initially Hidden) -->
+         <fx:include fx:id="importExportContent" source="import-export.fxml" visible="false" managed="false" />
+         
          <!-- Settings Content (Initially Hidden) -->
          <fx:include fx:id="settingsContent" source="settings.fxml" visible="false" managed="false" />
       </VBox>

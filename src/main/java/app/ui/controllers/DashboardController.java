@@ -36,46 +36,34 @@ public class DashboardController {
     }
     
     private void loadDashboardData() {
-        // Get actual data from database
-        List<Thesis> allTheses = thesisService.getAll();
+        // Get statistics using optimized query (no full entity loading)
+        long[] stats = thesisService.getDashboardStats();
+        long completed = stats[0];
+        long inProgress = stats[1];
+        long inReview = stats[2];
         
-        // Calculate statistics
-        long completed = allTheses.stream()
-            .filter(t -> t.getSubmittedDate() != null)
-            .count();
-        long inProgress = allTheses.stream()
-            .filter(t -> t.getSubmittedDate() == null && t.getEndDate() == null)
-            .count();
-        long inReview = allTheses.stream()
-            .filter(t -> t.getEndDate() != null && t.getSubmittedDate() == null)
-            .count();
-        
-        // For BSc/MSc - we don't have this data, so show total
+        // Update UI
         completedCount.setText(String.valueOf(completed));
         inProgressCount.setText(String.valueOf(inProgress));
         inReviewCount.setText(String.valueOf(inReview));
-        bscCount.setText(String.valueOf(allTheses.size() / 2)); // Approximation
-        mscCount.setText(String.valueOf(allTheses.size() - (allTheses.size() / 2)));
+        
+        // Calculate total for BSc/MSc approximation
+        long total = completed + inProgress + inReview;
+        bscCount.setText(String.valueOf(total / 2));
+        mscCount.setText(String.valueOf(total - (total / 2)));
     }
     
     private void populateDeadlines() {
-        // Get real deadlines from database
-        List<Thesis> allTheses = thesisService.getAll();
+        // Get upcoming deadlines using optimized query
+        List<Thesis> upcomingTheses = thesisService.getUpcomingDeadlines();
         
-        allDeadlines = allTheses.stream()
-            .filter(t -> t.getEndDate() != null && t.getSubmittedDate() == null)
+        allDeadlines = upcomingTheses.stream()
             .map(t -> new DeadlineItem(
                 "TH" + String.format("%03d", t.getId()),
                 t.getTitle(),
                 t.getEndDate()
             ))
-            .sorted((a, b) -> a.getDeadline().compareTo(b.getDeadline()))
             .collect(Collectors.toList());
-        
-        // If no deadlines, show empty state
-        if (allDeadlines.isEmpty()) {
-            allDeadlines = new ArrayList<>();
-        }
         
         updateDeadlinesDisplay();
     }
