@@ -9,8 +9,6 @@ import javafx.scene.layout.VBox;
 import javafx.geometry.Insets;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
-import javafx.collections.transformation.SortedList;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -18,6 +16,7 @@ import java.util.*;
 
 import app.entities.Student;
 import app.services.StudentService;
+import app.services.ConfigService;
 import app.ui.dialogs.AddEditStudentDialog;
 
 public class StudentGridController {
@@ -67,10 +66,7 @@ public class StudentGridController {
     @FXML private Button lastPageBtn;
     @FXML private HBox pageNumbersContainer;
     
-    // Data and State
-    private ObservableList<Student> allData;
-    private FilteredList<Student> filteredData;
-    private SortedList<Student> sortedData;
+    // Data and State (Database-level pagination - no client-side collections)
     private ObservableList<Student> currentPageData;
     
     private Map<Student, CheckBox> rowCheckBoxes = new HashMap<>();
@@ -79,29 +75,42 @@ public class StudentGridController {
     private int currentPage = 0;
     private int recordsPerPage = 25;
     private int totalPages = 0;
+    private long totalRecords = 0;
+    
+    // Search and Sort State
+    private String currentSearchKeyword = null;
+    private String currentSortField = "";
+    private boolean currentSortAscending = true;
     
     private StudentService studentService;
+    private ConfigService configService;
+    
+    // Static instance for cross-controller communication
+    private static StudentGridController instance;
+    
+    public StudentGridController() {
+        instance = this;
+    }
+    
+    public static StudentGridController getInstance() {
+        return instance;
+    }
     
     public void initialize() {
         studentService = new StudentService();
+        configService = new ConfigService();
         initializeData();
         setupTable();
         setupSearch();
         setupPagination();
         setupStickyColumn();
         loadData();
-        updateDisplay();
     }
     
     private void initializeData() {
-        allData = FXCollections.observableArrayList();
-        filteredData = new FilteredList<>(allData);
-        sortedData = new SortedList<>(filteredData);
         currentPageData = FXCollections.observableArrayList();
-        
         tableView.setItems(currentPageData);
         tableView.setEditable(true);
-        sortedData.comparatorProperty().bind(tableView.comparatorProperty());
     }
     
     private void setupTable() {
@@ -179,14 +188,14 @@ public class StudentGridController {
         });
         
         colDegree.setCellValueFactory(new PropertyValueFactory<>("degree"));
-        setupEditableTextColumn(colDegree, (student, newValue) -> {
+        setupEditableComboBoxColumn(colDegree, "degree", (student, newValue) -> {
             student.setDegree(newValue);
             studentService.save(student);
             refreshStudentInAllRecords(student);
         });
         
         colFieldOfStudy.setCellValueFactory(new PropertyValueFactory<>("fieldOfStudy"));
-        setupEditableTextColumn(colFieldOfStudy, (student, newValue) -> {
+        setupEditableComboBoxColumn(colFieldOfStudy, "field_of_study", (student, newValue) -> {
             student.setFieldOfStudy(newValue);
             studentService.save(student);
             refreshStudentInAllRecords(student);
@@ -307,8 +316,8 @@ public class StudentGridController {
                 editingStudent = null;
                 getTableView().requestFocus();
                 
-                // Refresh thesis grid to show updated student data
-                refreshThesisGrid();
+                // Refresh thesis grid UI only (no DB reload needed)
+                refreshThesisGridUI();
             }
         });
     }
@@ -413,8 +422,132 @@ public class StudentGridController {
                 editingStudent = null;
                 getTableView().requestFocus();
                 
-                // Refresh thesis grid to show updated student data
-                refreshThesisGrid();
+                // Refresh thesis grid UI only (no DB reload needed)
+                refreshThesisGridUI();
+            }
+        });
+    }
+    
+    private void setupEditableComboBoxColumn(TableColumn<Student, String> column, String dropdownCategory, CellUpdateHandler<String> updateHandler) {
+        column.setEditable(false); // Disable default editing behavior
+        column.setCellFactory(col -> new TableCell<Student, String>() {
+            private ComboBox<String> comboBox;
+            private String originalValue;
+            private Student editingStudent;
+            
+            {
+                // Enable editing only on double-click
+                setOnMouseClicked(event -> {
+                    if (event.getClickCount() == 2 && !isEmpty()) {
+                        // Temporarily enable column editing
+                        column.setEditable(true);
+                        getTableView().edit(getIndex(), getTableColumn());
+                        column.setEditable(false);
+                        event.consume();
+                    }
+                });
+            }
+            
+            @Override
+            public void startEdit() {
+                super.startEdit();
+                if (comboBox == null) {
+                    createComboBox();
+                }
+                editingStudent = getTableView().getItems().get(getIndex());
+                originalValue = getItem();
+                comboBox.setValue(originalValue != null ? originalValue : "");
+                setText(null);
+                setGraphic(comboBox);
+                comboBox.requestFocus();
+                comboBox.show(); // Open dropdown automatically
+            }
+            
+            @Override
+            public void cancelEdit() {
+                super.cancelEdit();
+                setText(getItem());
+                setGraphic(null);
+            }
+            
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    if (isEditing()) {
+                        if (comboBox != null) {
+                            comboBox.setValue(getItem());
+                        }
+                        setText(null);
+                        setGraphic(comboBox);
+                    } else {
+                        setText(getItem());
+                        setGraphic(null);
+                    }
+                }
+            }
+            
+            private void createComboBox() {
+                comboBox = new ComboBox<>();
+                comboBox.setEditable(true);
+                comboBox.setPrefWidth(column.getWidth() - 10);
+                
+                // Load dropdown values from ConfigService
+                comboBox.getItems().clear();
+                comboBox.getItems().addAll(configService.getDropdownValues(dropdownCategory));
+                
+                comboBox.setOnKeyPressed(event -> {
+                    switch (event.getCode()) {
+                        case ENTER:
+                            commitValue();
+                            event.consume();
+                            break;
+                        case ESCAPE:
+                            comboBox.setValue(originalValue);
+                            cancelEdit();
+                            event.consume();
+                            break;
+                        default:
+                            break;
+                    }
+                });
+                
+                // Commit on selection change
+                comboBox.setOnAction(event -> {
+                    commitValue();
+                });
+                
+                comboBox.focusedProperty().addListener((obs, oldVal, newVal) -> {
+                    if (!newVal && isEditing()) {
+                        // Lost focus - commit current value
+                        commitValue();
+                    }
+                });
+            }
+            
+            private void commitValue() {
+                if (editingStudent == null) {
+                    return;
+                }
+                String newValue = comboBox.getValue();
+                if (newValue != null && !newValue.trim().isEmpty()) {
+                    updateHandler.update(editingStudent, newValue.trim());
+                    commitEdit(newValue.trim());
+                } else {
+                    // If empty, restore original
+                    comboBox.setValue(originalValue);
+                    cancelEdit();
+                    return;
+                }
+                getTableView().refresh();
+                editingStudent = null;
+                getTableView().requestFocus();
+                
+                // Refresh thesis grid UI only (no DB reload needed)
+                refreshThesisGridUI();
             }
         });
     }
@@ -426,6 +559,7 @@ public class StudentGridController {
             
             {
                 checkBox.getStyleClass().add("grid-checkbox");
+                checkBox.setSelected(false); // Initialize as unselected
                 
                 checkBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
                     if (!isEmpty() && recordId != null) {
@@ -460,6 +594,7 @@ public class StudentGridController {
         // Setup select all checkbox in column header
         CheckBox headerCheckbox = new CheckBox();
         headerCheckbox.getStyleClass().add("grid-header-checkbox");
+        headerCheckbox.setSelected(false); // Initialize as unselected
         colCheckbox.setGraphic(headerCheckbox);
         
         headerCheckbox.setOnAction(e -> {
@@ -514,10 +649,22 @@ public class StudentGridController {
     
     private void setupSearch() {
         searchField.textProperty().addListener((observable, oldValue, newValue) -> {
-            performSearch();
+            // Require minimum 3 characters for H2 Full-Text Search
+            if (newValue != null && !newValue.trim().isEmpty() && newValue.trim().length() >= 3) {
+                currentSearchKeyword = newValue.trim();
+            } else {
+                currentSearchKeyword = null;
+            }
+            
+            currentPage = 0;
+            loadData();
         });
     }
     
+    /**
+     * Creates optimized search predicate for student fields
+     * Searches: student ID, name, surname, uni email
+     */
     private void setupPagination() {
         recordsPerPageCombo.setItems(FXCollections.observableArrayList("10", "25", "50", "100", "All"));
         recordsPerPageCombo.setValue("25");
@@ -529,7 +676,7 @@ public class StudentGridController {
                 recordsPerPage = Integer.parseInt(newVal);
             }
             currentPage = 0;
-            updateDisplay();
+            loadData();
         });
     }
     
@@ -544,32 +691,40 @@ public class StudentGridController {
     }
     
     private void loadData() {
-        List<Student> students = studentService.getAll();
-        allData.setAll(students);
-    }
-    
-    private void updateDisplay() {
-        // Calculate pagination
-        int totalRecords = filteredData.size();
+        // Database-level pagination with H2 Full-Text Search
+        int offset = currentPage * recordsPerPage;
+        
+        List<Student> students = studentService.getPage(
+            offset, 
+            recordsPerPage, 
+            currentSearchKeyword,
+            currentSortField,
+            currentSortAscending
+        );
+        
+        currentPageData.setAll(students);
+        
+        // Get total count for pagination
+        totalRecords = studentService.count(currentSearchKeyword);
         totalPages = (int) Math.ceil((double) totalRecords / recordsPerPage);
         
         if (totalPages == 0) {
             totalPages = 1;
-            currentPage = 0;
-        } else if (currentPage >= totalPages) {
-            currentPage = totalPages - 1;
         }
         
-        // Get current page data
-        int fromIndex = currentPage * recordsPerPage;
-        int toIndex = Math.min(fromIndex + recordsPerPage, totalRecords);
-        
-        if (fromIndex < totalRecords) {
-            currentPageData.setAll(sortedData.subList(fromIndex, toIndex));
-        } else {
-            currentPageData.clear();
-        }
-        
+        updateDisplay();
+    }
+    
+    /**
+     * Refresh student grid data - used when student data is updated from other views
+     */
+    public void refreshData() {
+        rowCheckBoxes.clear();
+        currentPage = 0;
+        loadData();
+    }
+    
+    private void updateDisplay() {
         // Update checkboxes
         updateCheckboxColumn();
         
@@ -624,35 +779,13 @@ public class StudentGridController {
     
     @FXML
     private void performSearch() {
-        String searchText = searchField.getText().toLowerCase().trim();
-        
-        if (searchText.isEmpty()) {
-            filteredData.setPredicate(null);
-        } else {
-            filteredData.setPredicate(student -> {
-                String searchString = (
-                    student.getName() + " " +
-                    student.getSurname() + " " +
-                    student.getUniEmail() + " " +
-                    (student.getPrivateEmail() != null ? student.getPrivateEmail() : "") + " " +
-                    (student.getPhone() != null ? student.getPhone() : "") + " " +
-                    (student.getDegree() != null ? student.getDegree() : "") + " " +
-                    (student.getFieldOfStudy() != null ? student.getFieldOfStudy() : "") + " " +
-                    (student.getBirthPlace() != null ? student.getBirthPlace() : "")
-                ).toLowerCase();
-                
-                return searchString.contains(searchText);
-            });
-        }
-        
-        currentPage = 0;
-        updateDisplay();
+        // Trigger search through text property listener
+        searchField.setText(searchField.getText());
     }
     
     @FXML
     private void clearSearch() {
         searchField.clear();
-        performSearch();
     }
     
     @FXML
@@ -681,8 +814,7 @@ public class StudentGridController {
         Optional<ButtonType> result = confirmDialog.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             studentService.delete(student);
-            allData.remove(student);
-            updateDisplay();
+            loadData();
         }
     }
     
@@ -711,9 +843,8 @@ public class StudentGridController {
         Optional<ButtonType> result = confirmDialog.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             toDelete.forEach(student -> studentService.delete(student));
-            allData.removeAll(toDelete);
             selectAllCheckbox.setSelected(false);
-            updateDisplay();
+            loadData();
         }
     }
     
@@ -730,14 +861,14 @@ public class StudentGridController {
     @FXML
     private void goToFirstPage() {
         currentPage = 0;
-        updateDisplay();
+        loadData();
     }
     
     @FXML
     private void goToPreviousPage() {
         if (currentPage > 0) {
             currentPage--;
-            updateDisplay();
+            loadData();
         }
     }
     
@@ -745,14 +876,14 @@ public class StudentGridController {
     private void goToNextPage() {
         if (currentPage < totalPages - 1) {
             currentPage++;
-            updateDisplay();
+            loadData();
         }
     }
     
     @FXML
     private void goToLastPage() {
         currentPage = totalPages - 1;
-        updateDisplay();
+        loadData();
     }
     
     /**
@@ -761,26 +892,27 @@ public class StudentGridController {
      * including in any thesis records that reference this student.
      */
     private void refreshStudentInAllRecords(Student student) {
-        // Reload the student from database to get the latest state
-        Student refreshedStudent = studentService.findById(student.getId());
-        if (refreshedStudent != null) {
-            // Find and update the student in allData list
-            for (int i = 0; i < allData.size(); i++) {
-                if (allData.get(i).getId().equals(refreshedStudent.getId())) {
-                    allData.set(i, refreshedStudent);
-                    break;
-                }
-            }
-            // Refresh the table view to show updated data
-            tableView.refresh();
-            
-            // Refresh thesis grid to show updated student data
-            refreshThesisGrid();
+        // Reload data from database
+        loadData();
+        
+        // Refresh thesis grid UI to show updated student info
+        refreshThesisGridUI();
+    }
+    
+    /**
+     * Refresh thesis grid UI only (no database reload)
+     * Student objects are shared via EAGER fetch, so UI refresh is sufficient
+     */
+    private void refreshThesisGridUI() {
+        ThesisGridController thesisController = ThesisGridController.getInstance();
+        if (thesisController != null) {
+            thesisController.refreshTableView();
         }
     }
     
     /**
-     * Refresh thesis grid when student data changes
+     * Full refresh of thesis grid with database reload
+     * Used when student is added or deleted
      */
     private void refreshThesisGrid() {
         ThesisGridController thesisController = ThesisGridController.getInstance();

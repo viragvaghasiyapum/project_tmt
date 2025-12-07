@@ -100,6 +100,7 @@
                <TableColumn fx:id="colStudentEmail" prefWidth="180.0" text="Uni Email" />
                <TableColumn fx:id="colDegree" prefWidth="100.0" text="Degree" />
                <TableColumn fx:id="colFieldOfStudy" prefWidth="150.0" text="Field of Study" />
+               <TableColumn fx:id="colExamRegulations" prefWidth="150.0" text="Exam Regulations" />
                <TableColumn fx:id="colTitle" prefWidth="250.0" text="Thesis Title" />
                <TableColumn fx:id="colExaminer" prefWidth="130.0" text="Examiner" />
                <TableColumn fx:id="colReviewer" prefWidth="130.0" text="Reviewer" />

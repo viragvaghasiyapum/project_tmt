@@ -9,8 +9,6 @@ import javafx.scene.layout.VBox;
 import javafx.geometry.Insets;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
-import javafx.collections.transformation.SortedList;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 
@@ -18,12 +16,12 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.function.Predicate;
 import java.util.Optional;
 
 import app.entities.Thesis;
 import app.entities.Student;
 import app.services.ThesisService;
+import app.services.ConfigService;
 import app.ui.dialogs.AddEditThesisDialog;
 
 public class ThesisGridController {
@@ -62,6 +60,7 @@ public class ThesisGridController {
     @FXML private TableColumn<Thesis, String> colStudentEmail;
     @FXML private TableColumn<Thesis, String> colDegree;
     @FXML private TableColumn<Thesis, String> colFieldOfStudy;
+    @FXML private TableColumn<Thesis, String> colExamRegulations;
     @FXML private TableColumn<Thesis, String> colTitle;
     @FXML private TableColumn<Thesis, String> colExaminer;
     @FXML private TableColumn<Thesis, String> colReviewer;
@@ -86,20 +85,25 @@ public class ThesisGridController {
     @FXML private HBox pageNumbersContainer;
     
     // Data and State
-    private ObservableList<Thesis> allData;
-    private FilteredList<Thesis> filteredData;
-    private SortedList<Thesis> sortedData;
     private ObservableList<Thesis> currentPageData;
     
     private Map<Thesis, CheckBox> rowCheckBoxes = new HashMap<>();
-    private Map<String, Predicate<Thesis>> activeFilters = new HashMap<>();
+    private Map<String, Object> filterValues = new HashMap<>(); // Store filter values for UI
     
     // Pagination State
     private int currentPage = 0;
     private int recordsPerPage = 25;
     private int totalPages = 0;
+    private long totalRecords = 0;
+    
+    // Search and Sort State
+    private String currentSearchKeyword = null;
+    private String currentSortField = null;
+    private boolean currentSortAscending = true;
+    private app.services.FilterCriteria currentFilters = null; // Advanced filters
     
     private ThesisService thesisService;
+    private ConfigService configService;
     
     // Static instance for cross-controller communication
     private static ThesisGridController instance;
@@ -117,6 +121,7 @@ public class ThesisGridController {
     
     public void initialize() {
         thesisService = new ThesisService();
+        configService = new ConfigService();
         initializeData();
         setupTable();
         setupSearch();
@@ -128,14 +133,15 @@ public class ThesisGridController {
     }
     
     private void initializeData() {
-        allData = FXCollections.observableArrayList();
-        filteredData = new FilteredList<>(allData);
-        sortedData = new SortedList<>(filteredData);
         currentPageData = FXCollections.observableArrayList();
         
         tableView.setItems(currentPageData);
         tableView.setEditable(true);
-        sortedData.comparatorProperty().bind(tableView.comparatorProperty());
+        
+        // Listen to sort changes and reload from database
+        tableView.comparatorProperty().addListener((obs, oldVal, newVal) -> {
+            handleSortChange();
+        });
     }
     
     private void setupTable() {
@@ -181,6 +187,12 @@ public class ThesisGridController {
                 student != null && student.getFieldOfStudy() != null ? student.getFieldOfStudy() : "N/A");
         });
         
+        colExamRegulations.setCellValueFactory(cellData -> {
+            Student student = cellData.getValue().getStudent();
+            return new javafx.beans.property.SimpleStringProperty(
+                student != null && student.getExaminationRegulations() != null ? student.getExaminationRegulations() : "N/A");
+        });
+        
         // Thesis details (editable)
         colTitle.setCellValueFactory(new PropertyValueFactory<>("title"));
         setupEditableTextColumn(colTitle, (thesis, newValue) -> {
@@ -189,13 +201,13 @@ public class ThesisGridController {
         });
         
         colExaminer.setCellValueFactory(new PropertyValueFactory<>("examiner"));
-        setupEditableTextColumn(colExaminer, (thesis, newValue) -> {
+        setupEditableComboBoxColumn(colExaminer, "examiner", (thesis, newValue) -> {
             thesis.setExaminer(newValue);
             thesisService.save(thesis);
         });
         
         colReviewer.setCellValueFactory(new PropertyValueFactory<>("reviewer"));
-        setupEditableTextColumn(colReviewer, (thesis, newValue) -> {
+        setupEditableComboBoxColumn(colReviewer, "reviewer", (thesis, newValue) -> {
             thesis.setReviewer(newValue);
             thesisService.save(thesis);
         });
@@ -219,9 +231,9 @@ public class ThesisGridController {
             thesisService.save(thesis);
         });
         
-        // Language (editable)
+        // Language (editable ComboBox)
         colPreferredLang.setCellValueFactory(new PropertyValueFactory<>("preferredLang"));
-        setupEditableTextColumn(colPreferredLang, (thesis, newValue) -> {
+        setupEditableComboBoxColumn(colPreferredLang, "language", (thesis, newValue) -> {
             thesis.setPreferredLang(newValue);
             thesisService.save(thesis);
         });
@@ -455,6 +467,127 @@ public class ThesisGridController {
         });
     }
     
+    private void setupEditableComboBoxColumn(TableColumn<Thesis, String> column, String dropdownCategory, CellUpdateHandler<String> updateHandler) {
+        column.setEditable(false); // Disable default editing behavior
+        column.setCellFactory(col -> new TableCell<Thesis, String>() {
+            private ComboBox<String> comboBox;
+            private String originalValue;
+            private Thesis editingThesis;
+            
+            {
+                // Enable editing only on double-click
+                setOnMouseClicked(event -> {
+                    if (event.getClickCount() == 2 && !isEmpty()) {
+                        // Temporarily enable column editing
+                        column.setEditable(true);
+                        getTableView().edit(getIndex(), getTableColumn());
+                        column.setEditable(false);
+                        event.consume();
+                    }
+                });
+            }
+            
+            @Override
+            public void startEdit() {
+                super.startEdit();
+                if (comboBox == null) {
+                    createComboBox();
+                }
+                editingThesis = getTableView().getItems().get(getIndex());
+                originalValue = getItem();
+                comboBox.setValue(originalValue != null ? originalValue : "");
+                setText(null);
+                setGraphic(comboBox);
+                comboBox.requestFocus();
+                comboBox.show(); // Open dropdown automatically
+            }
+            
+            @Override
+            public void cancelEdit() {
+                super.cancelEdit();
+                setText(getItem());
+                setGraphic(null);
+            }
+            
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    if (isEditing()) {
+                        if (comboBox != null) {
+                            comboBox.setValue(getItem());
+                        }
+                        setText(null);
+                        setGraphic(comboBox);
+                    } else {
+                        setText(getItem());
+                        setGraphic(null);
+                    }
+                }
+            }
+            
+            private void createComboBox() {
+                comboBox = new ComboBox<>();
+                comboBox.setEditable(true);
+                comboBox.setPrefWidth(column.getWidth() - 10);
+                
+                // Load dropdown values from ConfigService
+                comboBox.getItems().clear();
+                comboBox.getItems().addAll(configService.getDropdownValues(dropdownCategory));
+                
+                comboBox.setOnKeyPressed(event -> {
+                    switch (event.getCode()) {
+                        case ENTER:
+                            commitValue();
+                            event.consume();
+                            break;
+                        case ESCAPE:
+                            comboBox.setValue(originalValue);
+                            cancelEdit();
+                            event.consume();
+                            break;
+                        default:
+                            break;
+                    }
+                });
+                
+                // Commit on selection change
+                comboBox.setOnAction(event -> {
+                    commitValue();
+                });
+                
+                comboBox.focusedProperty().addListener((obs, oldVal, newVal) -> {
+                    if (!newVal && isEditing()) {
+                        // Lost focus - commit current value
+                        commitValue();
+                    }
+                });
+            }
+            
+            private void commitValue() {
+                if (editingThesis == null) {
+                    return;
+                }
+                String newValue = comboBox.getValue();
+                if (newValue != null && !newValue.trim().isEmpty()) {
+                    updateHandler.update(editingThesis, newValue.trim());
+                    commitEdit(newValue.trim());
+                } else {
+                    // If empty, restore original
+                    comboBox.setValue(originalValue);
+                    cancelEdit();
+                    return;
+                }
+                getTableView().refresh();
+                editingThesis = null;
+                getTableView().requestFocus();
+            }
+        });
+    }
+    
     private void setupBooleanColumn(TableColumn<Thesis, Boolean> column) {
         column.setCellFactory(col -> new TableCell<Thesis, Boolean>() {
             @Override
@@ -465,10 +598,10 @@ public class ThesisGridController {
                     setStyle("");
                 } else {
                     if (value) {
-                        setText("✓");
+                        setText("Yes");
                         setStyle("-fx-text-fill: #28a745; -fx-font-weight: bold; -fx-alignment: center;");
                     } else {
-                        setText("✗");
+                        setText("No");
                         setStyle("-fx-text-fill: #6c757d; -fx-alignment: center;");
                     }
                 }
@@ -483,6 +616,7 @@ public class ThesisGridController {
             
             {
                 checkBox.getStyleClass().add("grid-checkbox");
+                checkBox.setSelected(false); // Initialize as unselected
                 
                 checkBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
                     if (!isEmpty() && recordId != null) {
@@ -517,6 +651,7 @@ public class ThesisGridController {
         // Setup select all checkbox in column header
         CheckBox headerCheckbox = new CheckBox();
         headerCheckbox.getStyleClass().add("grid-header-checkbox");
+        headerCheckbox.setSelected(false); // Initialize as unselected
         colCheckbox.setGraphic(headerCheckbox);
         
         headerCheckbox.setOnAction(e -> {
@@ -567,24 +702,16 @@ public class ThesisGridController {
     
     private void setupSearch() {
         searchField.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (newValue != null && !newValue.trim().isEmpty()) {
-                activeFilters.put("search", createSearchPredicate(newValue.trim()));
+            // Require minimum 3 characters for search
+            if (newValue != null && !newValue.trim().isEmpty() && newValue.trim().length() >= 3) {
+                currentSearchKeyword = newValue.trim();
             } else {
-                activeFilters.remove("search");
+                currentSearchKeyword = null;
             }
-            applyFilters();
+            currentPage = 0; // Reset to first page
+            loadData();
+            updateDisplay();
         });
-    }
-    
-    private Predicate<Thesis> createSearchPredicate(String searchText) {
-        String lowerSearchText = searchText.toLowerCase();
-        return thesis -> {
-            String studentName = thesis.getStudent() != null ? thesis.getStudent().getFullName() : "";
-            String title = thesis.getTitle() != null ? thesis.getTitle() : "";
-            return studentName.toLowerCase().contains(lowerSearchText) ||
-                   title.toLowerCase().contains(lowerSearchText) ||
-                   (thesis.getStartDate() != null && thesis.getStartDate().toString().contains(lowerSearchText));
-        };
     }
     
     private void setupPagination() {
@@ -593,6 +720,7 @@ public class ThesisGridController {
         recordsPerPageCombo.setOnAction(e -> {
             recordsPerPage = Integer.parseInt(recordsPerPageCombo.getValue());
             currentPage = 0;
+            loadData(); // Reload from database with new page size
             updateDisplay();
         });
     }
@@ -602,6 +730,52 @@ public class ThesisGridController {
             columnVisibility.put(column.getText(), new SimpleBooleanProperty(true));
             column.visibleProperty().bind(columnVisibility.get(column.getText()));
         }
+    }
+    
+    /**
+     * Handle sort changes from TableView column clicks
+     * Converts JavaFX sort to database sort parameters
+     */
+    private void handleSortChange() {
+        if (tableView.getSortOrder().isEmpty()) {
+            // No sorting
+            currentSortField = null;
+            currentSortAscending = true;
+        } else {
+            TableColumn<Thesis, ?> sortColumn = tableView.getSortOrder().get(0);
+            currentSortAscending = sortColumn.getSortType() == TableColumn.SortType.ASCENDING;
+            
+            // Map column to field name
+            currentSortField = mapColumnToField(sortColumn);
+        }
+        
+        // Reload data with new sort
+        currentPage = 0; // Reset to first page when sorting changes
+        loadData();
+        updateDisplay();
+    }
+    
+    /**
+     * Map TableColumn to database field name
+     */
+    private String mapColumnToField(TableColumn<Thesis, ?> column) {
+        if (column == colStudentId) return "studentId";
+        if (column == colStudentName) return "studentName";
+        if (column == colStudentEmail) return "studentEmail";
+        if (column == colDegree) return "degree";
+        if (column == colFieldOfStudy) return "fieldOfStudy";
+        if (column == colExamRegulations) return "examRegulations";
+        if (column == colTitle) return "title";
+        if (column == colExaminer) return "examiner";
+        if (column == colReviewer) return "reviewer";
+        if (column == colStartDate) return "startDate";
+        if (column == colEndDate) return "endDate";
+        if (column == colSubmittedDate) return "submittedDate";
+        if (column == colPreferredLang) return "preferredLang";
+        if (column == colAlumniPart) return "alumniPart";
+        if (column == colRequirementMet) return "requirementMet";
+        if (column == colComment) return "comment";
+        return null; // Default (no sort)
     }
     
     private void setupStickyColumn() {
@@ -629,59 +803,59 @@ public class ThesisGridController {
     }
     
     private void loadData() {
-        ThesisService thesisService = new ThesisService();
-        List<Thesis> records = thesisService.getAll();
-        allData.addAll(records);
+        // Query database for current page with filters
+        List<Thesis> pageRecords = thesisService.getPage(
+            currentPage, 
+            recordsPerPage, 
+            currentSearchKeyword,
+            currentFilters,
+            currentSortField,
+            currentSortAscending
+        );
+        
+        // Get total count for pagination with filters
+        totalRecords = thesisService.count(currentSearchKeyword, currentFilters);
+        
+        // Update UI
+        currentPageData.clear();
+        currentPageData.addAll(pageRecords);
     }
     
     /**
      * Refresh thesis grid data - used when student data is updated
      */
     public void refreshData() {
-        allData.clear();
         rowCheckBoxes.clear();
         loadData();
         updateDisplay();
+    }
+    
+    /**
+     * Refresh table view without reloading data from database
+     * Used when student objects are updated externally
+     */
+    public void refreshTableView() {
+        tableView.refresh();
     }
 
     
 
     
     private void updateDisplay() {
-        applyFilters();
         updatePagination();
         updateStickyColumn();
         updateBulkActionsState();
         updateLabels();
-    }
-    
-    private void applyFilters() {
-        Predicate<Thesis> combinedPredicate = activeFilters.values().stream()
-            .reduce(Predicate::and)
-            .orElse(thesis -> true);
-        
-        filteredData.setPredicate(combinedPredicate);
-        currentPage = 0; // Reset to first page when filters change
         updateActiveFiltersDisplay();
     }
     
     private void updatePagination() {
-        int totalRecords = filteredData.size();
         totalPages = (int) Math.ceil((double) totalRecords / recordsPerPage);
         totalPages = Math.max(1, totalPages);
         
         // Adjust current page if necessary
         currentPage = Math.min(currentPage, totalPages - 1);
         currentPage = Math.max(0, currentPage);
-        
-        // Update page data
-        int startIndex = currentPage * recordsPerPage;
-        int endIndex = Math.min(startIndex + recordsPerPage, totalRecords);
-        
-        currentPageData.clear();
-        if (startIndex < totalRecords) {
-            currentPageData.addAll(sortedData.subList(startIndex, endIndex));
-        }
         
         // Update pagination buttons
         updatePaginationButtons();
@@ -737,43 +911,13 @@ public class ThesisGridController {
         updateSelectAllState();
     }
     
-    private void updateActiveFiltersDisplay() {
-        if (activeFilters.isEmpty()) {
-            activeFiltersContainer.setVisible(false);
-            activeFiltersContainer.setManaged(false);
-        } else {
-            activeFiltersContainer.setVisible(true);
-            activeFiltersContainer.setManaged(true);
-            
-            activeFiltersBox.getChildren().clear();
-            for (Map.Entry<String, Predicate<Thesis>> entry : activeFilters.entrySet()) {
-                Label filterTag = new Label(entry.getKey().toUpperCase());
-                filterTag.getStyleClass().add("filter-tag");
-                
-                Button removeBtn = new Button("✕");
-                removeBtn.getStyleClass().add("filter-remove-btn");
-                removeBtn.setOnAction(e -> {
-                    activeFilters.remove(entry.getKey());
-                    if (entry.getKey().equals("search")) {
-                        searchField.clear();
-                    }
-                    applyFilters();
-                });
-                
-                HBox filterItem = new HBox(5, filterTag, removeBtn);
-                filterItem.getStyleClass().add("filter-item");
-                activeFiltersBox.getChildren().add(filterItem);
-            }
-        }
-    }
-    
     private void updateBulkActionsState() {
         boolean hasSelection = rowCheckBoxes.values().stream().anyMatch(CheckBox::isSelected);
         bulkActionsMenu.setDisable(!hasSelection);
     }
     
     private void updateLabels() {
-        totalRecordsLabel.setText(filteredData.size() + " record" + (filteredData.size() != 1 ? "s" : ""));
+        totalRecordsLabel.setText(totalRecords + " record" + (totalRecords != 1 ? "s" : ""));
         
         long selectedCount = rowCheckBoxes.values().stream().mapToLong(cb -> cb.isSelected() ? 1 : 0).sum();
         selectedItemsLabel.setText(selectedCount + " selected");
@@ -783,20 +927,831 @@ public class ThesisGridController {
     @FXML private void performSearch() { /* Search is real-time via listener */ }
     @FXML private void clearSearch() { searchField.clear(); }
     
+    /**
+     * Extract current filter values for pre-filling the filter dialog
+     */
+    private Map<String, Object> extractCurrentFilterValues() {
+        return new HashMap<>(filterValues);
+    }
+    
+    @FXML private void clearAllFilters() {
+        // Clear all filter state
+        currentFilters = null;
+        filterValues.clear();
+        currentSearchKeyword = null;
+        currentPage = 0;
+        
+        // Clear UI field (this will trigger the search listener, but currentSearchKeyword is already null)
+        searchField.clear();
+        
+        // Reload data and update display
+        loadData();
+        updateDisplay();
+    }
+    
+    private void updateActiveFiltersDisplay() {
+        // Show if search is active OR filters are active
+        boolean hasSearch = currentSearchKeyword != null && !currentSearchKeyword.isEmpty();
+        boolean hasFilters = currentFilters != null && currentFilters.hasFilters();
+        
+        if (hasSearch || hasFilters) {
+            activeFiltersContainer.setVisible(true);
+            activeFiltersContainer.setManaged(true);
+            
+            activeFiltersBox.getChildren().clear();
+            
+            // Add search tag
+            if (hasSearch) {
+                Label searchTag = new Label("🔍 Search: " + truncateText(currentSearchKeyword, 30));
+                searchTag.getStyleClass().add("filter-tag");
+                searchTag.setStyle("-fx-background-color: #007bff; -fx-text-fill: white;");
+                
+                Button removeBtn = new Button("✕");
+                removeBtn.getStyleClass().add("filter-remove-btn");
+                removeBtn.setOnAction(e -> {
+                    searchField.clear();
+                });
+                
+                HBox filterItem = new HBox(5, searchTag, removeBtn);
+                filterItem.getStyleClass().add("filter-item");
+                activeFiltersBox.getChildren().add(filterItem);
+            }
+            
+            // Add individual filter tags
+            if (hasFilters) {
+                addFilterTags();
+            }
+        } else {
+            activeFiltersContainer.setVisible(false);
+            activeFiltersContainer.setManaged(false);
+        }
+    }
+    
+    /**
+     * Add individual filter tags to active filters display
+     */
+    private void addFilterTags() {
+        if (currentFilters == null) return;
+        
+        String neutralColor = "#6c757d"; // Neutral gray color
+        
+        // Student filters
+        if (currentFilters.getStudentIdFrom() != null && !currentFilters.getStudentIdFrom().trim().isEmpty()) {
+            addFilterTag("Student ID From: " + currentFilters.getStudentIdFrom(), neutralColor, "studentIdFrom");
+        }
+        if (currentFilters.getStudentIdTo() != null && !currentFilters.getStudentIdTo().trim().isEmpty()) {
+            addFilterTag("Student ID To: " + currentFilters.getStudentIdTo(), neutralColor, "studentIdTo");
+        }
+        if (currentFilters.getStudentName() != null && !currentFilters.getStudentName().trim().isEmpty()) {
+            addFilterTag("Student Name: " + truncateText(currentFilters.getStudentName(), 20), neutralColor, "studentName");
+        }
+        if (currentFilters.getStudentEmail() != null && !currentFilters.getStudentEmail().trim().isEmpty()) {
+            addFilterTag("Student Email: " + truncateText(currentFilters.getStudentEmail(), 20), neutralColor, "studentEmail");
+        }
+        if (currentFilters.getDegree() != null && !currentFilters.getDegree().trim().isEmpty()) {
+            addFilterTag("Degree: " + truncateText(currentFilters.getDegree(), 20), neutralColor, "degree");
+        }
+        if (currentFilters.getFieldOfStudy() != null && !currentFilters.getFieldOfStudy().trim().isEmpty()) {
+            addFilterTag("Field: " + truncateText(currentFilters.getFieldOfStudy(), 20), neutralColor, "fieldOfStudy");
+        }
+        if (currentFilters.getExamRegulations() != null && !currentFilters.getExamRegulations().trim().isEmpty()) {
+            addFilterTag("Exam Reg: " + truncateText(currentFilters.getExamRegulations(), 20), neutralColor, "examRegulations");
+        }
+        
+        // Thesis filters
+        if (currentFilters.getTitle() != null && !currentFilters.getTitle().trim().isEmpty()) {
+            addFilterTag("Title: " + truncateText(currentFilters.getTitle(), 25), neutralColor, "title");
+        }
+        if (currentFilters.getExaminer() != null && !currentFilters.getExaminer().trim().isEmpty()) {
+            addFilterTag("Examiner: " + truncateText(currentFilters.getExaminer(), 20), neutralColor, "examiner");
+        }
+        if (currentFilters.getReviewer() != null && !currentFilters.getReviewer().trim().isEmpty()) {
+            addFilterTag("Reviewer: " + truncateText(currentFilters.getReviewer(), 20), neutralColor, "reviewer");
+        }
+        if (currentFilters.getStartDateFrom() != null) {
+            addFilterTag("Start From: " + currentFilters.getStartDateFrom(), neutralColor, "startDateFrom");
+        }
+        if (currentFilters.getStartDateTo() != null) {
+            addFilterTag("Start To: " + currentFilters.getStartDateTo(), neutralColor, "startDateTo");
+        }
+        if (currentFilters.getEndDateFrom() != null) {
+            addFilterTag("End From: " + currentFilters.getEndDateFrom(), neutralColor, "endDateFrom");
+        }
+        if (currentFilters.getEndDateTo() != null) {
+            addFilterTag("End To: " + currentFilters.getEndDateTo(), neutralColor, "endDateTo");
+        }
+        if (currentFilters.getSubmittedDateFrom() != null) {
+            addFilterTag("Submitted From: " + currentFilters.getSubmittedDateFrom(), neutralColor, "submittedDateFrom");
+        }
+        if (currentFilters.getSubmittedDateTo() != null) {
+            addFilterTag("Submitted To: " + currentFilters.getSubmittedDateTo(), neutralColor, "submittedDateTo");
+        }
+        if (currentFilters.getPreferredLang() != null && !currentFilters.getPreferredLang().trim().isEmpty()) {
+            addFilterTag("Language: " + currentFilters.getPreferredLang(), neutralColor, "preferredLang");
+        }
+        if (currentFilters.getComment() != null && !currentFilters.getComment().trim().isEmpty()) {
+            addFilterTag("Comment: " + truncateText(currentFilters.getComment(), 20), neutralColor, "comment");
+        }
+        if (currentFilters.getAlumniParticipation() != null) {
+            addFilterTag("Alumni: " + (currentFilters.getAlumniParticipation() ? "Yes" : "No"), neutralColor, "alumniParticipation");
+        }
+        if (currentFilters.getRequirementMet() != null) {
+            addFilterTag("Requirement: " + (currentFilters.getRequirementMet() ? "Yes" : "No"), neutralColor, "requirementMet");
+        }
+    }
+    
+    /**
+     * Add a single filter tag to the display
+     */
+    private void addFilterTag(String text, String color, String filterField) {
+        Label tag = new Label(text);
+        tag.getStyleClass().add("filter-tag");
+        tag.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-padding: 4 8; -fx-background-radius: 3; -fx-font-size: 11px;");
+        tag.setTooltip(new javafx.scene.control.Tooltip(text)); // Full text on hover
+        
+        Button removeBtn = new Button("✕");
+        removeBtn.getStyleClass().add("filter-remove-btn");
+        removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 2 5; -fx-font-weight: bold;");
+        removeBtn.setOnAction(e -> {
+            // Remove this specific filter
+            removeFilter(filterField);
+        });
+        
+        HBox filterItem = new HBox(3, tag, removeBtn);
+        filterItem.setStyle("-fx-background-color: " + color + "; -fx-background-radius: 3; -fx-padding: 2;");
+        activeFiltersBox.getChildren().add(filterItem);
+    }
+    
+    /**
+     * Remove a specific filter field
+     */
+    private void removeFilter(String filterField) {
+        if (currentFilters == null) return;
+        
+        // Clear the specific filter field
+        switch (filterField) {
+            case "studentIdFrom": currentFilters.setStudentIdFrom(null); filterValues.remove("studentIdFrom"); break;
+            case "studentIdTo": currentFilters.setStudentIdTo(null); filterValues.remove("studentIdTo"); break;
+            case "studentName": currentFilters.setStudentName(null); filterValues.remove("studentName"); break;
+            case "studentEmail": currentFilters.setStudentEmail(null); filterValues.remove("studentEmail"); break;
+            case "degree": currentFilters.setDegree(null); filterValues.remove("degree"); break;
+            case "fieldOfStudy": currentFilters.setFieldOfStudy(null); filterValues.remove("field"); break;
+            case "examRegulations": currentFilters.setExamRegulations(null); filterValues.remove("examRegulations"); break;
+            case "title": currentFilters.setTitle(null); filterValues.remove("title"); break;
+            case "examiner": currentFilters.setExaminer(null); filterValues.remove("examiner"); break;
+            case "reviewer": currentFilters.setReviewer(null); filterValues.remove("reviewer"); break;
+            case "startDateFrom": currentFilters.setStartDateFrom(null); filterValues.remove("startDateFrom"); break;
+            case "startDateTo": currentFilters.setStartDateTo(null); filterValues.remove("startDateTo"); break;
+            case "endDateFrom": currentFilters.setEndDateFrom(null); filterValues.remove("endDateFrom"); break;
+            case "endDateTo": currentFilters.setEndDateTo(null); filterValues.remove("endDateTo"); break;
+            case "submittedDateFrom": currentFilters.setSubmittedDateFrom(null); filterValues.remove("submittedDateFrom"); break;
+            case "submittedDateTo": currentFilters.setSubmittedDateTo(null); filterValues.remove("submittedDateTo"); break;
+            case "preferredLang": currentFilters.setPreferredLang(null); filterValues.remove("language"); break;
+            case "comment": currentFilters.setComment(null); filterValues.remove("comment"); break;
+            case "alumniParticipation": currentFilters.setAlumniParticipation(null); filterValues.remove("alumni"); break;
+            case "requirementMet": currentFilters.setRequirementMet(null); filterValues.remove("requirement"); break;
+        }
+        
+        // Check if any filters remain, if not, clear currentFilters
+        if (!currentFilters.hasFilters()) {
+            currentFilters = null;
+        }
+        
+        // Reload data and update display
+        currentPage = 0;
+        loadData();
+        updateDisplay();
+    }
+    
+    /**
+     * Truncate text to max length with ellipsis
+     */
+    private String truncateText(String text, int maxLength) {
+        if (text == null) return "";
+        if (text.length() <= maxLength) return text;
+        return text.substring(0, maxLength) + "...";
+    }
+    
+    /**
+     * Count how many filters are currently active
+     */
+    private int countActiveFilters() {
+        if (currentFilters == null) return 0;
+        
+        int count = 0;
+        if (currentFilters.getStudentIdFrom() != null && !currentFilters.getStudentIdFrom().trim().isEmpty()) count++;
+        if (currentFilters.getStudentIdTo() != null && !currentFilters.getStudentIdTo().trim().isEmpty()) count++;
+        if (currentFilters.getStudentName() != null && !currentFilters.getStudentName().trim().isEmpty()) count++;
+        if (currentFilters.getStudentEmail() != null && !currentFilters.getStudentEmail().trim().isEmpty()) count++;
+        if (currentFilters.getDegree() != null && !currentFilters.getDegree().trim().isEmpty()) count++;
+        if (currentFilters.getFieldOfStudy() != null && !currentFilters.getFieldOfStudy().trim().isEmpty()) count++;
+        if (currentFilters.getExamRegulations() != null && !currentFilters.getExamRegulations().trim().isEmpty()) count++;
+        if (currentFilters.getTitle() != null && !currentFilters.getTitle().trim().isEmpty()) count++;
+        if (currentFilters.getExaminer() != null && !currentFilters.getExaminer().trim().isEmpty()) count++;
+        if (currentFilters.getReviewer() != null && !currentFilters.getReviewer().trim().isEmpty()) count++;
+        if (currentFilters.getStartDateFrom() != null) count++;
+        if (currentFilters.getStartDateTo() != null) count++;
+        if (currentFilters.getEndDateFrom() != null) count++;
+        if (currentFilters.getEndDateTo() != null) count++;
+        if (currentFilters.getSubmittedDateFrom() != null) count++;
+        if (currentFilters.getSubmittedDateTo() != null) count++;
+        if (currentFilters.getPreferredLang() != null && !currentFilters.getPreferredLang().trim().isEmpty()) count++;
+        if (currentFilters.getComment() != null && !currentFilters.getComment().trim().isEmpty()) count++;
+        if (currentFilters.getAlumniParticipation() != null) count++;
+        if (currentFilters.getRequirementMet() != null) count++;
+        
+        return count;
+    }
+    
     @FXML private void showFilters() {
-        // TODO: Implement filters popup
+        // Create dialog
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Filter Thesis Records");
+        dialog.setHeaderText("Apply filters to narrow down thesis records");
+        
+        // Store current filter values for pre-filling
+        Map<String, Object> currentFilterValues = extractCurrentFilterValues();
+        
+        // Create two-column layout
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(20);
+        grid.setVgap(0);
+        grid.setPadding(new Insets(20));
+        grid.setStyle("-fx-pref-width: 900px;");
+        
+        // LEFT COLUMN - STUDENT FIELDS
+        VBox leftColumn = new VBox(12);
+        leftColumn.setStyle("-fx-border-color: #ddd; -fx-border-width: 1; -fx-padding: 15; -fx-background-color: #f9f9f9;");
+        
+        Label studentHeader = new Label("STUDENT FILTERS");
+        studentHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #007bff;");
+        
+        // Student ID Range
+        VBox studentIdBox = new VBox(5);
+        Label studentIdLabel = new Label("Student ID:");
+        studentIdLabel.setStyle("-fx-font-weight: bold;");
+        HBox studentIdRangeBox = new HBox(10);
+        TextField studentIdFromText = new TextField();
+        studentIdFromText.setPromptText("From");
+        studentIdFromText.setPrefWidth(120);
+        if (currentFilterValues.containsKey("studentIdFrom")) {
+            studentIdFromText.setText((String) currentFilterValues.get("studentIdFrom"));
+        }
+        TextField studentIdToText = new TextField();
+        studentIdToText.setPromptText("To");
+        studentIdToText.setPrefWidth(120);
+        if (currentFilterValues.containsKey("studentIdTo")) {
+            studentIdToText.setText((String) currentFilterValues.get("studentIdTo"));
+        }
+        studentIdRangeBox.getChildren().addAll(new Label("From:"), studentIdFromText, new Label("To:"), studentIdToText);
+        studentIdBox.getChildren().addAll(studentIdLabel, studentIdRangeBox);
+        
+        // Student Name (LIKE search)
+        VBox studentNameBox = new VBox(5);
+        Label studentNameLabel = new Label("Student Name:");
+        studentNameLabel.setStyle("-fx-font-weight: bold;");
+        TextField studentNameText = new TextField();
+        studentNameText.setPromptText("Search by name (partial match)");
+        if (currentFilterValues.containsKey("studentName")) {
+            studentNameText.setText((String) currentFilterValues.get("studentName"));
+        }
+        studentNameBox.getChildren().addAll(studentNameLabel, studentNameText);
+        
+        // Student Email (LIKE search)
+        VBox studentEmailBox = new VBox(5);
+        Label studentEmailLabel = new Label("Student Email:");
+        studentEmailLabel.setStyle("-fx-font-weight: bold;");
+        TextField studentEmailText = new TextField();
+        studentEmailText.setPromptText("Search by email (partial match)");
+        if (currentFilterValues.containsKey("studentEmail")) {
+            studentEmailText.setText((String) currentFilterValues.get("studentEmail"));
+        }
+        studentEmailBox.getChildren().addAll(studentEmailLabel, studentEmailText);
+        
+        // Degree (ComboBox with dynamic values)
+        VBox degreeBox = new VBox(5);
+        Label degreeLabel = new Label("Degree:");
+        degreeLabel.setStyle("-fx-font-weight: bold;");
+        ComboBox<String> degreeText = new ComboBox<>();
+        degreeText.setEditable(true);
+        degreeText.setPromptText("Select or search degree");
+        degreeText.getItems().add(""); // Empty option for "Any"
+        degreeText.getItems().addAll(configService.getDropdownValues("degree"));
+        if (currentFilterValues.containsKey("degree")) {
+            degreeText.setValue((String) currentFilterValues.get("degree"));
+        }
+        degreeBox.getChildren().addAll(degreeLabel, degreeText);
+        
+        // Field of Study (ComboBox with dynamic values)
+        VBox fieldBox = new VBox(5);
+        Label fieldLabel = new Label("Field of Study:");
+        fieldLabel.setStyle("-fx-font-weight: bold;");
+        ComboBox<String> fieldText = new ComboBox<>();
+        fieldText.setEditable(true);
+        fieldText.setPromptText("Select or search field");
+        fieldText.getItems().add(""); // Empty option for "Any"
+        fieldText.getItems().addAll(configService.getDropdownValues("field_of_study"));
+        if (currentFilterValues.containsKey("field")) {
+            fieldText.setValue((String) currentFilterValues.get("field"));
+        }
+        fieldBox.getChildren().addAll(fieldLabel, fieldText);
+        
+        // Exam Regulations (LIKE search)
+        VBox examRegBox = new VBox(5);
+        Label examRegLabel = new Label("Exam Regulations:");
+        examRegLabel.setStyle("-fx-font-weight: bold;");
+        TextField examRegText = new TextField();
+        examRegText.setPromptText("Search exam regulations (partial match)");
+        if (currentFilterValues.containsKey("examRegulations")) {
+            examRegText.setText((String) currentFilterValues.get("examRegulations"));
+        }
+        examRegBox.getChildren().addAll(examRegLabel, examRegText);
+        
+        leftColumn.getChildren().addAll(
+            studentHeader,
+            new Separator(),
+            studentIdBox,
+            studentNameBox,
+            studentEmailBox,
+            degreeBox,
+            fieldBox,
+            examRegBox
+        );
+        
+        // RIGHT COLUMN - THESIS FIELDS
+        VBox rightColumn = new VBox(12);
+        rightColumn.setStyle("-fx-border-color: #ddd; -fx-border-width: 1; -fx-padding: 15; -fx-background-color: #f9f9f9;");
+        
+        Label thesisHeader = new Label("THESIS FILTERS");
+        thesisHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #28a745;");
+        
+        // Title (LIKE search)
+        VBox titleBox = new VBox(5);
+        Label titleLabel = new Label("Thesis Title:");
+        titleLabel.setStyle("-fx-font-weight: bold;");
+        TextField titleText = new TextField();
+        titleText.setPromptText("Search title (partial match)");
+        if (currentFilterValues.containsKey("title")) {
+            titleText.setText((String) currentFilterValues.get("title"));
+        }
+        titleBox.getChildren().addAll(titleLabel, titleText);
+        
+        // Examiner (ComboBox with dynamic values)
+        VBox examinerBox = new VBox(5);
+        Label examinerLabel = new Label("Examiner:");
+        examinerLabel.setStyle("-fx-font-weight: bold;");
+        ComboBox<String> examinerText = new ComboBox<>();
+        examinerText.setEditable(true);
+        examinerText.setPromptText("Select or search examiner");
+        examinerText.getItems().add(""); // Empty option for "Any"
+        examinerText.getItems().addAll(configService.getDropdownValues("examiner"));
+        if (currentFilterValues.containsKey("examiner")) {
+            examinerText.setValue((String) currentFilterValues.get("examiner"));
+        }
+        examinerBox.getChildren().addAll(examinerLabel, examinerText);
+        
+        // Reviewer (ComboBox with dynamic values)
+        VBox reviewerBox = new VBox(5);
+        Label reviewerLabel = new Label("Reviewer:");
+        reviewerLabel.setStyle("-fx-font-weight: bold;");
+        ComboBox<String> reviewerText = new ComboBox<>();
+        reviewerText.setEditable(true);
+        reviewerText.setPromptText("Select or search reviewer");
+        reviewerText.getItems().add(""); // Empty option for "Any"
+        reviewerText.getItems().addAll(configService.getDropdownValues("reviewer"));
+        if (currentFilterValues.containsKey("reviewer")) {
+            reviewerText.setValue((String) currentFilterValues.get("reviewer"));
+        }
+        reviewerBox.getChildren().addAll(reviewerLabel, reviewerText);
+        
+        // Start Date Range
+        VBox startDateBox = new VBox(5);
+        Label startDateLabel = new Label("Start Date Range:");
+        startDateLabel.setStyle("-fx-font-weight: bold;");
+        HBox startDateRangeBox = new HBox(10);
+        DatePicker startDateFrom = new DatePicker();
+        startDateFrom.setPromptText("From");
+        if (currentFilterValues.containsKey("startDateFrom")) {
+            startDateFrom.setValue((LocalDate) currentFilterValues.get("startDateFrom"));
+        }
+        DatePicker startDateTo = new DatePicker();
+        startDateTo.setPromptText("To");
+        if (currentFilterValues.containsKey("startDateTo")) {
+            startDateTo.setValue((LocalDate) currentFilterValues.get("startDateTo"));
+        }
+        startDateRangeBox.getChildren().addAll(new Label("From:"), startDateFrom, new Label("To:"), startDateTo);
+        startDateBox.getChildren().addAll(startDateLabel, startDateRangeBox);
+        
+        // End Date Range
+        VBox endDateBox = new VBox(5);
+        Label endDateLabel = new Label("End Date Range:");
+        endDateLabel.setStyle("-fx-font-weight: bold;");
+        HBox endDateRangeBox = new HBox(10);
+        DatePicker endDateFrom = new DatePicker();
+        endDateFrom.setPromptText("From");
+        if (currentFilterValues.containsKey("endDateFrom")) {
+            endDateFrom.setValue((LocalDate) currentFilterValues.get("endDateFrom"));
+        }
+        DatePicker endDateTo = new DatePicker();
+        endDateTo.setPromptText("To");
+        if (currentFilterValues.containsKey("endDateTo")) {
+            endDateTo.setValue((LocalDate) currentFilterValues.get("endDateTo"));
+        }
+        endDateRangeBox.getChildren().addAll(new Label("From:"), endDateFrom, new Label("To:"), endDateTo);
+        endDateBox.getChildren().addAll(endDateLabel, endDateRangeBox);
+        
+        // Submitted Date Range
+        VBox submittedDateBox = new VBox(5);
+        Label submittedDateLabel = new Label("Submitted Date Range:");
+        submittedDateLabel.setStyle("-fx-font-weight: bold;");
+        HBox submittedDateRangeBox = new HBox(10);
+        DatePicker submittedDateFrom = new DatePicker();
+        submittedDateFrom.setPromptText("From");
+        if (currentFilterValues.containsKey("submittedDateFrom")) {
+            submittedDateFrom.setValue((LocalDate) currentFilterValues.get("submittedDateFrom"));
+        }
+        DatePicker submittedDateTo = new DatePicker();
+        submittedDateTo.setPromptText("To");
+        if (currentFilterValues.containsKey("submittedDateTo")) {
+            submittedDateTo.setValue((LocalDate) currentFilterValues.get("submittedDateTo"));
+        }
+        submittedDateRangeBox.getChildren().addAll(new Label("From:"), submittedDateFrom, new Label("To:"), submittedDateTo);
+        submittedDateBox.getChildren().addAll(submittedDateLabel, submittedDateRangeBox);
+        
+        // Preferred Language (ComboBox with dynamic values)
+        VBox langBox = new VBox(5);
+        Label langLabel = new Label("Preferred Language:");
+        langLabel.setStyle("-fx-font-weight: bold;");
+        ComboBox<String> langText = new ComboBox<>();
+        langText.setEditable(true);
+        langText.setPromptText("Select or search language");
+        langText.getItems().add(""); // Empty option for "Any"
+        langText.getItems().addAll(configService.getDropdownValues("language"));
+        if (currentFilterValues.containsKey("language")) {
+            langText.setValue((String) currentFilterValues.get("language"));
+        }
+        langBox.getChildren().addAll(langLabel, langText);
+        
+        // Comment (LIKE search)
+        VBox commentBox = new VBox(5);
+        Label commentLabel = new Label("Comment:");
+        commentLabel.setStyle("-fx-font-weight: bold;");
+        TextField commentText = new TextField();
+        commentText.setPromptText("Search comment (partial match)");
+        if (currentFilterValues.containsKey("comment")) {
+            commentText.setText((String) currentFilterValues.get("comment"));
+        }
+        commentBox.getChildren().addAll(commentLabel, commentText);
+        
+        // Boolean Filters
+        VBox booleanBox = new VBox(5);
+        Label booleanLabel = new Label("Additional Filters:");
+        booleanLabel.setStyle("-fx-font-weight: bold;");
+        
+        // Alumni Participation dropdown
+        HBox alumniBox = new HBox(10);
+        Label alumniLabel = new Label("Alumni Participation:");
+        ComboBox<String> alumniCombo = new ComboBox<>();
+        alumniCombo.getItems().addAll("Any", "Yes", "No");
+        alumniCombo.setValue("Any");
+        if (currentFilterValues.containsKey("alumni")) {
+            Boolean value = (Boolean) currentFilterValues.get("alumni");
+            alumniCombo.setValue(value ? "Yes" : "No");
+        }
+        alumniBox.getChildren().addAll(alumniLabel, alumniCombo);
+        
+        // Requirement Met dropdown
+        HBox requirementBox = new HBox(10);
+        Label requirementLabel = new Label("Requirement Met:");
+        ComboBox<String> requirementCombo = new ComboBox<>();
+        requirementCombo.getItems().addAll("Any", "Yes", "No");
+        requirementCombo.setValue("Any");
+        if (currentFilterValues.containsKey("requirement")) {
+            Boolean value = (Boolean) currentFilterValues.get("requirement");
+            requirementCombo.setValue(value ? "Yes" : "No");
+        }
+        requirementBox.getChildren().addAll(requirementLabel, requirementCombo);
+        
+        booleanBox.getChildren().addAll(booleanLabel, alumniBox, requirementBox);
+        
+        rightColumn.getChildren().addAll(
+            thesisHeader,
+            new Separator(),
+            titleBox,
+            examinerBox,
+            reviewerBox,
+            startDateBox,
+            endDateBox,
+            submittedDateBox,
+            langBox,
+            commentBox,
+            new Separator(),
+            booleanBox
+        );
+        
+        // Add columns to grid
+        grid.add(leftColumn, 0, 0);
+        grid.add(rightColumn, 1, 0);
+        
+        // Make columns equal width
+        javafx.scene.layout.ColumnConstraints col1 = new javafx.scene.layout.ColumnConstraints();
+        col1.setPercentWidth(50);
+        javafx.scene.layout.ColumnConstraints col2 = new javafx.scene.layout.ColumnConstraints();
+        col2.setPercentWidth(50);
+        grid.getColumnConstraints().addAll(col1, col2);
+        
+        // Wrap in scrollpane
+        ScrollPane scrollPane = new ScrollPane(grid);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-pref-height: 600px;");
+        
+        dialog.getDialogPane().setContent(scrollPane);
+        
+        // Add buttons
+        ButtonType applyButtonType = new ButtonType("Apply Filters", ButtonBar.ButtonData.OK_DONE);
+        ButtonType clearButtonType = new ButtonType("Clear All", ButtonBar.ButtonData.OTHER);
+        ButtonType cancelButtonType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(applyButtonType, clearButtonType, cancelButtonType);
+        
+        // Handle clear button
+        Button clearButton = (Button) dialog.getDialogPane().lookupButton(clearButtonType);
+        clearButton.setOnAction(e -> {
+            // Clear student fields
+            studentIdFromText.clear();
+            studentIdToText.clear();
+            studentNameText.clear();
+            studentEmailText.clear();
+            degreeText.setValue("");
+            fieldText.setValue("");
+            examRegText.clear();
+            
+            // Clear thesis fields
+            titleText.clear();
+            examinerText.setValue("");
+            reviewerText.setValue("");
+            startDateFrom.setValue(null);
+            startDateTo.setValue(null);
+            endDateFrom.setValue(null);
+            endDateTo.setValue(null);
+            submittedDateFrom.setValue(null);
+            submittedDateTo.setValue(null);
+            langText.setValue("");
+            commentText.clear();
+            alumniCombo.setValue("Any");
+            requirementCombo.setValue("Any");
+            
+            // Clear filter state and reload data
+            currentFilters = null;
+            filterValues.clear();
+            currentPage = 0;
+            loadData();
+            updateDisplay();
+            
+            // Close dialog
+            dialog.close();
+            e.consume();
+        });
+        
+        // Handle apply
+        dialog.setResultConverter(buttonType -> {
+            if (buttonType == applyButtonType) {
+                // Clear existing filter values first
+                filterValues.clear();
+                
+                // Create new filter criteria
+                app.services.FilterCriteria filters = new app.services.FilterCriteria();
+                boolean hasAnyFilter = false;
+                
+                // Student ID range
+                if (!studentIdFromText.getText().trim().isEmpty()) {
+                    filters.setStudentIdFrom(studentIdFromText.getText().trim());
+                    filterValues.put("studentIdFrom", studentIdFromText.getText().trim());
+                    hasAnyFilter = true;
+                }
+                if (!studentIdToText.getText().trim().isEmpty()) {
+                    filters.setStudentIdTo(studentIdToText.getText().trim());
+                    filterValues.put("studentIdTo", studentIdToText.getText().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Student name
+                if (!studentNameText.getText().trim().isEmpty()) {
+                    filters.setStudentName(studentNameText.getText().trim());
+                    filterValues.put("studentName", studentNameText.getText().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Student email
+                if (!studentEmailText.getText().trim().isEmpty()) {
+                    filters.setStudentEmail(studentEmailText.getText().trim());
+                    filterValues.put("studentEmail", studentEmailText.getText().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Degree
+                if (degreeText.getValue() != null && !degreeText.getValue().trim().isEmpty()) {
+                    filters.setDegree(degreeText.getValue().trim());
+                    filterValues.put("degree", degreeText.getValue().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Field of study
+                if (fieldText.getValue() != null && !fieldText.getValue().trim().isEmpty()) {
+                    filters.setFieldOfStudy(fieldText.getValue().trim());
+                    filterValues.put("field", fieldText.getValue().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Exam regulations
+                if (!examRegText.getText().trim().isEmpty()) {
+                    filters.setExamRegulations(examRegText.getText().trim());
+                    filterValues.put("examRegulations", examRegText.getText().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Title
+                if (!titleText.getText().trim().isEmpty()) {
+                    filters.setTitle(titleText.getText().trim());
+                    filterValues.put("title", titleText.getText().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Examiner
+                if (examinerText.getValue() != null && !examinerText.getValue().trim().isEmpty()) {
+                    filters.setExaminer(examinerText.getValue().trim());
+                    filterValues.put("examiner", examinerText.getValue().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Reviewer
+                if (reviewerText.getValue() != null && !reviewerText.getValue().trim().isEmpty()) {
+                    filters.setReviewer(reviewerText.getValue().trim());
+                    filterValues.put("reviewer", reviewerText.getValue().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Start date range
+                if (startDateFrom.getValue() != null) {
+                    filters.setStartDateFrom(startDateFrom.getValue());
+                    filterValues.put("startDateFrom", startDateFrom.getValue());
+                    hasAnyFilter = true;
+                }
+                if (startDateTo.getValue() != null) {
+                    filters.setStartDateTo(startDateTo.getValue());
+                    filterValues.put("startDateTo", startDateTo.getValue());
+                    hasAnyFilter = true;
+                }
+                
+                // End date range
+                if (endDateFrom.getValue() != null) {
+                    filters.setEndDateFrom(endDateFrom.getValue());
+                    filterValues.put("endDateFrom", endDateFrom.getValue());
+                    hasAnyFilter = true;
+                }
+                if (endDateTo.getValue() != null) {
+                    filters.setEndDateTo(endDateTo.getValue());
+                    filterValues.put("endDateTo", endDateTo.getValue());
+                    hasAnyFilter = true;
+                }
+                
+                // Submitted date range
+                if (submittedDateFrom.getValue() != null) {
+                    filters.setSubmittedDateFrom(submittedDateFrom.getValue());
+                    filterValues.put("submittedDateFrom", submittedDateFrom.getValue());
+                    hasAnyFilter = true;
+                }
+                if (submittedDateTo.getValue() != null) {
+                    filters.setSubmittedDateTo(submittedDateTo.getValue());
+                    filterValues.put("submittedDateTo", submittedDateTo.getValue());
+                    hasAnyFilter = true;
+                }
+                
+                // Language
+                if (langText.getValue() != null && !langText.getValue().trim().isEmpty()) {
+                    filters.setPreferredLang(langText.getValue().trim());
+                    filterValues.put("language", langText.getValue().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Comment
+                if (!commentText.getText().trim().isEmpty()) {
+                    filters.setComment(commentText.getText().trim());
+                    filterValues.put("comment", commentText.getText().trim());
+                    hasAnyFilter = true;
+                }
+                
+                // Alumni participation
+                if (alumniCombo.getValue() != null && !alumniCombo.getValue().equals("Any")) {
+                    boolean value = alumniCombo.getValue().equals("Yes");
+                    filters.setAlumniParticipation(value);
+                    filterValues.put("alumni", value);
+                    hasAnyFilter = true;
+                }
+                
+                // Requirement met
+                if (requirementCombo.getValue() != null && !requirementCombo.getValue().equals("Any")) {
+                    boolean value = requirementCombo.getValue().equals("Yes");
+                    filters.setRequirementMet(value);
+                    filterValues.put("requirement", value);
+                    hasAnyFilter = true;
+                }
+                
+                // Apply filters
+                currentFilters = hasAnyFilter ? filters : null;
+                currentPage = 0; // Reset to first page
+                loadData();
+                updateDisplay();
+            }
+            return null;
+        });
+        
+        dialog.showAndWait();
     }
     
     @FXML private void showViewOptions() {
-        // TODO: Implement view options popup
+        // Create dialog
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Column Visibility");
+        dialog.setHeaderText("Select which columns to display");
+        
+        // Create content
+        VBox content = new VBox(10);
+        content.setPadding(new Insets(20));
+        content.setStyle("-fx-pref-width: 400px;");
+        
+        // Add "Select All" / "Deselect All" buttons
+        HBox selectButtons = new HBox(10);
+        Button selectAllBtn = new Button("Select All");
+        Button deselectAllBtn = new Button("Deselect All");
+        selectButtons.getChildren().addAll(selectAllBtn, deselectAllBtn);
+        selectButtons.setStyle("-fx-padding: 0 0 10 0;");
+        
+        // Create checkboxes for each column
+        Map<String, CheckBox> columnCheckboxes = new HashMap<>();
+        VBox columnsBox = new VBox(8);
+        
+        for (TableColumn<Thesis, ?> column : tableView.getColumns()) {
+            // Skip checkbox and actions columns
+            if (column == colCheckbox || column == colActions) {
+                continue;
+            }
+            
+            CheckBox cb = new CheckBox(column.getText());
+            BooleanProperty visibilityProperty = columnVisibility.get(column.getText());
+            if (visibilityProperty != null) {
+                cb.setSelected(visibilityProperty.get());
+                columnCheckboxes.put(column.getText(), cb);
+            }
+            columnsBox.getChildren().add(cb);
+        }
+        
+        // Select/Deselect All button actions
+        selectAllBtn.setOnAction(e -> columnCheckboxes.values().forEach(cb -> cb.setSelected(true)));
+        deselectAllBtn.setOnAction(e -> columnCheckboxes.values().forEach(cb -> cb.setSelected(false)));
+        
+        // Add to content
+        content.getChildren().addAll(
+            new Label("Toggle column visibility:"),
+            selectButtons,
+            new Separator(),
+            columnsBox
+        );
+        
+        dialog.getDialogPane().setContent(content);
+        
+        // Add buttons
+        ButtonType applyButtonType = new ButtonType("Apply", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelButtonType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(applyButtonType, cancelButtonType);
+        
+        // Handle apply
+        dialog.setResultConverter(buttonType -> {
+            if (buttonType == applyButtonType) {
+                // Apply visibility changes
+                columnCheckboxes.forEach((columnName, checkbox) -> {
+                    BooleanProperty visibilityProperty = columnVisibility.get(columnName);
+                    if (visibilityProperty != null) {
+                        visibilityProperty.set(checkbox.isSelected());
+                    }
+                });
+            }
+            return null;
+        });
+        
+        dialog.showAndWait();
     }
     
     @FXML private void addNewThesis() {
         Optional<Thesis> result = AddEditThesisDialog.showAddDialog();
         result.ifPresent(thesis -> {
-            allData.add(thesis);
-            tableView.refresh();
+            // Reload current page from database
+            loadData();
             updateDisplay();
+            
+            // Refresh student grid if it exists (in case a new student was added)
+            if (StudentGridController.getInstance() != null) {
+                StudentGridController.getInstance().refreshData();
+            }
         });
     }
     
@@ -842,6 +1797,7 @@ public class ThesisGridController {
     private void goToPage(int page) {
         if (page >= 0 && page < totalPages) {
             currentPage = page;
+            loadData(); // Reload from database for new page
             updateDisplay();
         }
     }
@@ -857,7 +1813,14 @@ public class ThesisGridController {
             
             alert.showAndWait().ifPresent(response -> {
                 if (response == ButtonType.OK) {
-                    allData.removeAll(selectedItems);
+                    // Delete from database
+                    ThesisService service = new ThesisService();
+                    selectedItems.forEach(service::delete);
+                    
+                    // Reload current page
+                    rowCheckBoxes.clear();
+                    selectAllCheckbox.setSelected(false);
+                    loadData();
                     updateDisplay();
                 }
             });
@@ -872,12 +1835,6 @@ public class ThesisGridController {
     @FXML private void markSelectedCompleted() {
         List<Thesis> selectedItems = getSelectedItems();
         // TODO: Implement mark as completed functionality
-    }
-    
-    @FXML private void clearAllFilters() {
-        activeFilters.clear();
-        searchField.clear();
-        applyFilters();
     }
     
     private List<Thesis> getSelectedItems() {
@@ -908,12 +1865,13 @@ public class ThesisGridController {
         
         alert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
-                allData.remove(thesis);
-                updateDisplay();
-                
-                // Delete from database (when enabled)
+                // Delete from database
                 ThesisService service = new ThesisService();
                 service.delete(thesis);
+                
+                // Reload current page
+                loadData();
+                updateDisplay();
             }
         });
     }

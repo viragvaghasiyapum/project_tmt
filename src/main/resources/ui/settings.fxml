@@ -352,6 +352,61 @@
                 </ScrollPane>
             </Tab>
             
+            <!-- Dropdown Values Tab -->
+            <Tab text="Dropdown Values" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <Label text="Manage dropdown values used throughout the application" styleClass="section-description"/>
+                        
+                        <!-- Thesis Dropdowns -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Thesis Dropdowns" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Examiners:" minWidth="200"/>
+                                <Button text="Manage Examiners" onAction="#manageExaminers" 
+                                        styleClass="secondary-btn" prefWidth="200"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Reviewers:" minWidth="200"/>
+                                <Button text="Manage Reviewers" onAction="#manageReviewers" 
+                                        styleClass="secondary-btn" prefWidth="200"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Preferred Languages:" minWidth="200"/>
+                                <Button text="Manage Languages" onAction="#manageLanguages" 
+                                        styleClass="secondary-btn" prefWidth="200"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Student Dropdowns -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Student Dropdowns" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Degrees:" minWidth="200"/>
+                                <Button text="Manage Degrees" onAction="#manageDegrees" 
+                                        styleClass="secondary-btn" prefWidth="200"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Fields of Study:" minWidth="200"/>
+                                <Button text="Manage Fields of Study" onAction="#manageFieldsOfStudy" 
+                                        styleClass="secondary-btn" prefWidth="200"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
         </TabPane>
     </center>
     

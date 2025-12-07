@@ -42,6 +42,9 @@ public class DataInitializationService {
                 AppUser admin = new AppUser("admin", hashPassword("admin"), "ADMIN");
                 session.persist(admin);
             }
+            
+            // Initialize default dropdown values if not exists
+            initializeDropdownValues();
 
             transaction.commit();
 
@@ -67,6 +70,46 @@ public class DataInitializationService {
             System.err.println("Error checking database: " + e.getMessage());
             e.printStackTrace();
             return true;
+        }
+    }
+    
+    private void initializeDropdownValues() {
+        ConfigService configService = new ConfigService();
+        
+        // Initialize default examiners
+        if (configService.getDropdownValues("examiner").isEmpty()) {
+            configService.addDropdownValue("examiner", "Prof. Dr. John Smith");
+            configService.addDropdownValue("examiner", "Prof. Dr. Jane Doe");
+            configService.addDropdownValue("examiner", "Dr. Robert Johnson");
+        }
+        
+        // Initialize default reviewers
+        if (configService.getDropdownValues("reviewer").isEmpty()) {
+            configService.addDropdownValue("reviewer", "Prof. Dr. Alice Brown");
+            configService.addDropdownValue("reviewer", "Prof. Dr. Bob White");
+            configService.addDropdownValue("reviewer", "Dr. Carol Green");
+        }
+        
+        // Initialize default languages
+        if (configService.getDropdownValues("language").isEmpty()) {
+            configService.addDropdownValue("language", "EN");
+            configService.addDropdownValue("language", "DE");
+            configService.addDropdownValue("language", "FR");
+        }
+        
+        // Initialize default degrees
+        if (configService.getDropdownValues("degree").isEmpty()) {
+            configService.addDropdownValue("degree", "Bachelor");
+            configService.addDropdownValue("degree", "Master");
+            configService.addDropdownValue("degree", "PhD");
+        }
+        
+        // Initialize default fields of study
+        if (configService.getDropdownValues("field_of_study").isEmpty()) {
+            configService.addDropdownValue("field_of_study", "Computer Science");
+            configService.addDropdownValue("field_of_study", "Business Administration");
+            configService.addDropdownValue("field_of_study", "Engineering");
+            configService.addDropdownValue("field_of_study", "Mathematics");
         }
     }
 }

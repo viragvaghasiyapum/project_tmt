@@ -4,6 +4,7 @@ import app.entities.Thesis;
 import app.entities.Student;
 import app.services.StudentService;
 import app.services.ThesisService;
+import app.services.ConfigService;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -22,6 +23,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     // Services
     private ThesisService thesisService;
     private StudentService studentService;
+    private ConfigService configService;
     
     // All students list for filtering
     private List<Student> allStudents;
@@ -42,14 +44,14 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     private TextField newStudentPostalAddressField;
     private DatePicker newStudentDobPicker;
     private TextField newStudentBirthPlaceField;
-    private TextField newStudentDegreeField;
-    private TextField newStudentFieldOfStudyField;
+    private ComboBox<String> newStudentDegreeField;
+    private ComboBox<String> newStudentFieldOfStudyField;
     private TextField newStudentExaminationRegulationsField;
     
     // Thesis fields (matching database schema exactly)
     private TextArea titleField;
-    private TextField examinerField;
-    private TextField reviewerField;
+    private ComboBox<String> examinerField;
+    private ComboBox<String> reviewerField;
     private DatePicker startDatePicker;
     private DatePicker endDatePicker;
     private DatePicker submittedDatePicker;
@@ -66,6 +68,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         this.isEditMode = thesis != null;
         this.studentService = new StudentService();
         this.thesisService = new ThesisService();
+        this.configService = new ConfigService();
         
         setTitle(isEditMode ? "Edit Thesis" : "Add New Thesis");
         setHeaderText(isEditMode ? "Edit thesis registration details" : "Create a new thesis registration");
@@ -290,16 +293,20 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         // Degree
         Label degreeLabel = new Label("Degree:*");
-        newStudentDegreeField = new TextField();
+        newStudentDegreeField = new ComboBox<>();
+        newStudentDegreeField.setEditable(true);
         newStudentDegreeField.setPromptText("e.g., Bachelor, Master, PhD");
+        newStudentDegreeField.getItems().addAll(configService.getDropdownValues("degree"));
         newStudentDegreeField.setPrefWidth(500);
         newStudentGrid.add(degreeLabel, 0, row);
         newStudentGrid.add(newStudentDegreeField, 1, row++);
         
         // Field of Study
         Label fieldOfStudyLabel = new Label("Field of Study:*");
-        newStudentFieldOfStudyField = new TextField();
+        newStudentFieldOfStudyField = new ComboBox<>();
+        newStudentFieldOfStudyField.setEditable(true);
         newStudentFieldOfStudyField.setPromptText("e.g., Computer Science, Mathematics");
+        newStudentFieldOfStudyField.getItems().addAll(configService.getDropdownValues("field_of_study"));
         newStudentFieldOfStudyField.setPrefWidth(500);
         newStudentGrid.add(fieldOfStudyLabel, 0, row);
         newStudentGrid.add(newStudentFieldOfStudyField, 1, row++);
@@ -338,8 +345,11 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         // Preferred Language
         Label preferredLangLabel = new Label("Preferred Language:*");
         preferredLangComboBox = new ComboBox<>();
-        preferredLangComboBox.getItems().addAll("DE", "EN");
-        preferredLangComboBox.setValue("DE");
+        preferredLangComboBox.setEditable(true);
+        preferredLangComboBox.getItems().addAll(configService.getDropdownValues("language"));
+        if (!preferredLangComboBox.getItems().isEmpty()) {
+            preferredLangComboBox.setValue(preferredLangComboBox.getItems().get(0));
+        }
         preferredLangComboBox.setPrefWidth(500);
         grid.add(preferredLangLabel, 0, row);
         grid.add(preferredLangComboBox, 1, row++);
@@ -356,16 +366,20 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         // Examiner
         Label examinerLabel = new Label("Examiner:*");
-        examinerField = new TextField();
+        examinerField = new ComboBox<>();
+        examinerField.setEditable(true);
         examinerField.setPromptText("e.g., Prof. Dr. Max Mustermann");
+        examinerField.getItems().addAll(configService.getDropdownValues("examiner"));
         examinerField.setPrefWidth(500);
         grid.add(examinerLabel, 0, row);
         grid.add(examinerField, 1, row++);
         
         // Reviewer
         Label reviewerLabel = new Label("Reviewer:*");
-        reviewerField = new TextField();
+        reviewerField = new ComboBox<>();
+        reviewerField.setEditable(true);
         reviewerField.setPromptText("e.g., Dr. Maria Schmidt");
+        reviewerField.getItems().addAll(configService.getDropdownValues("reviewer"));
         reviewerField.setPrefWidth(500);
         grid.add(reviewerLabel, 0, row);
         grid.add(reviewerField, 1, row++);
@@ -509,10 +523,10 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         }
         
         if (thesis.getExaminer() != null) {
-            examinerField.setText(thesis.getExaminer());
+            examinerField.setValue(thesis.getExaminer());
         }
         if (thesis.getReviewer() != null) {
-            reviewerField.setText(thesis.getReviewer());
+            reviewerField.setValue(thesis.getReviewer());
         }
         
         if (thesis.getStartDate() != null) {
@@ -573,10 +587,10 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
             } else if (!newStudentUniEmailField.getText().trim().matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
                 errors.append("• Student University Email must be a valid email address\n");
             }
-            if (newStudentDegreeField.getText().trim().isEmpty()) {
+            if (newStudentDegreeField.getValue() == null || newStudentDegreeField.getValue().trim().isEmpty()) {
                 errors.append("• Student Degree is required\n");
             }
-            if (newStudentFieldOfStudyField.getText().trim().isEmpty()) {
+            if (newStudentFieldOfStudyField.getValue() == null || newStudentFieldOfStudyField.getValue().trim().isEmpty()) {
                 errors.append("• Student Field of Study is required\n");
             }
             if (newStudentExaminationRegulationsField.getText().trim().isEmpty()) {
@@ -594,10 +608,10 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         if (titleField.getText().trim().isEmpty()) {
             errors.append("• Title is required\n");
         }
-        if (examinerField.getText().trim().isEmpty()) {
+        if (examinerField.getValue() == null || examinerField.getValue().trim().isEmpty()) {
             errors.append("• Examiner is required\n");
         }
-        if (reviewerField.getText().trim().isEmpty()) {
+        if (reviewerField.getValue() == null || reviewerField.getValue().trim().isEmpty()) {
             errors.append("• Reviewer is required\n");
         }
         if (startDatePicker.getValue() == null) {
@@ -649,8 +663,8 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
             student.setDob(newStudentDobPicker.getValue());
             student.setBirthPlace(newStudentBirthPlaceField.getText().trim());
             
-            student.setDegree(newStudentDegreeField.getText().trim());
-            student.setFieldOfStudy(newStudentFieldOfStudyField.getText().trim());
+            student.setDegree(newStudentDegreeField.getValue().trim());
+            student.setFieldOfStudy(newStudentFieldOfStudyField.getValue().trim());
             student.setExaminationRegulations(newStudentExaminationRegulationsField.getText().trim());
             
             // Save student first to get the ID
@@ -677,8 +691,8 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         thesis.setStudent(student);
         thesis.setTitle(titleField.getText().trim());
-        thesis.setExaminer(examinerField.getText().trim());
-        thesis.setReviewer(reviewerField.getText().trim());
+        thesis.setExaminer(examinerField.getValue().trim());
+        thesis.setReviewer(reviewerField.getValue().trim());
         thesis.setStartDate(startDatePicker.getValue());
         thesis.setEndDate(endDatePicker.getValue());
         thesis.setSubmittedDate(submittedDatePicker.getValue());

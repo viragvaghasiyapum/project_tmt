@@ -2,6 +2,7 @@ package app.ui.dialogs;
 
 import app.entities.Student;
 import app.services.StudentService;
+import app.services.ConfigService;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -14,6 +15,7 @@ import java.util.Optional;
 public class AddEditStudentDialog extends Dialog<Student> {
     
     private StudentService studentService;
+    private ConfigService configService;
     
     // Input fields
     private TextField studentIdField;
@@ -25,8 +27,8 @@ public class AddEditStudentDialog extends Dialog<Student> {
     private TextField postalAddressField;
     private DatePicker dobPicker;
     private TextField birthPlaceField;
-    private TextField degreeField;
-    private TextField fieldOfStudyField;
+    private ComboBox<String> degreeField;
+    private ComboBox<String> fieldOfStudyField;
     private TextField examinationRegulationsField;
     
     private Student existingStudent;
@@ -36,6 +38,7 @@ public class AddEditStudentDialog extends Dialog<Student> {
         this.existingStudent = student;
         this.isEditMode = student != null;
         this.studentService = new StudentService();
+        this.configService = new ConfigService();
         
         setTitle(isEditMode ? "Edit Student" : "Add New Student");
         setHeaderText(isEditMode ? "Edit student details" : "Create a new student record");
@@ -156,16 +159,20 @@ public class AddEditStudentDialog extends Dialog<Student> {
         
         // Degree
         Label degreeLabel = new Label("Degree:*");
-        degreeField = new TextField();
+        degreeField = new ComboBox<>();
+        degreeField.setEditable(true);
         degreeField.setPromptText("e.g., Bachelor, Master, PhD");
+        degreeField.getItems().addAll(configService.getDropdownValues("degree"));
         degreeField.setPrefWidth(450);
         grid.add(degreeLabel, 0, row);
         grid.add(degreeField, 1, row++);
         
         // Field of Study
         Label fieldOfStudyLabel = new Label("Field of Study:*");
-        fieldOfStudyField = new TextField();
+        fieldOfStudyField = new ComboBox<>();
+        fieldOfStudyField.setEditable(true);
         fieldOfStudyField.setPromptText("e.g., Computer Science, Mathematics");
+        fieldOfStudyField.getItems().addAll(configService.getDropdownValues("field_of_study"));
         fieldOfStudyField.setPrefWidth(450);
         grid.add(fieldOfStudyLabel, 0, row);
         grid.add(fieldOfStudyField, 1, row++);
@@ -207,10 +214,10 @@ public class AddEditStudentDialog extends Dialog<Student> {
             birthPlaceField.setText(student.getBirthPlace());
         }
         if (student.getDegree() != null) {
-            degreeField.setText(student.getDegree());
+            degreeField.setValue(student.getDegree());
         }
         if (student.getFieldOfStudy() != null) {
-            fieldOfStudyField.setText(student.getFieldOfStudy());
+            fieldOfStudyField.setValue(student.getFieldOfStudy());
         }
         if (student.getExaminationRegulations() != null) {
             examinationRegulationsField.setText(student.getExaminationRegulations());
@@ -248,10 +255,10 @@ public class AddEditStudentDialog extends Dialog<Student> {
         if (birthPlaceField.getText().trim().isEmpty()) {
             errors.append("• Birth Place is required\n");
         }
-        if (degreeField.getText().trim().isEmpty()) {
+        if (degreeField.getValue() == null || degreeField.getValue().trim().isEmpty()) {
             errors.append("• Degree is required\n");
         }
-        if (fieldOfStudyField.getText().trim().isEmpty()) {
+        if (fieldOfStudyField.getValue() == null || fieldOfStudyField.getValue().trim().isEmpty()) {
             errors.append("• Field of Study is required\n");
         }
         if (examinationRegulationsField.getText().trim().isEmpty()) {
@@ -298,8 +305,8 @@ public class AddEditStudentDialog extends Dialog<Student> {
         
         student.setDob(dobPicker.getValue());
         student.setBirthPlace(birthPlaceField.getText().trim());
-        student.setDegree(degreeField.getText().trim());
-        student.setFieldOfStudy(fieldOfStudyField.getText().trim());
+        student.setDegree(degreeField.getValue().trim());
+        student.setFieldOfStudy(fieldOfStudyField.getValue().trim());
         student.setExaminationRegulations(examinationRegulationsField.getText().trim());
         
         return student;

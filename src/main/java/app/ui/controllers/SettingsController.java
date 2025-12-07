@@ -283,4 +283,31 @@ public class SettingsController {
             alert.showAndWait();
         }
     }
+    
+    // Dropdown Management Methods
+    
+    @FXML
+    private void manageExaminers() {
+        app.ui.dialogs.ManageDropdownDialog.show("examiner", "Examiners");
+    }
+    
+    @FXML
+    private void manageReviewers() {
+        app.ui.dialogs.ManageDropdownDialog.show("reviewer", "Reviewers");
+    }
+    
+    @FXML
+    private void manageLanguages() {
+        app.ui.dialogs.ManageDropdownDialog.show("language", "Preferred Languages");
+    }
+    
+    @FXML
+    private void manageDegrees() {
+        app.ui.dialogs.ManageDropdownDialog.show("degree", "Degrees");
+    }
+    
+    @FXML
+    private void manageFieldsOfStudy() {
+        app.ui.dialogs.ManageDropdownDialog.show("field_of_study", "Fields of Study");
+    }
 }

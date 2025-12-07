@@ -7,7 +7,9 @@ import org.hibernate.Session;
 import org.hibernate.Transaction;
 import org.hibernate.query.Query;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.ArrayList;
 
 public class ThesisService {
     
@@ -78,22 +80,85 @@ public class ThesisService {
     }
     
     public List<Thesis> searchByKeyword(String keyword) {
+        // Minimum 3 characters required for search
+        if (keyword == null || keyword.trim().isEmpty() || keyword.trim().length() < 3) {
+            return List.of();
+        }
+        
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            // Search: title, examiner, reviewer, comment, student name/ID only
             String hql = "FROM Thesis t WHERE " +
-                        "LOWER(t.title) LIKE LOWER(:keyword) " +
-                        "OR LOWER(t.examiner) LIKE LOWER(:keyword) " +
-                        "OR LOWER(t.reviewer) LIKE LOWER(:keyword) " +
-                        "OR LOWER(t.comment) LIKE LOWER(:keyword) " +
-                        "OR LOWER(t.student.name) LIKE LOWER(:keyword) " +
-                        "OR LOWER(t.student.surname) LIKE LOWER(:keyword)";
+                        "LOWER(t.title) LIKE LOWER(:pattern) " +
+                        "OR LOWER(t.examiner) LIKE LOWER(:pattern) " +
+                        "OR LOWER(t.reviewer) LIKE LOWER(:pattern) " +
+                        "OR LOWER(t.comment) LIKE LOWER(:pattern) " +
+                        "OR LOWER(t.student.name) LIKE LOWER(:pattern) " +
+                        "OR LOWER(t.student.surname) LIKE LOWER(:pattern) " +
+                        "OR LOWER(t.student.studentId) LIKE LOWER(:pattern)";
             
             Query<Thesis> query = session.createQuery(hql, Thesis.class);
-            query.setParameter("keyword", "%" + keyword + "%");
+            query.setParameter("pattern", "%" + keyword + "%");
             return query.getResultList();
         } catch (Exception e) {
             System.err.println("Error searching thesis records: " + e.getMessage());
             e.printStackTrace();
             return List.of();
+        }
+    }
+    
+    /**
+     * Full-text search using H2 FT indexes
+     * Provides fuzzy matching, stemming, and relevance ranking
+     * Falls back to LIKE search if FT not available
+     * 
+     * @param keyword Search keyword (minimum 3 characters)
+     * @return List of matching theses, ordered by relevance
+     */
+    public List<Thesis> fullTextSearch(String keyword) {
+        // Minimum 3 characters required
+        if (keyword == null || keyword.trim().isEmpty() || keyword.trim().length() < 3) {
+            return List.of();
+        }
+        
+        try {
+            // Get matching IDs from full-text search (includes both thesis and student matches)
+            List<Long> thesisIds = FullTextSearchService.searchThesisIds(keyword);
+            List<Long> studentIds = FullTextSearchService.searchStudentIds(keyword);
+            
+            if (thesisIds.isEmpty() && studentIds.isEmpty()) {
+                return List.of();
+            }
+            
+            try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+                String hql;
+                Query<Thesis> query;
+                
+                if (!thesisIds.isEmpty() && !studentIds.isEmpty()) {
+                    // Search both thesis and student matches
+                    hql = "FROM Thesis t LEFT JOIN FETCH t.student " +
+                          "WHERE t.id IN :thesisIds OR t.student.id IN :studentIds";
+                    query = session.createQuery(hql, Thesis.class);
+                    query.setParameter("thesisIds", thesisIds);
+                    query.setParameter("studentIds", studentIds);
+                } else if (!thesisIds.isEmpty()) {
+                    // Only thesis matches
+                    hql = "FROM Thesis t LEFT JOIN FETCH t.student WHERE t.id IN :thesisIds";
+                    query = session.createQuery(hql, Thesis.class);
+                    query.setParameter("thesisIds", thesisIds);
+                } else {
+                    // Only student matches
+                    hql = "FROM Thesis t LEFT JOIN FETCH t.student WHERE t.student.id IN :studentIds";
+                    query = session.createQuery(hql, Thesis.class);
+                    query.setParameter("studentIds", studentIds);
+                }
+                
+                return query.getResultList();
+            }
+            
+        } catch (Exception e) {
+            // Fallback to regular search if FT fails
+            System.err.println("Full-text search failed, falling back to LIKE search: " + e.getMessage());
+            return searchByKeyword(keyword);
         }
     }
 
@@ -121,5 +186,301 @@ public class ThesisService {
             e.printStackTrace();
             return List.of();
         }
+    }
+
+    /**
+     * Get paginated thesis records with optional search/filter
+     * 
+     * @param offset Page number (0-based)
+     * @param limit Number of records per page
+     * @param searchKeyword Optional search keyword (null for no search)
+     * @param sortField Field to sort by (null for default)
+     * @param sortAscending Sort direction (true for ASC, false for DESC)
+     * @return List of thesis records for the requested page
+     */
+    public List<Thesis> getPage(int offset, int limit, String searchKeyword, String sortField, boolean sortAscending) {
+        return getPage(offset, limit, searchKeyword, null, sortField, sortAscending);
+    }
+    
+    /**
+     * Get paginated thesis records with advanced filtering
+     * 
+     * @param offset Page number (0-based)
+     * @param limit Number of records per page
+     * @param searchKeyword Optional search keyword (null for no search)
+     * @param filters Optional filter criteria (null for no filters)
+     * @param sortField Field to sort by (null for default)
+     * @param sortAscending Sort direction (true for ASC, false for DESC)
+     * @return List of thesis records for the requested page
+     */
+    public List<Thesis> getPage(int offset, int limit, String searchKeyword, FilterCriteria filters, String sortField, boolean sortAscending) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            StringBuilder hql = new StringBuilder("FROM Thesis t LEFT JOIN FETCH t.student s WHERE 1=1");
+            List<Object> parameters = new ArrayList<>();
+            
+            // Add Full-Text Search condition if keyword provided
+            if (searchKeyword != null && !searchKeyword.trim().isEmpty() && searchKeyword.trim().length() >= 3) {
+                // Use H2 Full-Text Search for better performance and features
+                List<Long> thesisIds = FullTextSearchService.searchThesisIds(searchKeyword);
+                List<Long> studentIds = FullTextSearchService.searchStudentIds(searchKeyword);
+                
+                if (!thesisIds.isEmpty() && !studentIds.isEmpty()) {
+                    hql.append(" AND (t.id IN ?").append(parameters.size() + 1).append(" OR s.id IN ?").append(parameters.size() + 2).append(")");
+                    parameters.add(thesisIds);
+                    parameters.add(studentIds);
+                } else if (!thesisIds.isEmpty()) {
+                    hql.append(" AND t.id IN ?").append(parameters.size() + 1);
+                    parameters.add(thesisIds);
+                } else if (!studentIds.isEmpty()) {
+                    hql.append(" AND s.id IN ?").append(parameters.size() + 1);
+                    parameters.add(studentIds);
+                } else {
+                    // No matches found - return empty result by adding impossible condition
+                    hql.append(" AND 1=0");
+                }
+            }
+            
+            // Add advanced filters
+            if (filters != null) {
+                addFilterConditions(hql, parameters, filters);
+            }
+            
+            // Add sorting
+            if (sortField != null && !sortField.isEmpty()) {
+                String direction = sortAscending ? "ASC" : "DESC";
+                String entityField = mapSortField(sortField);
+                hql.append(" ORDER BY ").append(entityField).append(" ").append(direction);
+            }
+            
+            Query<Thesis> query = session.createQuery(hql.toString(), Thesis.class);
+            
+            // Set parameters
+            for (int i = 0; i < parameters.size(); i++) {
+                query.setParameter(i + 1, parameters.get(i));
+            }
+            
+            query.setFirstResult(offset * limit);
+            query.setMaxResults(limit);
+            
+            return query.getResultList();
+        } catch (Exception e) {
+            System.err.println("Error fetching paginated thesis records: " + e.getMessage());
+            e.printStackTrace();
+            return List.of();
+        }
+    }
+
+    /**
+     * Count total thesis records with optional search/filter
+     * 
+     * @param searchKeyword Optional search keyword (null for no search)
+     * @return Total count of matching records
+     */
+    public long count(String searchKeyword) {
+        return count(searchKeyword, null);
+    }
+    
+    /**
+     * Count total thesis records with advanced filtering
+     * 
+     * @param searchKeyword Optional search keyword (null for no search)
+     * @param filters Optional filter criteria (null for no filters)
+     * @return Total count of matching records
+     */
+    public long count(String searchKeyword, FilterCriteria filters) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            StringBuilder hql = new StringBuilder("SELECT COUNT(DISTINCT t) FROM Thesis t LEFT JOIN t.student s WHERE 1=1");
+            List<Object> parameters = new ArrayList<>();
+            
+            // Add Full-Text Search condition if keyword provided
+            if (searchKeyword != null && !searchKeyword.trim().isEmpty() && searchKeyword.trim().length() >= 3) {
+                // Use H2 Full-Text Search for better performance
+                List<Long> thesisIds = FullTextSearchService.searchThesisIds(searchKeyword);
+                List<Long> studentIds = FullTextSearchService.searchStudentIds(searchKeyword);
+                
+                if (!thesisIds.isEmpty() && !studentIds.isEmpty()) {
+                    hql.append(" AND (t.id IN ?").append(parameters.size() + 1).append(" OR s.id IN ?").append(parameters.size() + 2).append(")");
+                    parameters.add(thesisIds);
+                    parameters.add(studentIds);
+                } else if (!thesisIds.isEmpty()) {
+                    hql.append(" AND t.id IN ?").append(parameters.size() + 1);
+                    parameters.add(thesisIds);
+                } else if (!studentIds.isEmpty()) {
+                    hql.append(" AND s.id IN ?").append(parameters.size() + 1);
+                    parameters.add(studentIds);
+                } else {
+                    // No matches found - return 0
+                    hql.append(" AND 1=0");
+                }
+            }
+            
+            // Add advanced filters
+            if (filters != null) {
+                addFilterConditions(hql, parameters, filters);
+            }
+            
+            Query<Long> query = session.createQuery(hql.toString(), Long.class);
+            
+            // Set parameters
+            for (int i = 0; i < parameters.size(); i++) {
+                query.setParameter(i + 1, parameters.get(i));
+            }
+            
+            return query.getSingleResult();
+        } catch (Exception e) {
+            System.err.println("Error counting thesis records: " + e.getMessage());
+            e.printStackTrace();
+            return 0;
+        }
+    }
+    
+    /**
+     * Add filter conditions to HQL query
+     */
+    private void addFilterConditions(StringBuilder hql, List<Object> parameters, FilterCriteria filters) {
+        // Student ID range
+        if (filters.getStudentIdFrom() != null && !filters.getStudentIdFrom().trim().isEmpty()) {
+            hql.append(" AND s.studentId >= ?").append(parameters.size() + 1);
+            parameters.add(filters.getStudentIdFrom());
+        }
+        if (filters.getStudentIdTo() != null && !filters.getStudentIdTo().trim().isEmpty()) {
+            hql.append(" AND s.studentId <= ?").append(parameters.size() + 1);
+            parameters.add(filters.getStudentIdTo());
+        }
+        
+        // Student name (LIKE)
+        if (filters.getStudentName() != null && !filters.getStudentName().trim().isEmpty()) {
+            hql.append(" AND (LOWER(s.name) LIKE LOWER(?").append(parameters.size() + 1).append(")")
+               .append(" OR LOWER(s.surname) LIKE LOWER(?").append(parameters.size() + 2).append("))");
+            parameters.add("%" + filters.getStudentName() + "%");
+            parameters.add("%" + filters.getStudentName() + "%");
+        }
+        
+        // Student email (LIKE)
+        if (filters.getStudentEmail() != null && !filters.getStudentEmail().trim().isEmpty()) {
+            hql.append(" AND LOWER(s.uniEmail) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getStudentEmail() + "%");
+        }
+        
+        // Degree (LIKE)
+        if (filters.getDegree() != null && !filters.getDegree().trim().isEmpty()) {
+            hql.append(" AND LOWER(s.degree) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getDegree() + "%");
+        }
+        
+        // Field of Study (LIKE)
+        if (filters.getFieldOfStudy() != null && !filters.getFieldOfStudy().trim().isEmpty()) {
+            hql.append(" AND LOWER(s.fieldOfStudy) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getFieldOfStudy() + "%");
+        }
+        
+        // Exam Regulations (LIKE)
+        if (filters.getExamRegulations() != null && !filters.getExamRegulations().trim().isEmpty()) {
+            hql.append(" AND LOWER(s.examinationRegulations) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getExamRegulations() + "%");
+        }
+        
+        // Title (LIKE)
+        if (filters.getTitle() != null && !filters.getTitle().trim().isEmpty()) {
+            hql.append(" AND LOWER(t.title) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getTitle() + "%");
+        }
+        
+        // Examiner (LIKE)
+        if (filters.getExaminer() != null && !filters.getExaminer().trim().isEmpty()) {
+            hql.append(" AND LOWER(t.examiner) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getExaminer() + "%");
+        }
+        
+        // Reviewer (LIKE)
+        if (filters.getReviewer() != null && !filters.getReviewer().trim().isEmpty()) {
+            hql.append(" AND LOWER(t.reviewer) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getReviewer() + "%");
+        }
+        
+        // Start Date Range
+        if (filters.getStartDateFrom() != null) {
+            hql.append(" AND t.startDate >= ?").append(parameters.size() + 1);
+            parameters.add(filters.getStartDateFrom());
+        }
+        if (filters.getStartDateTo() != null) {
+            hql.append(" AND t.startDate <= ?").append(parameters.size() + 1);
+            parameters.add(filters.getStartDateTo());
+        }
+        
+        // End Date Range
+        if (filters.getEndDateFrom() != null) {
+            hql.append(" AND t.endDate >= ?").append(parameters.size() + 1);
+            parameters.add(filters.getEndDateFrom());
+        }
+        if (filters.getEndDateTo() != null) {
+            hql.append(" AND t.endDate <= ?").append(parameters.size() + 1);
+            parameters.add(filters.getEndDateTo());
+        }
+        
+        // Submitted Date Range
+        if (filters.getSubmittedDateFrom() != null) {
+            hql.append(" AND t.submittedDate >= ?").append(parameters.size() + 1);
+            parameters.add(filters.getSubmittedDateFrom());
+        }
+        if (filters.getSubmittedDateTo() != null) {
+            hql.append(" AND t.submittedDate <= ?").append(parameters.size() + 1);
+            parameters.add(filters.getSubmittedDateTo());
+        }
+        
+        // Preferred Language (LIKE)
+        if (filters.getPreferredLang() != null && !filters.getPreferredLang().trim().isEmpty()) {
+            hql.append(" AND LOWER(t.preferredLang) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getPreferredLang() + "%");
+        }
+        
+        // Comment (LIKE) - Handle NULL values properly
+        if (filters.getComment() != null && !filters.getComment().trim().isEmpty()) {
+            hql.append(" AND t.comment IS NOT NULL AND LOWER(t.comment) LIKE LOWER(?").append(parameters.size() + 1).append(")");
+            parameters.add("%" + filters.getComment() + "%");
+        }
+        
+        // Alumni Participation
+        if (filters.getAlumniParticipation() != null) {
+            if (filters.getAlumniParticipation()) {
+                hql.append(" AND t.alumniParticipation = true");
+            } else {
+                hql.append(" AND (t.alumniParticipation = false OR t.alumniParticipation IS NULL)");
+            }
+        }
+        
+        // Requirement Met
+        if (filters.getRequirementMet() != null) {
+            if (filters.getRequirementMet()) {
+                hql.append(" AND t.requirementMet = true");
+            } else {
+                hql.append(" AND (t.requirementMet = false OR t.requirementMet IS NULL)");
+            }
+        }
+    }
+
+    /**
+     * Map UI field names to entity field paths
+     */
+    private String mapSortField(String uiField) {
+        return switch (uiField) {
+            case "studentId" -> "s.studentId";
+            case "studentName" -> "s.surname";
+            case "studentEmail" -> "s.uniEmail";
+            case "degree" -> "s.degree";
+            case "fieldOfStudy" -> "s.fieldOfStudy";
+            case "examRegulations" -> "s.examinationRegulations";
+            case "title" -> "t.title";
+            case "examiner" -> "t.examiner";
+            case "reviewer" -> "t.reviewer";
+            case "startDate" -> "t.startDate";
+            case "endDate" -> "t.endDate";
+            case "submittedDate" -> "t.submittedDate";
+            case "preferredLang" -> "t.preferredLang";
+            case "alumniPart" -> "t.alumniParticipation";
+            case "requirementMet" -> "t.requirementMet";
+            case "comment" -> "t.comment";
+            default -> "t.id"; // Default sort by ID
+        };
     }
 }

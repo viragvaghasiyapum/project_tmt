@@ -7,8 +7,15 @@ import org.hibernate.Transaction;
 import org.hibernate.query.Query;
 
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
 
 public class ConfigService {
+    
+    // Cache for dropdown values to avoid repeated DB queries
+    private static final Map<String, List<String>> dropdownCache = new HashMap<>();
+    private static boolean cacheInitialized = false;
 
     public List<Config> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -101,5 +108,102 @@ public class ConfigService {
             config.setValue(value);
         }
         save(config);
+    }
+    
+    /**
+     * Get dropdown values as a list (with caching)
+     */
+    public List<String> getDropdownValues(String category) {
+        // Return cached values if available
+        if (dropdownCache.containsKey(category)) {
+            return new ArrayList<>(dropdownCache.get(category));
+        }
+        
+        // Load from database and cache
+        List<Config> configs = findByCategory(category);
+        List<String> values = configs.stream()
+            .map(Config::getValue)
+            .sorted()
+            .toList();
+        
+        dropdownCache.put(category, new ArrayList<>(values));
+        return new ArrayList<>(values);
+    }
+    
+    /**
+     * Add a new dropdown value (invalidates cache)
+     */
+    public void addDropdownValue(String category, String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return;
+        }
+        
+        // Check if value already exists
+        String normalizedValue = value.trim();
+        List<Config> existing = findByCategory(category);
+        boolean exists = existing.stream()
+            .anyMatch(c -> c.getValue().equalsIgnoreCase(normalizedValue));
+        
+        if (!exists) {
+            Config config = new Config(category, normalizedValue, normalizedValue, "dropdown");
+            save(config);
+            // Invalidate cache for this category
+            dropdownCache.remove(category);
+        }
+    }
+    
+    /**
+     * Delete a dropdown value (invalidates cache)
+     */
+    public void deleteDropdownValue(String category, String value) {
+        List<Config> configs = findByCategory(category);
+        configs.stream()
+            .filter(c -> c.getValue().equals(value))
+            .findFirst()
+            .ifPresent(this::delete);
+        // Invalidate cache for this category
+        dropdownCache.remove(category);
+    }
+    
+    /**
+     * Update a dropdown value (invalidates cache)
+     */
+    public void updateDropdownValue(String category, String oldValue, String newValue) {
+        if (newValue == null || newValue.trim().isEmpty()) {
+            return;
+        }
+        
+        List<Config> configs = findByCategory(category);
+        configs.stream()
+            .filter(c -> c.getValue().equals(oldValue))
+            .findFirst()
+            .ifPresent(config -> {
+                config.setValue(newValue.trim());
+                save(config);
+            });
+        // Invalidate cache for this category
+        dropdownCache.remove(category);
+    }
+    
+    /**
+     * Clear the entire dropdown cache (useful after bulk updates)
+     */
+    public static void clearDropdownCache() {
+        dropdownCache.clear();
+        cacheInitialized = false;
+    }
+    
+    /**
+     * Pre-load all dropdown categories into cache (optional optimization)
+     */
+    public void warmupCache() {
+        if (!cacheInitialized) {
+            getDropdownValues("examiner");
+            getDropdownValues("reviewer");
+            getDropdownValues("language");
+            getDropdownValues("degree");
+            getDropdownValues("field_of_study");
+            cacheInitialized = true;
+        }
     }
 }

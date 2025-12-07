@@ -764,14 +764,40 @@
 }
 
 /* Grid Checkbox Styling */
+.grid-checkbox {
+    -fx-padding: 0;
+    -fx-min-width: 14px;
+    -fx-min-height: 14px;
+    -fx-pref-width: 14px;
+    -fx-pref-height: 14px;
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+}
+
 .grid-checkbox .box {
     -fx-background-color: #ffffff;
     -fx-border-color: #c2c2c2;
     -fx-border-width: 1px;
     -fx-min-width: 14px;
     -fx-min-height: 14px;
+    -fx-pref-width: 14px;
+    -fx-pref-height: 14px;
     -fx-max-width: 14px;
     -fx-max-height: 14px;
+    -fx-background-radius: 2px;
+    -fx-border-radius: 2px;
+    -fx-padding: 2px;
+}
+
+.grid-checkbox .mark {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-shape: "M 0 3 L 3 6 L 8 0";
+    -fx-scale-shape: true;
+    -fx-min-width: 8px;
+    -fx-min-height: 6px;
+    -fx-max-width: 8px;
+    -fx-max-height: 6px;
 }
 
 .grid-checkbox:hover .box {
@@ -784,6 +810,56 @@
 }
 
 .grid-checkbox:selected .mark {
+    -fx-background-color: #ffffff;
+}
+
+/* Grid Header Checkbox Styling */
+.grid-header-checkbox {
+    -fx-padding: 0;
+    -fx-min-width: 14px;
+    -fx-min-height: 14px;
+    -fx-pref-width: 14px;
+    -fx-pref-height: 14px;
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+}
+
+.grid-header-checkbox .box {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c2c2c2;
+    -fx-border-width: 1px;
+    -fx-min-width: 14px;
+    -fx-min-height: 14px;
+    -fx-pref-width: 14px;
+    -fx-pref-height: 14px;
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+    -fx-background-radius: 2px;
+    -fx-border-radius: 2px;
+    -fx-padding: 2px;
+}
+
+.grid-header-checkbox .mark {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-shape: "M 0 3 L 3 6 L 8 0";
+    -fx-scale-shape: true;
+    -fx-min-width: 8px;
+    -fx-min-height: 6px;
+    -fx-max-width: 8px;
+    -fx-max-height: 6px;
+}
+
+.grid-header-checkbox:hover .box {
+    -fx-border-color: #007cba;
+}
+
+.grid-header-checkbox:selected .box {
+    -fx-background-color: #007cba;
+    -fx-border-color: #007cba;
+}
+
+.grid-header-checkbox:selected .mark {
     -fx-background-color: #ffffff;
 }
 
