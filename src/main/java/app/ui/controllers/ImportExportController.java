@@ -100,6 +100,8 @@ public class ImportExportController {
                             logArea.appendText("Export completed successfully (All data) to: " + file.getAbsolutePath() + "\n");
                             statusLabel.setText("Export completed");
                             progressBar.setVisible(false);
+                            app.services.DesktopNotificationService.getInstance().notifyImportExport(
+                                "Export", "successful", "All data exported to: " + file.getName());
                         });
                     } else {
                         // Convert LocalDate to Instant (start of day for fromDate, end of day for toDate)
@@ -112,6 +114,8 @@ public class ImportExportController {
                                              ") to: " + file.getAbsolutePath() + "\n");
                             statusLabel.setText("Export completed");
                             progressBar.setVisible(false);
+                            app.services.DesktopNotificationService.getInstance().notifyImportExport(
+                                "Export", "successful", "Data exported (" + fromDate + " to " + toDate + ") to: " + file.getName());
                         });
                     }
                 } catch (IOException e) {
@@ -119,6 +123,8 @@ public class ImportExportController {
                         logArea.appendText("Export failed: " + e.getMessage() + "\n");
                         statusLabel.setText("Export failed");
                         progressBar.setVisible(false);
+                        app.services.DesktopNotificationService.getInstance().notifyImportExport(
+                            "Export", "failed", "Export failed: " + e.getMessage());
                     });
                 }
             }).start();
@@ -160,12 +166,22 @@ public class ImportExportController {
                         }
                         statusLabel.setText(result.isSuccess() ? "Import completed" : "Import completed with errors");
                         progressBar.setVisible(false);
+                        
+                        // Desktop notification
+                        String details = String.format("Imported: %d, Updated: %d, Skipped: %d, Errors: %d",
+                            result.getTotalImported(), result.getTotalUpdated(), 
+                            result.getTotalSkipped(), result.getTotalErrors());
+                        String status = result.hasErrors() ? "exception" : "successful";
+                        app.services.DesktopNotificationService.getInstance().notifyImportExport(
+                            "Import", status, details);
                     });
                 } catch (IOException e) {
                     Platform.runLater(() -> {
                         logArea.appendText("Import failed: " + e.getMessage() + "\n");
                         statusLabel.setText("Import failed");
                         progressBar.setVisible(false);
+                        app.services.DesktopNotificationService.getInstance().notifyImportExport(
+                            "Import", "failed", "Import failed: " + e.getMessage());
                     });
                 }
             }).start();

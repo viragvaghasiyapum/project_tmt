@@ -22,12 +22,10 @@ public class SettingsController {
     
     // General Settings
     @FXML private ComboBox<String> languageCombo;
-    @FXML private CheckBox notifyDeadlineCheck;
     @FXML private CheckBox notifyEmailActivityCheck;
     @FXML private CheckBox notifyBackupCheck;
     @FXML private CheckBox notifyExportImportCheck;
     @FXML private Spinner<Integer> deadlineReminderDaysSpinner;
-    @FXML private ComboBox<String> deadlineReminderTimeCombo;
     
     // Backup Settings
     @FXML private CheckBox autoBackupCheck;
@@ -36,11 +34,17 @@ public class SettingsController {
     @FXML private TextField backupLocationField;
     @FXML private Spinner<Integer> backupRetentionSpinner;
     
+    // Scheduler Settings
+    @FXML private TextField schedulerStartTimeField;
+    @FXML private ComboBox<String> schedulerFrequencyCombo;
+    @FXML private Spinner<Integer> schedulerIntervalSpinner;
+    
     // Templates
     @FXML private TextArea thesisReminderTemplate;
     @FXML private TextField thesisTemplateField;
     @FXML private TextField certificateTemplateField;
     @FXML private TextArea registrationConfirmationTemplateArea;
+    @FXML private TextArea submissionReceivedTemplateArea;
     
     // Notifications
     @FXML private CheckBox emailNotificationsCheck;
@@ -49,10 +53,9 @@ public class SettingsController {
     @FXML private TextField emailAddressField;
     @FXML private PasswordField emailPasswordField;
     @FXML private CheckBox useSSLCheck;
-    @FXML private CheckBox notifyNewThesisRegistrationCheck;
-    @FXML private CheckBox notifyThesisDeadlineApproachingCheck;
-    @FXML private CheckBox notifyThesisRegistrationMergeCheck;
-    @FXML private CheckBox notifyThesisSubmissionMergeCheck;
+    @FXML private CheckBox notifyThesisDeadlineCheck;
+    @FXML private CheckBox notifyThesisRegistrationCheck;
+    @FXML private CheckBox notifyThesisSubmissionReceivedCheck;
     
     // User Account
     @FXML private TextField usernameField;
@@ -76,36 +79,30 @@ public class SettingsController {
         loadCurrentUserData();
         setupListeners();
         
-        // Start backup scheduler
+        // Start schedulers
         BackupSchedulerService.getInstance().startScheduler();
+        app.services.EmailSchedulerService.getInstance().startScheduler();
     }
     
     private void setupSpinners() {
         // Setup spinner value factories
         backupRetentionSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 365, 30, 1));
         deadlineReminderDaysSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 30, 7, 1));
+        schedulerIntervalSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 12, 6, 1));
         
         // Populate ComboBoxes
         languageCombo.getItems().addAll("English", "German", "French", "Spanish");
         backupFrequencyCombo.getItems().addAll("Daily", "Weekly", "Monthly");
-        
-        // Populate reminder time combo with 24-hour format (every 30 minutes)
-        for (int hour = 0; hour < 24; hour++) {
-            for (int minute = 0; minute < 60; minute += 30) {
-                deadlineReminderTimeCombo.getItems().add(String.format("%02d:%02d", hour, minute));
-            }
-        }
+        schedulerFrequencyCombo.getItems().addAll("Once", "Twice", "Thrice");
     }
     
     private void loadSettings() {
         // Load settings from database
         languageCombo.setValue(configService.getSetting("language", "English"));
-        notifyDeadlineCheck.setSelected(configService.getBooleanSetting("notify_deadline_type", true));
         notifyEmailActivityCheck.setSelected(configService.getBooleanSetting("notify_email_activity_type", true));
         notifyBackupCheck.setSelected(configService.getBooleanSetting("notify_backup_type", true));
         notifyExportImportCheck.setSelected(configService.getBooleanSetting("notify_export_import_type", true));
         deadlineReminderDaysSpinner.getValueFactory().setValue(configService.getIntSetting("deadline_reminder_days", 7));
-        deadlineReminderTimeCombo.setValue(configService.getSetting("deadline_reminder_time", "09:00"));
         
         // Automation Settings
         autoBackupCheck.setSelected(configService.getBooleanSetting("auto_backup", false));
@@ -117,10 +114,12 @@ public class SettingsController {
         // Templates
         thesisReminderTemplate.setText(configService.getSetting("thesis_reminder_template", 
             "Dear {student_name},\\n\\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\\n\\nPlease ensure timely submission."));
-        thesisTemplateField.setText(configService.getSetting("thesis_template_path", ""));
-        certificateTemplateField.setText(configService.getSetting("certificate_template_path", ""));
+        thesisTemplateField.setText(configService.getSetting("thesis_registration_confirmation_template_path", ""));
+        certificateTemplateField.setText(configService.getSetting("thesis_submission_received_template_path", ""));
         registrationConfirmationTemplateArea.setText(configService.getSetting("registration_confirmation_template",
             "Dear {student_name},\\n\\nYour thesis registration has been confirmed.\\n\\nThesis Title: {thesis_title}\\nSupervisor: {supervisor_name}\\nStart Date: {start_date}\\nEnd Date: {end_date}\\n\\nBest regards"));
+        submissionReceivedTemplateArea.setText(configService.getSetting("submission_received_template",
+            "Dear {student_name},\\n\\nWe have received your thesis submission.\\n\\nThesis Title: {thesis_title}\\nSubmission Date: {submission_date}\\n\\nYour submission will be reviewed soon.\\n\\nBest regards"));
         
         // Email Notifications
         emailNotificationsCheck.setSelected(configService.getBooleanSetting("email_notifications", false));
@@ -129,10 +128,14 @@ public class SettingsController {
         emailAddressField.setText(configService.getSetting("email_address", ""));
         emailPasswordField.setText(configService.getSetting("email_password", ""));
         useSSLCheck.setSelected(configService.getBooleanSetting("use_ssl", true));
-        notifyNewThesisRegistrationCheck.setSelected(configService.getBooleanSetting("notify_new_thesis_registration", true));
-        notifyThesisDeadlineApproachingCheck.setSelected(configService.getBooleanSetting("notify_thesis_deadline_approaching", true));
-        notifyThesisRegistrationMergeCheck.setSelected(configService.getBooleanSetting("notify_thesis_registration_merge", true));
-        notifyThesisSubmissionMergeCheck.setSelected(configService.getBooleanSetting("notify_thesis_submission_merge", true));
+        notifyThesisDeadlineCheck.setSelected(configService.getBooleanSetting("notify_thesis_deadline", true));
+        notifyThesisRegistrationCheck.setSelected(configService.getBooleanSetting("notify_thesis_registration", true));
+        notifyThesisSubmissionReceivedCheck.setSelected(configService.getBooleanSetting("notify_thesis_submission_received", true));
+        
+        // Scheduler Settings
+        schedulerStartTimeField.setText(configService.getSetting("scheduler_start_time", "09:00"));
+        schedulerFrequencyCombo.setValue(configService.getSetting("scheduler_frequency", "Once"));
+        schedulerIntervalSpinner.getValueFactory().setValue(configService.getIntSetting("scheduler_interval_hours", 6));
     }
     
     private void loadCurrentUserData() {
@@ -176,12 +179,10 @@ public class SettingsController {
         try {
             // Save General Settings
             configService.saveSetting("language", languageCombo.getValue());
-            configService.saveSetting("notify_deadline_type", String.valueOf(notifyDeadlineCheck.isSelected()));
             configService.saveSetting("notify_email_activity_type", String.valueOf(notifyEmailActivityCheck.isSelected()));
             configService.saveSetting("notify_backup_type", String.valueOf(notifyBackupCheck.isSelected()));
             configService.saveSetting("notify_export_import_type", String.valueOf(notifyExportImportCheck.isSelected()));
             configService.saveSetting("deadline_reminder_days", String.valueOf(deadlineReminderDaysSpinner.getValue()));
-            configService.saveSetting("deadline_reminder_time", deadlineReminderTimeCombo.getValue());
             
             // Save Automation Settings
             configService.saveSetting("auto_backup", String.valueOf(autoBackupCheck.isSelected()));
@@ -192,9 +193,10 @@ public class SettingsController {
             
             // Save Templates
             configService.saveSetting("thesis_reminder_template", thesisReminderTemplate.getText());
-            configService.saveSetting("thesis_template_path", thesisTemplateField.getText());
-            configService.saveSetting("certificate_template_path", certificateTemplateField.getText());
+            configService.saveSetting("thesis_registration_confirmation_template_path", thesisTemplateField.getText());
+            configService.saveSetting("thesis_submission_received_template_path", certificateTemplateField.getText());
             configService.saveSetting("registration_confirmation_template", registrationConfirmationTemplateArea.getText());
+            configService.saveSetting("submission_received_template", submissionReceivedTemplateArea.getText());
             
             // Save Email Settings
             configService.saveSetting("email_notifications", String.valueOf(emailNotificationsCheck.isSelected()));
@@ -203,13 +205,18 @@ public class SettingsController {
             configService.saveSetting("email_address", emailAddressField.getText());
             configService.saveSetting("email_password", emailPasswordField.getText());
             configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
-            configService.saveSetting("notify_new_thesis_registration", String.valueOf(notifyNewThesisRegistrationCheck.isSelected()));
-            configService.saveSetting("notify_thesis_deadline_approaching", String.valueOf(notifyThesisDeadlineApproachingCheck.isSelected()));
-            configService.saveSetting("notify_thesis_registration_merge", String.valueOf(notifyThesisRegistrationMergeCheck.isSelected()));
-            configService.saveSetting("notify_thesis_submission_merge", String.valueOf(notifyThesisSubmissionMergeCheck.isSelected()));
+            configService.saveSetting("notify_thesis_deadline", String.valueOf(notifyThesisDeadlineCheck.isSelected()));
+            configService.saveSetting("notify_thesis_registration", String.valueOf(notifyThesisRegistrationCheck.isSelected()));
+            configService.saveSetting("notify_thesis_submission_received", String.valueOf(notifyThesisSubmissionReceivedCheck.isSelected()));
             
-            // Restart backup scheduler if auto-backup settings changed
+            // Save Scheduler Settings
+            configService.saveSetting("scheduler_start_time", schedulerStartTimeField.getText());
+            configService.saveSetting("scheduler_frequency", schedulerFrequencyCombo.getValue());
+            configService.saveSetting("scheduler_interval_hours", String.valueOf(schedulerIntervalSpinner.getValue()));
+            
+            // Restart schedulers if settings changed
             BackupSchedulerService.getInstance().restartScheduler();
+            app.services.EmailSchedulerService.getInstance().restartScheduler();
             
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
             alert.setTitle("Settings Saved");
@@ -256,7 +263,7 @@ public class SettingsController {
     
     @FXML
     private void handleBrowseThesisTemplate() {
-        browseForFile(thesisTemplateField, "Select Thesis Template");
+        browseForFile(thesisTemplateField, "Select Thesis Registration Confirmation Template");
     }
     
     @FXML
@@ -521,8 +528,8 @@ public class SettingsController {
         if (templatePath == null || templatePath.trim().isEmpty()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
             alert.setTitle("Template Not Configured");
-            alert.setHeaderText("Please configure thesis template");
-            alert.setContentText("You must set the thesis template path in the Document Templates section above.");
+            alert.setHeaderText("Please configure thesis registration confirmation template");
+            alert.setContentText("You must set the thesis registration confirmation template path in the Document Templates section above.");
             alert.showAndWait();
             return;
         }
@@ -534,7 +541,7 @@ public class SettingsController {
         configService.saveSetting("email_address", emailAddress);
         configService.saveSetting("email_password", emailPassword);
         configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
-        configService.saveSetting("thesis_template_path", templatePath);
+        configService.saveSetting("thesis_registration_confirmation_template_path", templatePath);
         
         // Show progress
         Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);

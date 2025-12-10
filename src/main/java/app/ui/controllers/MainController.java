@@ -33,8 +33,8 @@ public class MainController {
     // Content area components
     @FXML private VBox contentArea;
     @FXML private VBox dashboardContent;
-    @FXML private VBox thesisGridContent;
-    @FXML private VBox studentGridContent;
+    @FXML private BorderPane thesisGridContent;
+    @FXML private BorderPane studentGridContent;
     @FXML private ScrollPane importExportContent;
     @FXML private BorderPane settingsContent;
     

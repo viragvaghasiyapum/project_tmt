@@ -85,6 +85,13 @@
             <version>3.0.1</version>
         </dependency>
 
+        <!-- ControlsFX (Desktop Notifications) -->
+        <dependency>
+            <groupId>org.controlsfx</groupId>
+            <artifactId>controlsfx</artifactId>
+            <version>11.2.1</version>
+        </dependency>
+
     </dependencies>
 
     <build>

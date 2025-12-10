@@ -166,6 +166,21 @@ public class OptimizedThesisService {
                 predicates.add(cb.equal(
                     root.get("alumniParticipation"), filters.getAlumniParticipation()));
             }
+            
+            if (filters.getRegistrationEmailSent() != null) {
+                predicates.add(cb.equal(
+                    root.get("registrationEmailSent"), filters.getRegistrationEmailSent()));
+            }
+            
+            if (filters.getSubmissionEmailSent() != null) {
+                predicates.add(cb.equal(
+                    root.get("submissionEmailSent"), filters.getSubmissionEmailSent()));
+            }
+            
+            if (filters.getDeadlineEmailSent() != null) {
+                predicates.add(cb.equal(
+                    root.get("deadlineEmailSent"), filters.getDeadlineEmailSent()));
+            }
         }
         
         return predicates;

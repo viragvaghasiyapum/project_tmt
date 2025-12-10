@@ -16,6 +16,10 @@ public class ConfigService {
     // Cache for dropdown values to avoid repeated DB queries
     private static final Map<String, List<String>> dropdownCache = new HashMap<>();
     private static boolean cacheInitialized = false;
+    
+    // Cache for application settings (general, backup, email categories)
+    private static final Map<String, String> settingsCache = new HashMap<>();
+    private static boolean settingsCacheInitialized = false;
 
     public List<Config> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -71,6 +75,14 @@ public class ConfigService {
             transaction = session.beginTransaction();
             session.merge(config);
             transaction.commit();
+            
+            // Invalidate settings cache if it's a settings config
+            if (config.getCategory().equals("general") || 
+                config.getCategory().equals("backup") || 
+                config.getCategory().equals("email")) {
+                String cacheKey = config.getCategory() + ":" + config.getKey();
+                settingsCache.put(cacheKey, config.getValue());
+            }
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
@@ -86,6 +98,14 @@ public class ConfigService {
             transaction = session.beginTransaction();
             session.remove(session.contains(config) ? config : session.merge(config));
             transaction.commit();
+            
+            // Remove from settings cache if it's a settings config
+            if (config.getCategory().equals("general") || 
+                config.getCategory().equals("backup") || 
+                config.getCategory().equals("email")) {
+                String cacheKey = config.getCategory() + ":" + config.getKey();
+                settingsCache.remove(cacheKey);
+            }
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
@@ -96,6 +116,19 @@ public class ConfigService {
     }
 
     public String getValue(String category, String key, String defaultValue) {
+        // Check cache first for settings categories
+        if (category.equals("general") || category.equals("backup") || category.equals("email")) {
+            if (!settingsCacheInitialized) {
+                loadSettingsCache();
+            }
+            String cacheKey = category + ":" + key;
+            if (settingsCache.containsKey(cacheKey)) {
+                return settingsCache.get(cacheKey);
+            }
+            return defaultValue;
+        }
+        
+        // For other categories, query database
         Config config = findByKey(category, key);
         return config != null ? config.getValue() : defaultValue;
     }
@@ -234,7 +267,7 @@ public class ConfigService {
     }
     
     /**
-     * Pre-load all dropdown categories into cache (optional optimization)
+     * Pre-load all dropdown categories and settings into cache (optional optimization)
      */
     public void warmupCache() {
         if (!cacheInitialized) {
@@ -245,18 +278,28 @@ public class ConfigService {
             }
             cacheInitialized = true;
         }
+        
+        // Load settings cache
+        if (!settingsCacheInitialized) {
+            loadSettingsCache();
+        }
     }
     
     /**
      * Get application setting value (backward compatibility - uses multiple categories)
      */
     public String getSetting(String key, String defaultValue) {
-        // Try to find in any category (general, backup, email)
+        // Initialize cache if not done yet
+        if (!settingsCacheInitialized) {
+            loadSettingsCache();
+        }
+        
+        // Try to find in cache for each category
         String[] categories = {"general", "backup", "email"};
         for (String category : categories) {
-            Config config = findByKey(category, key);
-            if (config != null) {
-                return config.getValue();
+            String cacheKey = category + ":" + key;
+            if (settingsCache.containsKey(cacheKey)) {
+                return settingsCache.get(cacheKey);
             }
         }
         return defaultValue;
@@ -299,6 +342,9 @@ public class ConfigService {
                 "DELETE FROM Config WHERE category IN ('general', 'backup', 'email')")
                 .executeUpdate();
             transaction.commit();
+            
+            // Clear settings cache
+            clearSettingsCache();
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
@@ -326,5 +372,41 @@ public class ConfigService {
         } catch (NumberFormatException e) {
             return defaultValue;
         }
+    }
+    
+    /**
+     * Load all application settings into cache
+     */
+    private void loadSettingsCache() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Config> query = session.createQuery(
+                "FROM Config WHERE category IN ('general', 'backup', 'email')", Config.class);
+            List<Config> configs = query.getResultList();
+            
+            settingsCache.clear();
+            for (Config config : configs) {
+                String cacheKey = config.getCategory() + ":" + config.getKey();
+                settingsCache.put(cacheKey, config.getValue());
+            }
+            settingsCacheInitialized = true;
+        } catch (Exception e) {
+            System.err.println("Error loading settings cache: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Clear the settings cache
+     */
+    public static void clearSettingsCache() {
+        settingsCache.clear();
+        settingsCacheInitialized = false;
+    }
+    
+    /**
+     * Reload settings cache from database
+     */
+    public void reloadSettingsCache() {
+        loadSettingsCache();
     }
 }

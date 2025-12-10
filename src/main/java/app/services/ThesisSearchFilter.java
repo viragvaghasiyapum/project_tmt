@@ -14,6 +14,9 @@ public class ThesisSearchFilter {
     private LocalDate startDateTo;
     private Boolean requirementMet;
     private Boolean alumniParticipation;
+    private Boolean registrationEmailSent;
+    private Boolean submissionEmailSent;
+    private Boolean deadlineEmailSent;
     private String sortBy = "startDate";
     private boolean descending = true;
     
@@ -82,6 +85,30 @@ public class ThesisSearchFilter {
         this.alumniParticipation = alumniParticipation;
     }
     
+    public Boolean getRegistrationEmailSent() {
+        return registrationEmailSent;
+    }
+    
+    public void setRegistrationEmailSent(Boolean registrationEmailSent) {
+        this.registrationEmailSent = registrationEmailSent;
+    }
+    
+    public Boolean getSubmissionEmailSent() {
+        return submissionEmailSent;
+    }
+    
+    public void setSubmissionEmailSent(Boolean submissionEmailSent) {
+        this.submissionEmailSent = submissionEmailSent;
+    }
+    
+    public Boolean getDeadlineEmailSent() {
+        return deadlineEmailSent;
+    }
+    
+    public void setDeadlineEmailSent(Boolean deadlineEmailSent) {
+        this.deadlineEmailSent = deadlineEmailSent;
+    }
+    
     public String getSortBy() {
         return sortBy;
     }
@@ -104,6 +131,7 @@ public class ThesisSearchFilter {
     public boolean hasActiveFilters() {
         return examiner != null || reviewer != null || degree != null || 
                fieldOfStudy != null || startDateFrom != null || startDateTo != null ||
-               requirementMet != null || alumniParticipation != null;
+               requirementMet != null || alumniParticipation != null ||
+               registrationEmailSent != null || submissionEmailSent != null || deadlineEmailSent != null;
     }
 }

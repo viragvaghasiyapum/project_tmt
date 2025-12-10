@@ -5,8 +5,11 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
 
-<VBox xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
-      fx:controller="app.ui.controllers.StudentGridController" spacing="15.0">
+<BorderPane xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
+      fx:controller="app.ui.controllers.StudentGridController">
+   
+   <center>
+      <VBox spacing="15.0">
    
    <!-- Grid Header -->
    <HBox alignment="CENTER_LEFT" spacing="15.0">
@@ -103,3 +106,5 @@
       </HBox>
    </HBox>
 </VBox>
+   </center>
+</BorderPane>

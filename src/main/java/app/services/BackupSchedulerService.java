@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.logging.Logger;
+import app.config.LogManager;
 
 /**
  * Automated backup scheduler service that handles:
@@ -22,7 +23,7 @@ import java.util.logging.Logger;
  */
 public class BackupSchedulerService {
     
-    private static final Logger LOGGER = Logger.getLogger(BackupSchedulerService.class.getName());
+    private static final Logger LOGGER = LogManager.getSystemLogger();
     private static final String DATABASE_PATH = "./data/tmt.mv.db";
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     
@@ -58,7 +59,7 @@ public class BackupSchedulerService {
         boolean autoBackupEnabled = configService.getBooleanSetting("auto_backup", false);
         
         if (!autoBackupEnabled) {
-            LOGGER.info("Auto-backup is disabled");
+            LogManager.logSystemInfo("Auto-backup is disabled");
             stopScheduler();
             return;
         }
@@ -73,7 +74,7 @@ public class BackupSchedulerService {
         long initialDelay = calculateInitialDelay(frequency, time);
         long period = calculatePeriod(frequency);
         
-        LOGGER.info(String.format("Scheduling %s backups at %s (initial delay: %d minutes)", 
+        LogManager.logSystemInfo(String.format("Scheduling %s backups at %s (initial delay: %d minutes)", 
             frequency, time, initialDelay / 60));
         
         // Schedule the backup task
@@ -91,7 +92,7 @@ public class BackupSchedulerService {
     public void stopScheduler() {
         if (scheduledTask != null && !scheduledTask.isCancelled()) {
             scheduledTask.cancel(false);
-            LOGGER.info("Backup scheduler stopped");
+            LogManager.logSystemInfo("Backup scheduler stopped");
         }
     }
     
@@ -99,7 +100,7 @@ public class BackupSchedulerService {
      * Restart the scheduler (useful when settings change)
      */
     public void restartScheduler() {
-        LOGGER.info("Restarting backup scheduler");
+        LogManager.logSystemInfo("Restarting backup scheduler");
         stopScheduler();
         startScheduler();
     }
@@ -108,7 +109,7 @@ public class BackupSchedulerService {
      * Perform a backup manually (on-demand)
      */
     public BackupResult performManualBackup() {
-        LOGGER.info("Performing manual backup");
+        LogManager.logSystemInfo("Performing manual backup");
         return performBackup();
     }
     
@@ -117,16 +118,16 @@ public class BackupSchedulerService {
      */
     private void performScheduledBackup() {
         try {
-            LOGGER.info("Starting scheduled backup");
+            LogManager.logSystemInfo("Starting scheduled backup");
             BackupResult result = performBackup();
             
             if (result.isSuccess()) {
-                LOGGER.info("Scheduled backup completed successfully: " + result.getBackupPath());
+                LogManager.logSystemInfo("Scheduled backup completed successfully: " + result.getBackupPath());
             } else {
-                LOGGER.severe("Scheduled backup failed: " + result.getErrorMessage());
+                LogManager.logSystemError("Scheduled backup failed: " + result.getErrorMessage());
             }
         } catch (Exception e) {
-            LOGGER.severe("Scheduled backup error: " + e.getMessage());
+            LogManager.logSystemError("Scheduled backup error: " + e.getMessage());
             e.printStackTrace();
         }
     }
@@ -162,14 +163,21 @@ public class BackupSchedulerService {
             // Send email notification if enabled
             emailService.sendBackupNotification(backupInfo, true);
             
+            // Send desktop notification
+            DesktopNotificationService.getInstance().notifyBackup("successful", 
+                "Backup completed successfully\n" + backupInfo);
+            
             return new BackupResult(true, backupInfo, null);
             
         } catch (Exception e) {
-            LOGGER.severe("Backup failed: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Backup failed", e);
             
             // Send failure notification
             emailService.sendBackupNotification(null, false);
+            
+            // Send desktop notification
+            DesktopNotificationService.getInstance().notifyBackup("failed", 
+                "Backup failed: " + e.getMessage());
             
             return new BackupResult(false, null, e.getMessage());
         }
@@ -182,7 +190,7 @@ public class BackupSchedulerService {
         Path sourceDb = Paths.get(DATABASE_PATH);
         
         if (!Files.exists(sourceDb)) {
-            LOGGER.warning("Database file not found at: " + DATABASE_PATH);
+            LogManager.logSystemWarning("Database file not found at: " + DATABASE_PATH);
             return "Database file not found";
         }
         
@@ -190,7 +198,7 @@ public class BackupSchedulerService {
         Path targetDb = backupDir.resolve(backupFileName);
         
         Files.copy(sourceDb, targetDb, StandardCopyOption.REPLACE_EXISTING);
-        LOGGER.info("Database backed up to: " + targetDb);
+        LogManager.logSystemInfo("Database backed up to: " + targetDb);
         
         return targetDb.toString();
     }
@@ -203,7 +211,7 @@ public class BackupSchedulerService {
         Path csvFile = backupDir.resolve(csvFileName);
         
         csvService.exportCombinedToCSV(csvFile.toFile());
-        LOGGER.info("CSV exported to: " + csvFile);
+        LogManager.logSystemInfo("CSV exported to: " + csvFile);
         
         return csvFile.toString();
     }
@@ -227,14 +235,14 @@ public class BackupSchedulerService {
                     
                     if (fileTime.isBefore(cutoffDate)) {
                         Files.delete(file);
-                        LOGGER.info("Deleted old backup: " + file.getFileName());
+                        LogManager.logSystemInfo("Deleted old backup: " + file.getFileName());
                     }
                 } catch (Exception e) {
-                    LOGGER.warning("Could not process backup file " + file + ": " + e.getMessage());
+                    LogManager.logSystemWarning("Could not process backup file " + file + ": " + e.getMessage());
                 }
             }
         } catch (IOException e) {
-            LOGGER.warning("Could not clean old backups: " + e.getMessage());
+            LogManager.logSystemWarning("Could not clean old backups: " + e.getMessage());
         }
     }
     
@@ -301,7 +309,7 @@ public class BackupSchedulerService {
             int minute = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
             return LocalTime.of(hour, minute);
         } catch (Exception e) {
-            LOGGER.warning("Invalid time format: " + timeStr + ", using 02:00");
+            LogManager.logSystemWarning("Invalid time format: " + timeStr + ", using 02:00");
             return LocalTime.of(2, 0);
         }
     }
@@ -310,7 +318,7 @@ public class BackupSchedulerService {
      * Shutdown the scheduler gracefully
      */
     public void shutdown() {
-        LOGGER.info("Shutting down backup scheduler");
+        LogManager.logSystemInfo("Shutting down backup scheduler");
         stopScheduler();
         scheduler.shutdown();
         try {

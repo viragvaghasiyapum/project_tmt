@@ -110,7 +110,15 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
                 if (validateFields()) {
                     Thesis t = createThesisFromFields();
                     if (t != null) {
+                        // Track if this is a new thesis or submitted thesis
+                        boolean isNewThesis = !isEditMode;
+                        boolean wasNotSubmitted = isEditMode && existingThesis.getSubmittedDate() == null;
+                        boolean isNowSubmitted = t.getSubmittedDate() != null;
+                        
                         thesisService.save(t);
+                        
+                        // Email notifications will be sent by EmailSchedulerService
+                        
                         return t;
                     }
                 }

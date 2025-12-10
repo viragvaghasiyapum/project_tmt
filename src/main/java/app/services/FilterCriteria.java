@@ -36,6 +36,9 @@ public class FilterCriteria {
     // Boolean filters (null = any, true/false = specific value)
     private Boolean alumniParticipation;
     private Boolean requirementMet;
+    private Boolean registrationEmailSent;
+    private Boolean submissionEmailSent;
+    private Boolean deadlineEmailSent;
     
     // Getters and setters
     public String getStudentIdFrom() { return studentIdFrom; }
@@ -110,6 +113,15 @@ public class FilterCriteria {
     public Boolean getRequirementMet() { return requirementMet; }
     public void setRequirementMet(Boolean requirementMet) { this.requirementMet = requirementMet; }
     
+    public Boolean getRegistrationEmailSent() { return registrationEmailSent; }
+    public void setRegistrationEmailSent(Boolean registrationEmailSent) { this.registrationEmailSent = registrationEmailSent; }
+    
+    public Boolean getSubmissionEmailSent() { return submissionEmailSent; }
+    public void setSubmissionEmailSent(Boolean submissionEmailSent) { this.submissionEmailSent = submissionEmailSent; }
+    
+    public Boolean getDeadlineEmailSent() { return deadlineEmailSent; }
+    public void setDeadlineEmailSent(Boolean deadlineEmailSent) { this.deadlineEmailSent = deadlineEmailSent; }
+    
     /**
      * Check if any filter is set
      */
@@ -122,6 +134,7 @@ public class FilterCriteria {
                endDateFrom != null || endDateTo != null ||
                submittedDateFrom != null || submittedDateTo != null ||
                preferredLang != null || comment != null ||
-               alumniParticipation != null || requirementMet != null;
+               alumniParticipation != null || requirementMet != null ||
+               registrationEmailSent != null || submissionEmailSent != null || deadlineEmailSent != null;
     }
 }

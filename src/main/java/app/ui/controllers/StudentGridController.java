@@ -4,6 +4,11 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
@@ -18,6 +23,8 @@ import app.entities.Student;
 import app.services.StudentService;
 import app.services.ConfigService;
 import app.ui.dialogs.AddEditStudentDialog;
+import app.ui.history.EditHistoryManager;
+import app.ui.history.FieldEditCommand;
 
 public class StudentGridController {
 
@@ -55,8 +62,15 @@ public class StudentGridController {
     @FXML private Button lastPageBtn;
     @FXML private HBox pageNumbersContainer;
     
+    // History Pane
+    @FXML private VBox historyPane;
+    @FXML private ListView<String> historyListView;
+    @FXML private Button clearHistoryBtn;
+    @FXML private Button closeHistoryBtn;
+    
     // Data and State (Database-level pagination - no client-side collections)
     private ObservableList<Student> currentPageData;
+    private ObservableList<String> historyItems;
     
     // Pagination State
     private int currentPage = 0;
@@ -71,6 +85,12 @@ public class StudentGridController {
     
     private StudentService studentService;
     private ConfigService configService;
+    private EditHistoryManager historyManager;
+    
+    // Keyboard shortcuts for undo/redo
+    private final KeyCodeCombination undoShortcut = new KeyCodeCombination(KeyCode.Z, KeyCombination.CONTROL_DOWN);
+    private final KeyCodeCombination redoShortcut = new KeyCodeCombination(KeyCode.Y, KeyCombination.CONTROL_DOWN);
+    private final KeyCodeCombination historyShortcut = new KeyCodeCombination(KeyCode.H, KeyCombination.CONTROL_DOWN);
     
     // Static instance for cross-controller communication
     private static StudentGridController instance;
@@ -86,10 +106,13 @@ public class StudentGridController {
     public void initialize() {
         studentService = new StudentService();
         configService = new ConfigService();
+        historyManager = new EditHistoryManager();
         initializeData();
         setupTable();
         setupSearch();
         setupPagination();
+        setupKeyboardShortcuts();
+        setupHistoryPane();
         loadData();
     }
     
@@ -97,6 +120,104 @@ public class StudentGridController {
         currentPageData = FXCollections.observableArrayList();
         tableView.setItems(currentPageData);
         tableView.setEditable(true);
+    }
+    
+    private void setupKeyboardShortcuts() {
+        tableView.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (undoShortcut.match(event)) {
+                handleUndo();
+                event.consume();
+            } else if (redoShortcut.match(event)) {
+                handleRedo();
+                event.consume();
+            } else if (historyShortcut.match(event)) {
+                toggleHistoryPane();
+                event.consume();
+            }
+        });
+    }
+    
+    private void handleUndo() {
+        if (historyManager.undo()) {
+            tableView.refresh();
+            String description = historyManager.getUndoDescription();
+            System.out.println("Undone: " + (description != null ? description : "Last edit"));
+            updateHistoryView();
+        }
+    }
+    
+    private void handleRedo() {
+        if (historyManager.redo()) {
+            tableView.refresh();
+            String description = historyManager.getRedoDescription();
+            System.out.println("Redone: " + (description != null ? description : "Last edit"));
+            updateHistoryView();
+        }
+    }
+    
+    private void executeCommandWithHistoryUpdate(app.ui.history.EditCommand command) {
+        historyManager.executeCommand(command);
+        updateHistoryView();
+    }
+    
+    private void setupHistoryPane() {
+        historyItems = FXCollections.observableArrayList();
+        if (historyListView != null) {
+            historyListView.setItems(historyItems);
+            
+            // Add double-click to undo to that point
+            historyListView.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2) {
+                    int selectedIndex = historyListView.getSelectionModel().getSelectedIndex();
+                    if (selectedIndex >= 0) {
+                        // Undo to selected point
+                        int undosNeeded = historyManager.getUndoSize() - selectedIndex - 1;
+                        for (int i = 0; i < undosNeeded; i++) {
+                            historyManager.undo();
+                        }
+                        tableView.refresh();
+                        updateHistoryView();
+                    }
+                }
+            });
+        }
+    }
+    
+    private void updateHistoryView() {
+        if (historyItems == null) return;
+        
+        historyItems.clear();
+        // Get undo history (most recent first)
+        for (int i = historyManager.getUndoSize() - 1; i >= 0; i--) {
+            historyItems.add("↩️  Undo #" + (historyManager.getUndoSize() - i));
+        }
+    }
+    
+    @FXML
+    private void toggleHistoryPane() {
+        if (historyPane != null) {
+            boolean isVisible = historyPane.isVisible();
+            historyPane.setVisible(!isVisible);
+            historyPane.setManaged(!isVisible);
+            if (!isVisible) {
+                updateHistoryView();
+            }
+        }
+    }
+    
+    @FXML
+    private void clearHistory() {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Clear History");
+        confirm.setHeaderText("Clear Edit History");
+        confirm.setContentText("Are you sure you want to clear all edit history? This cannot be undone.");
+        
+        confirm.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                historyManager.clear();
+                updateHistoryView();
+            }
+        });
     }
     
     private void setupTable() {
@@ -109,86 +230,170 @@ public class StudentGridController {
         // Editable columns
         colStudentId.setCellValueFactory(new PropertyValueFactory<>("studentId"));
         setupEditableTextColumn(colStudentId, (student, newValue) -> {
-            student.setStudentId(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getStudentId();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Student ID", oldValue, newValue,
+                Student::setStudentId, Student::getStudentId,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colName.setCellValueFactory(new PropertyValueFactory<>("name"));
         setupEditableTextColumn(colName, (student, newValue) -> {
-            student.setName(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getName();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Name", oldValue, newValue,
+                Student::setName, Student::getName,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colSurname.setCellValueFactory(new PropertyValueFactory<>("surname"));
         setupEditableTextColumn(colSurname, (student, newValue) -> {
-            student.setSurname(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getSurname();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Surname", oldValue, newValue,
+                Student::setSurname, Student::getSurname,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colUniEmail.setCellValueFactory(new PropertyValueFactory<>("uniEmail"));
         setupEditableTextColumn(colUniEmail, (student, newValue) -> {
-            student.setUniEmail(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getUniEmail();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "University Email", oldValue, newValue,
+                Student::setUniEmail, Student::getUniEmail,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colPrivateEmail.setCellValueFactory(new PropertyValueFactory<>("privateEmail"));
         setupEditableTextColumn(colPrivateEmail, (student, newValue) -> {
-            student.setPrivateEmail(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getPrivateEmail();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Private Email", oldValue, newValue,
+                Student::setPrivateEmail, Student::getPrivateEmail,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colPhone.setCellValueFactory(new PropertyValueFactory<>("phone"));
         setupEditableTextColumn(colPhone, (student, newValue) -> {
-            student.setPhone(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getPhone();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Phone", oldValue, newValue,
+                Student::setPhone, Student::getPhone,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colPostalAddress.setCellValueFactory(new PropertyValueFactory<>("postalAddress"));
         setupEditableTextColumn(colPostalAddress, (student, newValue) -> {
-            student.setPostalAddress(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getPostalAddress();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Postal Address", oldValue, newValue,
+                Student::setPostalAddress, Student::getPostalAddress,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colDob.setCellValueFactory(new PropertyValueFactory<>("dob"));
         setupEditableDateColumn(colDob, (student, newValue) -> {
-            student.setDob(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            LocalDate oldValue = student.getDob();
+            FieldEditCommand<Student, LocalDate> command = new FieldEditCommand<>(
+                student, "Date of Birth", oldValue, newValue,
+                Student::setDob, Student::getDob,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colBirthPlace.setCellValueFactory(new PropertyValueFactory<>("birthPlace"));
         setupEditableTextColumn(colBirthPlace, (student, newValue) -> {
-            student.setBirthPlace(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getBirthPlace();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Birth Place", oldValue, newValue,
+                Student::setBirthPlace, Student::getBirthPlace,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colDegree.setCellValueFactory(new PropertyValueFactory<>("degree"));
         setupEditableComboBoxColumn(colDegree, "degree", (student, newValue) -> {
-            student.setDegree(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getDegree();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Degree", oldValue, newValue,
+                Student::setDegree, Student::getDegree,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colFieldOfStudy.setCellValueFactory(new PropertyValueFactory<>("fieldOfStudy"));
         setupEditableComboBoxColumn(colFieldOfStudy, "field_of_study", (student, newValue) -> {
-            student.setFieldOfStudy(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getFieldOfStudy();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Field of Study", oldValue, newValue,
+                Student::setFieldOfStudy, Student::getFieldOfStudy,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colExamRegulations.setCellValueFactory(new PropertyValueFactory<>("examinationRegulations"));
         setupEditableTextColumn(colExamRegulations, (student, newValue) -> {
-            student.setExaminationRegulations(newValue);
-            studentService.save(student);
-            refreshStudentInAllRecords(student);
+            String oldValue = student.getExaminationRegulations();
+            FieldEditCommand<Student, String> command = new FieldEditCommand<>(
+                student, "Examination Regulations", oldValue, newValue,
+                Student::setExaminationRegulations, Student::getExaminationRegulations,
+                () -> {
+                    studentService.save(student);
+                    refreshStudentInAllRecords(student);
+                }
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         // Timestamp columns (non-editable)

@@ -5,8 +5,11 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
 
-<VBox xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
-      fx:controller="app.ui.controllers.ThesisGridController" spacing="15.0">
+<BorderPane xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
+      fx:controller="app.ui.controllers.ThesisGridController">
+   
+   <center>
+      <VBox spacing="15.0">
    
    <!-- Grid Header -->
    <HBox alignment="CENTER_LEFT" spacing="15.0">
@@ -107,6 +110,9 @@
                <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
                <TableColumn fx:id="colEndDate" prefWidth="120.0" text="End Date" />
                <TableColumn fx:id="colSubmittedDate" prefWidth="120.0" text="Submitted" />
+               <TableColumn fx:id="colRegistrationEmailSent" prefWidth="120.0" text="Reg. Email" />
+               <TableColumn fx:id="colSubmissionEmailSent" prefWidth="120.0" text="Sub. Email" />
+               <TableColumn fx:id="colDeadlineEmailSent" prefWidth="120.0" text="Deadline Email" />
                <TableColumn fx:id="colPreferredLang" prefWidth="80.0" text="Lang" />
                <TableColumn fx:id="colAlumniPart" prefWidth="80.0" text="Alumni" />
                <TableColumn fx:id="colRequirementMet" prefWidth="100.0" text="Req. Met" />
@@ -160,4 +166,7 @@
       </HBox>
    </HBox>
    
-</VBox>
+      </VBox>
+   </center>
+   
+</BorderPane>

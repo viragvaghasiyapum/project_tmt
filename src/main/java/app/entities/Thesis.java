@@ -49,6 +49,15 @@ public class Thesis {
     @Column(name = "comment", columnDefinition = "TEXT")
     private String comment;
 
+    @Column(name = "registration_email_sent", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean registrationEmailSent = false;
+
+    @Column(name = "submission_email_sent", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean submissionEmailSent = false;
+
+    @Column(name = "deadline_email_sent", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean deadlineEmailSent = false;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -169,6 +178,30 @@ public class Thesis {
 
     public void setComment(String comment) {
         this.comment = comment;
+    }
+
+    public boolean getRegistrationEmailSent() {
+        return registrationEmailSent;
+    }
+
+    public void setRegistrationEmailSent(boolean registrationEmailSent) {
+        this.registrationEmailSent = registrationEmailSent;
+    }
+
+    public boolean getSubmissionEmailSent() {
+        return submissionEmailSent;
+    }
+
+    public void setSubmissionEmailSent(boolean submissionEmailSent) {
+        this.submissionEmailSent = submissionEmailSent;
+    }
+
+    public boolean getDeadlineEmailSent() {
+        return deadlineEmailSent;
+    }
+
+    public void setDeadlineEmailSent(boolean deadlineEmailSent) {
+        this.deadlineEmailSent = deadlineEmailSent;
     }
 
     public Instant getCreatedAt() {

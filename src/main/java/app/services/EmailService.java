@@ -10,13 +10,14 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Properties;
 import java.util.logging.Logger;
+import app.config.LogManager;
 
 /**
  * Email service for sending notifications via SMTP
  */
 public class EmailService {
     
-    private static final Logger LOGGER = Logger.getLogger(EmailService.class.getName());
+    private static final Logger LOGGER = LogManager.getEmailLogger();
     
     private final ConfigService configService;
     
@@ -43,10 +44,17 @@ public class EmailService {
      */
     public boolean sendEmail(String to, String subject, String body, boolean isHtml, File attachment) {
         if (!isEmailEnabled()) {
-            LOGGER.warning("Email notifications are disabled");
+            LogManager.logEmailWarning("Email notifications are disabled");
             return false;
         }
-        
+        return sendEmailInternal(to, subject, body, isHtml, attachment);
+    }
+    
+    /**
+     * Internal method to send email - bypasses enabled check
+     * Used by Direct methods for manual sends
+     */
+    private boolean sendEmailInternal(String to, String subject, String body, boolean isHtml, File attachment) {
         try {
             // Get SMTP configuration
             String smtpServer = configService.getSetting("smtp_server", "smtp.gmail.com");
@@ -57,7 +65,7 @@ public class EmailService {
             
             // Validate configuration
             if (fromEmail.isEmpty() || password.isEmpty()) {
-                LOGGER.warning("Email address or password not configured");
+                LogManager.logEmailWarning("Email address or password not configured");
                 return false;
             }
             
@@ -117,12 +125,11 @@ public class EmailService {
             // Send message
             Transport.send(message);
             
-            LOGGER.info("Email sent successfully to: " + to);
+            LogManager.logEmailInfo("Email sent successfully to: " + to);
             return true;
             
         } catch (Exception e) {
-            LOGGER.severe("Failed to send email: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logEmailError("Failed to send email to " + to, e);
             return false;
         }
     }
@@ -163,10 +170,10 @@ public class EmailService {
         }
         
         // Get thesis template path
-        String templatePath = configService.getSetting("thesis_template_path", "");
+        String templatePath = configService.getSetting("thesis_registration_confirmation_template_path", "");
         
         if (templatePath.isEmpty()) {
-            return new EmailTestResult(false, "Thesis template not configured. Please set the template path in Settings.");
+            return new EmailTestResult(false, "Thesis registration confirmation template not configured. Please set the template path in Settings.");
         }
         
         File templateFile = new File(templatePath);
@@ -201,12 +208,12 @@ public class EmailService {
         try {
             if (fileName.endsWith(".pdf")) {
                 fileToSend = fillPdfTemplate(templateFile);
-                LOGGER.info("PDF template filled successfully: " + fileToSend.getAbsolutePath());
+                LogManager.logEmailInfo("PDF template filled successfully: " + fileToSend.getAbsolutePath());
             } else {
-                LOGGER.warning("Unsupported template format: " + fileName + ", sending original file");
+                LogManager.logEmailWarning("Unsupported template format: " + fileName + ", sending original file");
             }
         } catch (Exception e) {
-            LOGGER.warning("Could not fill template, sending original: " + e.getMessage());
+            LogManager.logEmailWarning("Could not fill template, sending original: " + e.getMessage());
             fileToSend = templateFile;
         }
         
@@ -232,19 +239,19 @@ public class EmailService {
             PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
             
             if (acroForm != null) {
-                LOGGER.info("=== PDF Form Fields Found ===");
+                LogManager.logEmailInfo("=== PDF Form Fields Found ===");
                 for (PDField field : acroForm.getFields()) {
                     String fieldName = field.getFullyQualifiedName();
                     String fieldValue = field.getValueAsString();
                     String fieldType = field.getFieldType();
-                    LOGGER.info("  Field Name: '" + fieldName + "' | Type: " + fieldType + " | Current Value: '" + fieldValue + "'");
+                    LogManager.logEmailInfo("  Field Name: '" + fieldName + "' | Type: " + fieldType + " | Current Value: '" + fieldValue + "'");
                 }
-                LOGGER.info("=== Total Fields: " + acroForm.getFields().size() + " ===");
+                LogManager.logEmailInfo("=== Total Fields: " + acroForm.getFields().size() + " ===");
             } else {
-                LOGGER.warning("PDF does not contain any form fields (AcroForm is null) - this PDF likely has text placeholders instead");
+                LogManager.logEmailWarning("PDF does not contain any form fields (AcroForm is null) - this PDF likely has text placeholders instead");
             }
         } catch (Exception e) {
-            LOGGER.severe("Error listing PDF fields: " + e.getMessage());
+            LogManager.logEmailError("Error listing PDF fields: " + e.getMessage());
         }
     }
     
@@ -253,7 +260,7 @@ public class EmailService {
      */
     private File fillPdfTemplate(File templateFile) throws IOException {
         // First, list all available fields for debugging
-        LOGGER.info("Analyzing PDF template structure...");
+        LogManager.logEmailInfo("Analyzing PDF template structure...");
         listPdfFields(templateFile);
         
         // Create temporary file for filled PDF
@@ -276,7 +283,7 @@ public class EmailService {
                         String newValue = replacePlaceholders(currentValue);
                         if (!newValue.equals(currentValue)) {
                             fillField(acroForm, fieldName, newValue);
-                            LOGGER.info("Auto-filled field '" + fieldName + "': " + currentValue + " → " + newValue);
+                            LogManager.logEmailInfo("Auto-filled field '" + fieldName + "': " + currentValue + " → " + newValue);
                         }
                     }
                 }
@@ -284,11 +291,11 @@ public class EmailService {
                 // Flatten the form (make fields non-editable)
                 acroForm.flatten();
                 hasFormFields = true;
-                LOGGER.info("Filled PDF form fields successfully");
+                LogManager.logEmailInfo("Filled PDF form fields successfully");
             }
             
             if (!hasFormFields) {
-                LOGGER.warning("No form fields found in PDF");
+                LogManager.logEmailWarning("No form fields found in PDF");
             }
             
             document.save(filledPdf);
@@ -298,7 +305,7 @@ public class EmailService {
     }
     
     /**
-     * Replace placeholders in text with actual values
+     * Replace placeholders in text with actual values (for testing)
      */
     private String replacePlaceholders(String text) {
         if (text == null) return text;
@@ -316,6 +323,79 @@ public class EmailService {
     }
     
     /**
+     * Replace placeholders with actual thesis data
+     */
+    private String replacePlaceholdersWithThesisData(String text, app.entities.Thesis thesis) {
+        if (text == null) return text;
+        
+        app.entities.Student student = thesis.getStudent();
+        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+        
+        String studentName = student.getName() + " " + student.getSurname();
+        String startDate = thesis.getStartDate() != null ? thesis.getStartDate().format(formatter) : "N/A";
+        String endDate = thesis.getEndDate() != null ? thesis.getEndDate().format(formatter) : "N/A";
+        String submissionDate = thesis.getSubmittedDate() != null ? thesis.getSubmittedDate().format(formatter) : "N/A";
+        
+        return text
+            .replace("{student_id}", student.getStudentId() != null ? student.getStudentId() : "")
+            .replace("{student_name}", studentName)
+            .replace("{thesis_title}", thesis.getTitle() != null ? thesis.getTitle() : "")
+            .replace("{supervisor_name}", thesis.getExaminer() != null ? thesis.getExaminer() : "")
+            .replace("{examiner}", thesis.getExaminer() != null ? thesis.getExaminer() : "")
+            .replace("{reviewer}", thesis.getReviewer() != null ? thesis.getReviewer() : "")
+            .replace("{start_date}", startDate)
+            .replace("{end_date}", endDate)
+            .replace("{submission_date}", submissionDate)
+            .replace("{degree}", student.getDegree() != null ? student.getDegree() : "")
+            .replace("{field_of_study}", student.getFieldOfStudy() != null ? student.getFieldOfStudy() : "")
+            .replace("{uni_email}", student.getUniEmail() != null ? student.getUniEmail() : "")
+            .replace("{private_email}", student.getPrivateEmail() != null ? student.getPrivateEmail() : "")
+            .replace("{phone}", student.getPhone() != null ? student.getPhone() : "")
+            .replace("{postal_address}", student.getPostalAddress() != null ? student.getPostalAddress() : "")
+            .replace("{birth_place}", student.getBirthPlace() != null ? student.getBirthPlace() : "")
+            .replace("{dob}", student.getDob() != null ? student.getDob().format(formatter) : "");
+    }
+    
+    /**
+     * Fill PDF template with actual thesis data
+     */
+    private File fillPdfTemplateWithThesisData(File templateFile, app.entities.Thesis thesis) throws IOException {
+        // Create temporary file for filled PDF
+        File filledPdf = File.createTempFile("thesis_", ".pdf");
+        
+        try (PDDocument document = Loader.loadPDF(templateFile)) {
+            PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
+            
+            if (acroForm != null) {
+                // Fill form fields with thesis data
+                for (PDField field : acroForm.getFields()) {
+                    String fieldName = field.getFullyQualifiedName();
+                    String currentValue = field.getValueAsString();
+                    
+                    if (currentValue != null && !currentValue.isEmpty()) {
+                        // Replace placeholders in the current value
+                        String newValue = replacePlaceholdersWithThesisData(currentValue, thesis);
+                        if (!newValue.equals(currentValue)) {
+                            fillField(acroForm, fieldName, newValue);
+                            LogManager.logEmailInfo("Filled field '" + fieldName + "': " + currentValue + " → " + newValue);
+                        }
+                    }
+                }
+                
+                // Flatten the form (make fields non-editable)
+                acroForm.flatten();
+                LogManager.logEmailInfo("PDF form fields filled and flattened successfully");
+            } else {
+                LogManager.logEmailWarning("No form fields found in PDF template");
+            }
+            
+            document.save(filledPdf);
+        }
+        
+        return filledPdf;
+    }
+    
+    /**
      * Fill a single PDF field
      */
     private void fillField(PDAcroForm acroForm, String fieldName, String value) {
@@ -323,12 +403,12 @@ public class EmailService {
             PDField field = acroForm.getField(fieldName);
             if (field != null) {
                 field.setValue(value);
-                LOGGER.info("Filled field: " + fieldName + " = " + value);
+                LogManager.logEmailInfo("Filled field: " + fieldName + " = " + value);
             } else {
-                LOGGER.warning("Field not found in PDF: " + fieldName);
+                LogManager.logEmailWarning("Field not found in PDF: " + fieldName);
             }
         } catch (IOException e) {
-            LOGGER.warning("Could not fill field " + fieldName + ": " + e.getMessage());
+            LogManager.logEmailWarning("Could not fill field " + fieldName + ": " + e.getMessage());
         }
     }
     
@@ -373,8 +453,12 @@ public class EmailService {
                                      String thesisTitle, String deadline) {
         if (!isEmailEnabled()) return;
         
-        boolean notifyDeadline = configService.getBooleanSetting("notify_deadline", true);
-        if (!notifyDeadline) return;
+        // Check if thesis deadline notifications are enabled
+        boolean notifyDeadline = configService.getBooleanSetting("notify_thesis_deadline", true);
+        if (!notifyDeadline) {
+            LogManager.logEmailInfo("Thesis deadline notifications disabled - skipping reminder");
+            return;
+        }
         
         String template = configService.getSetting("thesis_reminder_template", 
             "Dear {student_name},\n\n" +
@@ -390,6 +474,279 @@ public class EmailService {
         String subject = "Thesis Deadline Reminder - " + thesisTitle;
         
         sendEmail(studentEmail, subject, body);
+    }
+    
+    /**
+     * Send thesis registration confirmation email with filled PDF document
+     */
+    public boolean sendThesisRegistrationConfirmation(app.entities.Thesis thesis) {
+        if (!isEmailEnabled()) return false;
+        
+        boolean notifyRegistration = configService.getBooleanSetting("notify_thesis_registration", true);
+        if (!notifyRegistration) return false;
+        
+        app.entities.Student student = thesis.getStudent();
+        String studentEmail = student.getUniEmail();
+        
+        // Get email template
+        String template = configService.getSetting("registration_confirmation_template",
+            "Dear {student_name},\n\n" +
+            "Your thesis registration has been confirmed.\n\n" +
+            "Thesis Title: {thesis_title}\n" +
+            "Supervisor: {supervisor_name}\n" +
+            "Start Date: {start_date}\n" +
+            "End Date: {end_date}\n\n" +
+            "Best regards");
+        
+        // Replace template placeholders
+        String body = replacePlaceholdersWithThesisData(template, thesis);
+        String subject = "Thesis Registration Confirmation - " + thesis.getTitle();
+        
+        // Get and fill document template
+        String templatePath = configService.getSetting("thesis_registration_confirmation_template_path", "");
+        File attachment = null;
+        File tempFile = null;
+        
+        if (!templatePath.isEmpty()) {
+            File templateFile = new File(templatePath);
+            if (templateFile.exists()) {
+                try {
+                    tempFile = fillPdfTemplateWithThesisData(templateFile, thesis);
+                    attachment = tempFile;
+                    LogManager.logEmailInfo("Registration document prepared: " + tempFile.getAbsolutePath());
+                } catch (Exception e) {
+                    LogManager.logEmailError("Could not fill registration document template", e);
+                }
+            } else {
+                LogManager.logEmailWarning("Registration document template not found at: " + templatePath);
+            }
+        }
+        
+        // Send email with attachment
+        boolean success = sendEmail(studentEmail, subject, body, false, attachment);
+        
+        // Clean up temporary file
+        if (tempFile != null && tempFile.exists()) {
+            tempFile.delete();
+        }
+        
+        if (success) {
+            thesis.setRegistrationEmailSent(true);
+            new ThesisService().save(thesis);
+            LogManager.logEmailInfo("Registration confirmation email sent to: " + studentEmail);
+        } else {
+            LogManager.logEmailWarning("Failed to send registration confirmation email to: " + studentEmail);
+        }
+        
+        return success;
+    }
+    
+    /**
+     * Send thesis submission received confirmation email with filled PDF document
+     */
+    public boolean sendThesisSubmissionConfirmation(app.entities.Thesis thesis) {
+        if (!isEmailEnabled()) return false;
+        
+        boolean notifySubmission = configService.getBooleanSetting("notify_thesis_submission_received", true);
+        if (!notifySubmission) return false;
+        
+        app.entities.Student student = thesis.getStudent();
+        String studentEmail = student.getUniEmail();
+        
+        // Get email template
+        String template = configService.getSetting("submission_received_template",
+            "Dear {student_name},\n\n" +
+            "We have received your thesis submission.\n\n" +
+            "Thesis Title: {thesis_title}\n" +
+            "Submission Date: {submission_date}\n\n" +
+            "Your submission will be reviewed soon.\n\n" +
+            "Best regards");
+        
+        // Replace template placeholders
+        String body = replacePlaceholdersWithThesisData(template, thesis);
+        String subject = "Thesis Submission Received - " + thesis.getTitle();
+        
+        // Get and fill document template
+        String templatePath = configService.getSetting("thesis_submission_received_template_path", "");
+        File attachment = null;
+        File tempFile = null;
+        
+        if (!templatePath.isEmpty()) {
+            File templateFile = new File(templatePath);
+            if (templateFile.exists()) {
+                try {
+                    tempFile = fillPdfTemplateWithThesisData(templateFile, thesis);
+                    attachment = tempFile;
+                    LogManager.logEmailInfo("Submission document prepared: " + tempFile.getAbsolutePath());
+                } catch (Exception e) {
+                    LogManager.logEmailError("Could not fill submission document template", e);
+                }
+            } else {
+                LogManager.logEmailWarning("Submission document template not found at: " + templatePath);
+            }
+        }
+        
+        // Send email with attachment
+        boolean success = sendEmail(studentEmail, subject, body, false, attachment);
+        
+        // Clean up temporary file
+        if (tempFile != null && tempFile.exists()) {
+            tempFile.delete();
+        }
+        
+        if (success) {
+            thesis.setSubmissionEmailSent(true);
+            new ThesisService().save(thesis);
+            LogManager.logEmailInfo("Submission confirmation email sent to: " + studentEmail);
+        } else {
+            LogManager.logEmailWarning("Failed to send submission confirmation email to: " + studentEmail);
+        }
+        
+        return success;
+    }
+    
+    /**
+     * Send deadline reminder directly (bypasses notification settings check)
+     * Used for manual email sending from UI
+     */
+    public void sendDeadlineReminderDirect(String studentEmail, String studentName, 
+                                           String thesisTitle, String deadline) {
+        String template = configService.getSetting("thesis_reminder_template", 
+            "Dear {student_name},\n\n" +
+            "This is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\n" +
+            "Please ensure timely submission.");
+        
+        // Replace template variables
+        String body = template
+            .replace("{student_name}", studentName)
+            .replace("{thesis_title}", thesisTitle)
+            .replace("{deadline}", deadline);
+        
+        String subject = "Thesis Deadline Reminder - " + thesisTitle;
+        
+        sendEmailInternal(studentEmail, subject, body, false, null);
+        LogManager.logEmailInfo("Deadline reminder sent directly (manual) to: " + studentEmail);
+    }
+    
+    /**
+     * Send thesis registration confirmation directly (bypasses notification settings check)
+     * Used for manual email sending from UI
+     */
+    public boolean sendThesisRegistrationConfirmationDirect(app.entities.Thesis thesis) {
+        app.entities.Student student = thesis.getStudent();
+        String studentEmail = student.getUniEmail();
+        
+        // Get email template
+        String template = configService.getSetting("registration_confirmation_template",
+            "Dear {student_name},\n\n" +
+            "Your thesis registration has been confirmed.\n\n" +
+            "Thesis Title: {thesis_title}\n" +
+            "Supervisor: {supervisor_name}\n" +
+            "Start Date: {start_date}\n" +
+            "End Date: {end_date}\n\n" +
+            "Best regards");
+        
+        // Replace template placeholders
+        String body = replacePlaceholdersWithThesisData(template, thesis);
+        String subject = "Thesis Registration Confirmation - " + thesis.getTitle();
+        
+        // Get and fill document template
+        String templatePath = configService.getSetting("thesis_registration_confirmation_template_path", "");
+        File attachment = null;
+        File tempFile = null;
+        
+        if (!templatePath.isEmpty()) {
+            File templateFile = new File(templatePath);
+            if (templateFile.exists()) {
+                try {
+                    tempFile = fillPdfTemplateWithThesisData(templateFile, thesis);
+                    attachment = tempFile;
+                    LogManager.logEmailInfo("Registration document prepared: " + tempFile.getAbsolutePath());
+                } catch (Exception e) {
+                    LogManager.logEmailError("Could not fill registration document template", e);
+                }
+            } else {
+                LogManager.logEmailWarning("Registration document template not found at: " + templatePath);
+            }
+        }
+        
+        // Send email with attachment (bypass enabled check)
+        boolean success = sendEmailInternal(studentEmail, subject, body, false, attachment);
+        
+        // Clean up temporary file
+        if (tempFile != null && tempFile.exists()) {
+            tempFile.delete();
+        }
+        
+        if (success) {
+            thesis.setRegistrationEmailSent(true);
+            new ThesisService().save(thesis);
+            LogManager.logEmailInfo("Registration confirmation sent directly (manual) to: " + studentEmail);
+        } else {
+            LogManager.logEmailWarning("Failed to send registration confirmation directly to: " + studentEmail);
+        }
+        
+        return success;
+    }
+    
+    /**
+     * Send thesis submission confirmation directly (bypasses notification settings check)
+     * Used for manual email sending from UI
+     */
+    public boolean sendThesisSubmissionConfirmationDirect(app.entities.Thesis thesis) {
+        app.entities.Student student = thesis.getStudent();
+        String studentEmail = student.getUniEmail();
+        
+        // Get email template
+        String template = configService.getSetting("submission_received_template",
+            "Dear {student_name},\n\n" +
+            "We have received your thesis submission.\n\n" +
+            "Thesis Title: {thesis_title}\n" +
+            "Submission Date: {submission_date}\n\n" +
+            "Your submission will be reviewed soon.\n\n" +
+            "Best regards");
+        
+        // Replace template placeholders
+        String body = replacePlaceholdersWithThesisData(template, thesis);
+        String subject = "Thesis Submission Received - " + thesis.getTitle();
+        
+        // Get and fill document template
+        String templatePath = configService.getSetting("thesis_submission_received_template_path", "");
+        File attachment = null;
+        File tempFile = null;
+        
+        if (!templatePath.isEmpty()) {
+            File templateFile = new File(templatePath);
+            if (templateFile.exists()) {
+                try {
+                    tempFile = fillPdfTemplateWithThesisData(templateFile, thesis);
+                    attachment = tempFile;
+                    LogManager.logEmailInfo("Submission document prepared: " + tempFile.getAbsolutePath());
+                } catch (Exception e) {
+                    LogManager.logEmailError("Could not fill submission document template", e);
+                }
+            } else {
+                LogManager.logEmailWarning("Submission document template not found at: " + templatePath);
+            }
+        }
+        
+        // Send email with attachment (bypass enabled check)
+        boolean success = sendEmailInternal(studentEmail, subject, body, false, attachment);
+        
+        // Clean up temporary file
+        if (tempFile != null && tempFile.exists()) {
+            tempFile.delete();
+        }
+        
+        if (success) {
+            thesis.setSubmissionEmailSent(true);
+            new ThesisService().save(thesis);
+            LogManager.logEmailInfo("Submission confirmation sent directly (manual) to: " + studentEmail);
+        } else {
+            LogManager.logEmailWarning("Failed to send submission confirmation directly to: " + studentEmail);
+        }
+        
+        return success;
     }
     
     /**

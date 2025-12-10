@@ -4,6 +4,10 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.Node;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.geometry.Insets;
@@ -29,7 +33,10 @@ import app.entities.Student;
 import app.services.ThesisService;
 import app.services.CsvImportExportService;
 import app.services.ConfigService;
+import app.services.EmailService;
 import app.ui.dialogs.AddEditThesisDialog;
+import app.ui.history.EditHistoryManager;
+import app.ui.history.FieldEditCommand;
 
 public class ThesisGridController {
 
@@ -73,6 +80,9 @@ public class ThesisGridController {
     @FXML private TableColumn<Thesis, LocalDate> colStartDate;
     @FXML private TableColumn<Thesis, LocalDate> colEndDate;
     @FXML private TableColumn<Thesis, LocalDate> colSubmittedDate;
+    @FXML private TableColumn<Thesis, Boolean> colRegistrationEmailSent;
+    @FXML private TableColumn<Thesis, Boolean> colSubmissionEmailSent;
+    @FXML private TableColumn<Thesis, Boolean> colDeadlineEmailSent;
     @FXML private TableColumn<Thesis, String> colPreferredLang;
     @FXML private TableColumn<Thesis, Boolean> colAlumniPart;
     @FXML private TableColumn<Thesis, Boolean> colRequirementMet;
@@ -112,6 +122,11 @@ public class ThesisGridController {
     
     private ThesisService thesisService;
     private ConfigService configService;
+    private EditHistoryManager historyManager;
+    
+    // Keyboard shortcuts for undo/redo
+    private final KeyCodeCombination undoShortcut = new KeyCodeCombination(KeyCode.Z, KeyCombination.CONTROL_DOWN);
+    private final KeyCodeCombination redoShortcut = new KeyCodeCombination(KeyCode.Y, KeyCombination.CONTROL_DOWN);
     
     // Static instance for cross-controller communication
     private static ThesisGridController instance;
@@ -130,12 +145,14 @@ public class ThesisGridController {
     public void initialize() {
         thesisService = new ThesisService();
         configService = new ConfigService();
+        historyManager = new EditHistoryManager();
         initializeData();
         setupTable();
         setupSearch();
         setupPagination();
         setupColumnVisibility();
         setupStickyColumn();
+        setupKeyboardShortcuts();
         loadData();
         updateDisplay();
     }
@@ -150,6 +167,38 @@ public class ThesisGridController {
         tableView.comparatorProperty().addListener((obs, oldVal, newVal) -> {
             handleSortChange();
         });
+    }
+    
+    private void setupKeyboardShortcuts() {
+        tableView.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (undoShortcut.match(event)) {
+                handleUndo();
+                event.consume();
+            } else if (redoShortcut.match(event)) {
+                handleRedo();
+                event.consume();
+            }
+        });
+    }
+    
+    private void handleUndo() {
+        if (historyManager.undo()) {
+            tableView.refresh();
+            String description = historyManager.getUndoDescription();
+            System.out.println("Undone: " + (description != null ? description : "Last edit"));
+        }
+    }
+    
+    private void handleRedo() {
+        if (historyManager.redo()) {
+            tableView.refresh();
+            String description = historyManager.getRedoDescription();
+            System.out.println("Redone: " + (description != null ? description : "Last edit"));
+        }
+    }
+    
+    private void executeCommandWithHistoryUpdate(app.ui.history.EditCommand command) {
+        historyManager.executeCommand(command);
     }
     
     private void setupTable() {
@@ -204,46 +253,130 @@ public class ThesisGridController {
         // Thesis details (editable)
         colTitle.setCellValueFactory(new PropertyValueFactory<>("title"));
         setupEditableTextColumn(colTitle, (thesis, newValue) -> {
-            thesis.setTitle(newValue);
-            thesisService.save(thesis);
+            String oldValue = thesis.getTitle();
+            FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
+                thesis, "Title", oldValue, newValue,
+                Thesis::setTitle, Thesis::getTitle,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colExaminer.setCellValueFactory(new PropertyValueFactory<>("examiner"));
         setupEditableComboBoxColumn(colExaminer, "examiner", (thesis, newValue) -> {
-            thesis.setExaminer(newValue);
-            thesisService.save(thesis);
+            String oldValue = thesis.getExaminer();
+            FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
+                thesis, "Examiner", oldValue, newValue,
+                Thesis::setExaminer, Thesis::getExaminer,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colReviewer.setCellValueFactory(new PropertyValueFactory<>("reviewer"));
         setupEditableComboBoxColumn(colReviewer, "reviewer", (thesis, newValue) -> {
-            thesis.setReviewer(newValue);
-            thesisService.save(thesis);
+            String oldValue = thesis.getReviewer();
+            FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
+                thesis, "Reviewer", oldValue, newValue,
+                Thesis::setReviewer, Thesis::getReviewer,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         // Date columns (editable)
         colStartDate.setCellValueFactory(new PropertyValueFactory<>("startDate"));
         setupEditableDateColumn(colStartDate, (thesis, newValue) -> {
-            thesis.setStartDate(newValue);
-            thesisService.save(thesis);
+            LocalDate oldValue = thesis.getStartDate();
+            FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
+                thesis, "Start Date", oldValue, newValue,
+                Thesis::setStartDate, Thesis::getStartDate,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colEndDate.setCellValueFactory(new PropertyValueFactory<>("endDate"));
         setupEditableDateColumn(colEndDate, (thesis, newValue) -> {
-            thesis.setEndDate(newValue);
-            thesisService.save(thesis);
+            LocalDate oldValue = thesis.getEndDate();
+            FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
+                thesis, "End Date", oldValue, newValue,
+                Thesis::setEndDate, Thesis::getEndDate,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         colSubmittedDate.setCellValueFactory(new PropertyValueFactory<>("submittedDate"));
         setupEditableDateColumn(colSubmittedDate, (thesis, newValue) -> {
-            thesis.setSubmittedDate(newValue);
-            thesisService.save(thesis);
+            LocalDate oldValue = thesis.getSubmittedDate();
+            FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
+                thesis, "Submitted Date", oldValue, newValue,
+                Thesis::setSubmittedDate, Thesis::getSubmittedDate,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
+        });
+        
+        // Email sent status columns (read-only checkboxes)
+        colRegistrationEmailSent.setCellValueFactory(new PropertyValueFactory<>("registrationEmailSent"));
+        colRegistrationEmailSent.setCellFactory(col -> new TableCell<Thesis, Boolean>() {
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                } else {
+                    CheckBox checkBox = new CheckBox();
+                    checkBox.setSelected(item);
+                    checkBox.setDisable(true);
+                    setGraphic(checkBox);
+                }
+            }
+        });
+        
+        colSubmissionEmailSent.setCellValueFactory(new PropertyValueFactory<>("submissionEmailSent"));
+        colSubmissionEmailSent.setCellFactory(col -> new TableCell<Thesis, Boolean>() {
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                } else {
+                    CheckBox checkBox = new CheckBox();
+                    checkBox.setSelected(item);
+                    checkBox.setDisable(true);
+                    setGraphic(checkBox);
+                }
+            }
+        });
+        
+        colDeadlineEmailSent.setCellValueFactory(new PropertyValueFactory<>("deadlineEmailSent"));
+        colDeadlineEmailSent.setCellFactory(col -> new TableCell<Thesis, Boolean>() {
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                } else {
+                    CheckBox checkBox = new CheckBox();
+                    checkBox.setSelected(item);
+                    checkBox.setDisable(true);
+                    setGraphic(checkBox);
+                }
+            }
         });
         
         // Language (editable ComboBox)
         colPreferredLang.setCellValueFactory(new PropertyValueFactory<>("preferredLang"));
         setupEditableComboBoxColumn(colPreferredLang, "language", (thesis, newValue) -> {
-            thesis.setPreferredLang(newValue);
-            thesisService.save(thesis);
+            String oldValue = thesis.getPreferredLang();
+            FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
+                thesis, "Preferred Language", oldValue, newValue,
+                Thesis::setPreferredLang, Thesis::getPreferredLang,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         // Boolean columns (checkboxes)
@@ -253,8 +386,13 @@ public class ThesisGridController {
         // Comment (editable)
         colComment.setCellValueFactory(new PropertyValueFactory<>("comment"));
         setupEditableTextColumn(colComment, (thesis, newValue) -> {
-            thesis.setComment(newValue);
-            thesisService.save(thesis);
+            String oldValue = thesis.getComment();
+            FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
+                thesis, "Comment", oldValue, newValue,
+                Thesis::setComment, Thesis::getComment,
+                () -> thesisService.save(thesis)
+            );
+            executeCommandWithHistoryUpdate(command);
         });
         
         // Timestamp columns (non-editable)
@@ -695,16 +833,23 @@ public class ThesisGridController {
     private void setupActionsColumn() {
         colActions.setCellFactory(column -> new TableCell<Thesis, Void>() {
             private final Button editBtn = new Button("✏️");
+            private final Button emailBtn = new Button("✉️");
             private final Button deleteBtn = new Button("🗑️");
-            private final HBox buttons = new HBox(5, editBtn, deleteBtn);
+            private final HBox buttons = new HBox(5, editBtn, emailBtn, deleteBtn);
             
             {
                 editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
+                emailBtn.setStyle("-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 deleteBtn.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 
                 editBtn.setOnAction(e -> {
                     Thesis thesis = getTableView().getItems().get(getIndex());
                     editThesis(thesis);
+                });
+                
+                emailBtn.setOnAction(e -> {
+                    Thesis thesis = getTableView().getItems().get(getIndex());
+                    showEmailOptionsDialog(thesis);
                 });
                 
                 deleteBtn.setOnAction(e -> {
@@ -1489,7 +1634,43 @@ public class ThesisGridController {
         }
         requirementBox.getChildren().addAll(requirementLabel, requirementCombo);
         
-        booleanBox.getChildren().addAll(booleanLabel, alumniBox, requirementBox);
+        // Registration Email Sent dropdown
+        HBox regEmailBox = new HBox(10);
+        Label regEmailLabel = new Label("Registration Email Sent:");
+        ComboBox<String> regEmailCombo = new ComboBox<>();
+        regEmailCombo.getItems().addAll("Any", "Yes", "No");
+        regEmailCombo.setValue("Any");
+        if (currentFilterValues.containsKey("registrationEmailSent")) {
+            Boolean value = (Boolean) currentFilterValues.get("registrationEmailSent");
+            regEmailCombo.setValue(value ? "Yes" : "No");
+        }
+        regEmailBox.getChildren().addAll(regEmailLabel, regEmailCombo);
+        
+        // Submission Email Sent dropdown
+        HBox subEmailBox = new HBox(10);
+        Label subEmailLabel = new Label("Submission Email Sent:");
+        ComboBox<String> subEmailCombo = new ComboBox<>();
+        subEmailCombo.getItems().addAll("Any", "Yes", "No");
+        subEmailCombo.setValue("Any");
+        if (currentFilterValues.containsKey("submissionEmailSent")) {
+            Boolean value = (Boolean) currentFilterValues.get("submissionEmailSent");
+            subEmailCombo.setValue(value ? "Yes" : "No");
+        }
+        subEmailBox.getChildren().addAll(subEmailLabel, subEmailCombo);
+        
+        // Deadline Email Sent dropdown
+        HBox deadlineEmailBox = new HBox(10);
+        Label deadlineEmailLabel = new Label("Deadline Email Sent:");
+        ComboBox<String> deadlineEmailCombo = new ComboBox<>();
+        deadlineEmailCombo.getItems().addAll("Any", "Yes", "No");
+        deadlineEmailCombo.setValue("Any");
+        if (currentFilterValues.containsKey("deadlineEmailSent")) {
+            Boolean value = (Boolean) currentFilterValues.get("deadlineEmailSent");
+            deadlineEmailCombo.setValue(value ? "Yes" : "No");
+        }
+        deadlineEmailBox.getChildren().addAll(deadlineEmailLabel, deadlineEmailCombo);
+        
+        booleanBox.getChildren().addAll(booleanLabel, alumniBox, requirementBox, regEmailBox, subEmailBox, deadlineEmailBox);
         
         rightColumn.getChildren().addAll(
             thesisHeader,
@@ -1562,6 +1743,9 @@ public class ThesisGridController {
             commentText.clear();
             alumniCombo.setValue("Any");
             requirementCombo.setValue("Any");
+            regEmailCombo.setValue("Any");
+            subEmailCombo.setValue("Any");
+            deadlineEmailCombo.setValue("Any");
             
             // Clear filter state and reload data
             currentFilters = null;
@@ -1740,6 +1924,30 @@ public class ThesisGridController {
                     boolean value = requirementCombo.getValue().equals("Yes");
                     filters.setRequirementMet(value);
                     filterValues.put("requirement", value);
+                    hasAnyFilter = true;
+                }
+                
+                // Registration Email Sent
+                if (regEmailCombo.getValue() != null && !regEmailCombo.getValue().equals("Any")) {
+                    boolean value = regEmailCombo.getValue().equals("Yes");
+                    filters.setRegistrationEmailSent(value);
+                    filterValues.put("registrationEmailSent", value);
+                    hasAnyFilter = true;
+                }
+                
+                // Submission Email Sent
+                if (subEmailCombo.getValue() != null && !subEmailCombo.getValue().equals("Any")) {
+                    boolean value = subEmailCombo.getValue().equals("Yes");
+                    filters.setSubmissionEmailSent(value);
+                    filterValues.put("submissionEmailSent", value);
+                    hasAnyFilter = true;
+                }
+                
+                // Deadline Email Sent
+                if (deadlineEmailCombo.getValue() != null && !deadlineEmailCombo.getValue().equals("Any")) {
+                    boolean value = deadlineEmailCombo.getValue().equals("Yes");
+                    filters.setDeadlineEmailSent(value);
+                    filterValues.put("deadlineEmailSent", value);
                     hasAnyFilter = true;
                 }
                 
@@ -1996,5 +2204,105 @@ public class ThesisGridController {
                 updateDisplay();
             }
         });
+    }
+    
+    private void showEmailOptionsDialog(Thesis thesis) {
+        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
+        dialog.setTitle("Send Email");
+        dialog.setHeaderText("Send email for: " + thesis.getTitle());
+        dialog.setContentText("Choose email type to send:");
+        
+        ButtonType deadlineBtn = new ButtonType("Deadline Reminder");
+        ButtonType registrationBtn = new ButtonType("Registration Confirmation");
+        ButtonType submissionBtn = new ButtonType("Submission Received");
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        
+        dialog.getButtonTypes().setAll(deadlineBtn, registrationBtn, submissionBtn, cancelBtn);
+        
+        dialog.showAndWait().ifPresent(response -> {
+            EmailService emailService = new EmailService();
+            app.services.DesktopNotificationService notifyService = 
+                app.services.DesktopNotificationService.getInstance();
+            
+            if (response == deadlineBtn) {
+                // Send deadline reminder
+                sendDeadlineReminderEmail(thesis, emailService, notifyService);
+                
+            } else if (response == registrationBtn) {
+                // Send registration confirmation
+                sendRegistrationConfirmationEmail(thesis, emailService, notifyService);
+                
+            } else if (response == submissionBtn) {
+                // Send submission received
+                sendSubmissionReceivedEmail(thesis, emailService, notifyService);
+            }
+        });
+    }
+    
+    private void sendDeadlineReminderEmail(Thesis thesis, EmailService emailService, 
+                                           app.services.DesktopNotificationService notifyService) {
+        try {
+            Student student = thesis.getStudent();
+            String studentEmail = student.getUniEmail();
+            String studentName = student.getName() + " " + student.getSurname();
+            String thesisTitle = thesis.getTitle();
+            String deadline = thesis.getEndDate() != null ? 
+                thesis.getEndDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) : "N/A";
+            
+            emailService.sendDeadlineReminderDirect(studentEmail, studentName, thesisTitle, deadline);
+            notifyService.notifyEmailActivity(1, 0, "Deadline Reminder (Manual)");
+            
+            showAlert(Alert.AlertType.INFORMATION, "Email Sent", 
+                "Deadline reminder email sent successfully to " + studentEmail);
+        } catch (Exception e) {
+            showAlert(Alert.AlertType.ERROR, "Email Failed", 
+                "Failed to send deadline reminder: " + e.getMessage());
+        }
+    }
+    
+    private void sendRegistrationConfirmationEmail(Thesis thesis, EmailService emailService,
+                                                   app.services.DesktopNotificationService notifyService) {
+        try {
+            boolean success = emailService.sendThesisRegistrationConfirmationDirect(thesis);
+            if (success) {
+                notifyService.notifyEmailActivity(1, 0, "Registration Confirmation (Manual)");
+                showAlert(Alert.AlertType.INFORMATION, "Email Sent", 
+                    "Registration confirmation email sent successfully to " + thesis.getStudent().getUniEmail());
+            } else {
+                notifyService.notifyEmailActivity(0, 1, "Registration Confirmation (Manual)");
+                showAlert(Alert.AlertType.WARNING, "Email Failed", 
+                    "Failed to send registration confirmation email. Check SMTP settings.");
+            }
+        } catch (Exception e) {
+            showAlert(Alert.AlertType.ERROR, "Email Failed", 
+                "Failed to send registration confirmation: " + e.getMessage());
+        }
+    }
+    
+    private void sendSubmissionReceivedEmail(Thesis thesis, EmailService emailService,
+                                            app.services.DesktopNotificationService notifyService) {
+        try {
+            boolean success = emailService.sendThesisSubmissionConfirmationDirect(thesis);
+            if (success) {
+                notifyService.notifyEmailActivity(1, 0, "Submission Received (Manual)");
+                showAlert(Alert.AlertType.INFORMATION, "Email Sent", 
+                    "Submission received email sent successfully to " + thesis.getStudent().getUniEmail());
+            } else {
+                notifyService.notifyEmailActivity(0, 1, "Submission Received (Manual)");
+                showAlert(Alert.AlertType.WARNING, "Email Failed", 
+                    "Failed to send submission received email. Check SMTP settings.");
+            }
+        } catch (Exception e) {
+            showAlert(Alert.AlertType.ERROR, "Email Failed", 
+                "Failed to send submission received: " + e.getMessage());
+        }
+    }
+    
+    private void showAlert(Alert.AlertType type, String title, String message) {
+        Alert alert = new Alert(type);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

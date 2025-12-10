@@ -166,19 +166,25 @@ public class DataInitializationService {
         configService.saveSettingWithType("email", "use_ssl", "true", "boolean");
         
         // Email Notification Preferences
-        configService.saveSettingWithType("email", "notify_new_thesis_registration", "true", "boolean");
-        configService.saveSettingWithType("email", "notify_thesis_deadline_approaching", "true", "boolean");
-        configService.saveSettingWithType("email", "notify_thesis_registration_merge", "true", "boolean");
-        configService.saveSettingWithType("email", "notify_thesis_submission_merge", "true", "boolean");
+        configService.saveSettingWithType("email", "notify_thesis_deadline", "true", "boolean");
+        configService.saveSettingWithType("email", "notify_thesis_registration", "true", "boolean");
+        configService.saveSettingWithType("email", "notify_thesis_submission_received", "true", "boolean");
+        
+        // Scheduler Settings
+        configService.saveSettingWithType("scheduler", "scheduler_start_time", "09:00", "string");
+        configService.saveSettingWithType("scheduler", "scheduler_frequency", "Once", "string");
+        configService.saveSettingWithType("scheduler", "scheduler_interval_hours", "6", "integer");
         
         // Email Templates
         configService.saveSettingWithType("email", "thesis_reminder_template", 
             "Dear {student_name},\n\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\nPlease ensure timely submission.\n\nBest regards", "text");
         configService.saveSettingWithType("email", "registration_confirmation_template",
-            "Dear {student_name},\n\nYour thesis registration has been confirmed.\n\nThesis Title: {thesis_title}\nSupervisor: {supervisor_name}\nDeadline: {deadline}\n\nBest regards", "text");
+            "Dear {student_name},\n\nYour thesis registration has been confirmed.\n\nThesis Title: {thesis_title}\nSupervisor: {supervisor_name}\nStart Date: {start_date}\nEnd Date: {end_date}\n\nBest regards", "text");
+        configService.saveSettingWithType("email", "submission_received_template",
+            "Dear {student_name},\n\nWe have received your thesis submission.\n\nThesis Title: {thesis_title}\nSubmission Date: {submission_date}\n\nYour submission will be reviewed soon.\n\nBest regards", "text");
         
         // Document Templates
-        configService.saveSettingWithType("email", "thesis_template_path", "", "string");
-        configService.saveSettingWithType("email", "certificate_template_path", "", "string");
+        configService.saveSettingWithType("email", "thesis_registration_confirmation_template_path", "", "string");
+        configService.saveSettingWithType("email", "thesis_submission_received_template_path", "", "string");
     }
 }

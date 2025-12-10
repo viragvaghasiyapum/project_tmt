@@ -55,19 +55,15 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyDeadlineCheck" text="Deadline reminder"/>
+                                <CheckBox fx:id="notifyEmailActivityCheck" text="Email Activity (with sent/failed counts)"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyEmailActivityCheck" text="Email activity"/>
+                                <CheckBox fx:id="notifyBackupCheck" text="Backup Operations (with status)"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyBackupCheck" text="Backup"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyExportImportCheck" text="Export/Import"/>
+                                <CheckBox fx:id="notifyExportImportCheck" text="Import/Export Operations (with status)"/>
                             </HBox>
                         </VBox>
 
@@ -80,13 +76,6 @@
                                 <Label text="Deadline reminder before (days):" minWidth="250"/>
                                 <Spinner fx:id="deadlineReminderDaysSpinner" prefWidth="150" editable="true"/>
                             </HBox>
-
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Reminder Time:" minWidth="120"/>
-                                <ComboBox fx:id="deadlineReminderTimeCombo" prefWidth="100" editable="false"/>
-                            </HBox>
-
-                            
                         </VBox>
                     </VBox>
                 </ScrollPane>
@@ -141,6 +130,49 @@
                 </ScrollPane>
             </Tab>
             
+            <!-- Scheduler Settings Tab -->
+            <Tab text="Scheduler" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Email Scheduler Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Email Notification Scheduler" styleClass="section-title"/>
+                            <Separator/>
+                            <Label text="Configure when and how often the system should check for and send email notifications" styleClass="help-text"/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Start Time (HH:MM):" minWidth="200"/>
+                                <TextField fx:id="schedulerStartTimeField" promptText="09:00" prefWidth="100"/>
+                                <Label text="(24-hour format)" styleClass="help-text"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Frequency per Day:" minWidth="200"/>
+                                <ComboBox fx:id="schedulerFrequencyCombo" prefWidth="150"/>
+                                <Label text="(how many times to check daily)" styleClass="help-text"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Interval Between Checks (hours):" minWidth="200"/>
+                                <Spinner fx:id="schedulerIntervalSpinner" prefWidth="100" editable="true"/>
+                                <Label text="(for Twice/Thrice frequency)" styleClass="help-text"/>
+                            </HBox>
+                            
+                            <VBox spacing="5" styleClass="info-box">
+                                <Label text="Example Schedules:" styleClass="subsection-label"/>
+                                <Label text="• Once: Checks at the specified start time" styleClass="help-text"/>
+                                <Label text="• Twice: Checks at start time and start time + interval" styleClass="help-text"/>
+                                <Label text="• Thrice: Checks at start time, start time + interval, and start time + (2 × interval)" styleClass="help-text"/>
+                            </VBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
             <!-- Templates & Notifications Tab -->
             <Tab text="Email &amp; Templates" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
@@ -169,19 +201,15 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyNewThesisRegistrationCheck" text="Notify on new thesis registration"/>
+                                <CheckBox fx:id="notifyThesisDeadlineCheck" text="Thesis Deadline Reminder"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyThesisDeadlineApproachingCheck" text="Notify when thesis deadline is approaching"/>
+                                <CheckBox fx:id="notifyThesisRegistrationCheck" text="Thesis Registration Confirmation"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyThesisRegistrationMergeCheck" text="Notify thesis registration with merge document"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyThesisSubmissionMergeCheck" text="Notify thesis submission with merge document"/>
+                                <CheckBox fx:id="notifyThesisSubmissionReceivedCheck" text="Thesis Submission Received"/>
                             </HBox>
                         </VBox>
                         
@@ -201,6 +229,12 @@
                                 <TextArea fx:id="registrationConfirmationTemplateArea" prefRowCount="6" wrapText="true" 
                                          promptText="Enter email template for thesis registration confirmation..."/>
                             </VBox>
+                            
+                            <VBox spacing="5" styleClass="setting-row">
+                                <Label text="Thesis Submission Received Email:" styleClass="template-label"/>
+                                <TextArea fx:id="submissionReceivedTemplateArea" prefRowCount="6" wrapText="true" 
+                                         promptText="Enter email template for thesis submission confirmation..."/>
+                            </VBox>
                         </VBox>
                         
                         <!-- Document Templates -->
@@ -209,13 +243,13 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Thesis Confirmation Merge Document:" minWidth="250"/>
+                                <Label text="Thesis Registration Confirmation Merge Document:" minWidth="250"/>
                                 <TextField fx:id="thesisTemplateField" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseThesisTemplate"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Thesis Submission Merge Document:" minWidth="250"/>
+                                <Label text="Thesis Submission Received Merge Document:" minWidth="250"/>
                                 <TextField fx:id="certificateTemplateField" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseCertificateTemplate"/>
                             </HBox>
