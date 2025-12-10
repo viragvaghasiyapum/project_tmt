@@ -57,11 +57,11 @@ public class EmailService {
     private boolean sendEmailInternal(String to, String subject, String body, boolean isHtml, File attachment) {
         try {
             // Get SMTP configuration
-            String smtpServer = configService.getSetting("smtp_server", "smtp.gmail.com");
-            String smtpPort = configService.getSetting("smtp_port", "587");
-            String fromEmail = configService.getSetting("email_address", "");
-            String password = configService.getSetting("email_password", "");
-            boolean useSSL = configService.getBooleanSetting("use_ssl", true);
+            String smtpServer = configService.getValue("email_and_templates", "smtp_server", "smtp.gmail.com");
+            String smtpPort = configService.getValue("email_and_templates", "smtp_port", "587");
+            String fromEmail = configService.getValue("email_and_templates", "email_address", "");
+            String password = configService.getValue("email_and_templates", "email_password", "");
+            boolean useSSL = Boolean.parseBoolean(configService.getValue("email_and_templates", "use_ssl", "true"));
             
             // Validate configuration
             if (fromEmail.isEmpty() || password.isEmpty()) {
@@ -138,7 +138,7 @@ public class EmailService {
      * Send test email to verify configuration
      */
     public EmailTestResult sendTestEmail() {
-        String toEmail = configService.getSetting("email_address", "");
+        String toEmail = configService.getValue("email_and_templates", "email_address", "");
         
         if (toEmail.isEmpty()) {
             return new EmailTestResult(false, "Email address not configured");
@@ -148,7 +148,7 @@ public class EmailService {
         String body = "This is a test email from Thesis Management Tool.\n\n" +
                      "If you receive this message, your SMTP configuration is working correctly!\n\n" +
                      "Date: " + java.time.LocalDateTime.now() + "\n" +
-                     "Server: " + configService.getSetting("smtp_server", "N/A");
+                     "Server: " + configService.getValue("email_and_templates", "smtp_server", "N/A");
         
         boolean success = sendEmail(toEmail, subject, body);
         
@@ -163,14 +163,14 @@ public class EmailService {
      * Send test email with thesis template attachment
      */
     public EmailTestResult sendTestEmailWithTemplate() {
-        String toEmail = configService.getSetting("email_address", "");
+        String toEmail = configService.getValue("email_and_templates", "email_address", "");
         
         if (toEmail.isEmpty()) {
             return new EmailTestResult(false, "Email address not configured");
         }
         
         // Get thesis template path
-        String templatePath = configService.getSetting("thesis_registration_confirmation_template_path", "");
+        String templatePath = configService.getValue("email_and_templates", "thesis_template", "");
         
         if (templatePath.isEmpty()) {
             return new EmailTestResult(false, "Thesis registration confirmation template not configured. Please set the template path in Settings.");
@@ -199,7 +199,7 @@ public class EmailService {
                      "  {submission_date} → 07.12.2025\n\n" +
                      "Attached: Filled_" + templateFile.getName() + "\n" +
                      "Date: " + java.time.LocalDateTime.now() + "\n" +
-                     "Server: " + configService.getSetting("smtp_server", "N/A");
+                     "Server: " + configService.getValue("email_and_templates", "smtp_server", "N/A");
         
         // Fill template
         File fileToSend = templateFile;
@@ -416,7 +416,7 @@ public class EmailService {
      * Check if email notifications are enabled
      */
     public boolean isEmailEnabled() {
-        return configService.getBooleanSetting("email_notifications", false);
+        return Boolean.parseBoolean(configService.getValue("email_and_templates", "email_notifications", "false"));
     }
     
     /**
@@ -425,10 +425,10 @@ public class EmailService {
     public void sendBackupNotification(String backupPath, boolean success) {
         if (!isEmailEnabled()) return;
         
-        boolean notifyBackup = configService.getBooleanSetting("notify_backup_type", true);
+        boolean notifyBackup = Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true"));
         if (!notifyBackup) return;
         
-        String toEmail = configService.getSetting("email_address", "");
+        String toEmail = configService.getValue("email_and_templates", "email_address", "");
         String subject = success ? "TMT - Backup Completed Successfully" : "TMT - Backup Failed";
         
         String body;
@@ -454,13 +454,13 @@ public class EmailService {
         if (!isEmailEnabled()) return;
         
         // Check if thesis deadline notifications are enabled
-        boolean notifyDeadline = configService.getBooleanSetting("notify_thesis_deadline", true);
+        boolean notifyDeadline = Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_deadline", "true"));
         if (!notifyDeadline) {
             LogManager.logEmailInfo("Thesis deadline notifications disabled - skipping reminder");
             return;
         }
         
-        String template = configService.getSetting("thesis_reminder_template", 
+        String template = configService.getValue("email_and_templates", "thesis_reminder_template", 
             "Dear {student_name},\n\n" +
             "This is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\n" +
             "Please ensure timely submission.");
@@ -482,14 +482,14 @@ public class EmailService {
     public boolean sendThesisRegistrationConfirmation(app.entities.Thesis thesis) {
         if (!isEmailEnabled()) return false;
         
-        boolean notifyRegistration = configService.getBooleanSetting("notify_thesis_registration", true);
+        boolean notifyRegistration = Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_registration", "true"));
         if (!notifyRegistration) return false;
         
         app.entities.Student student = thesis.getStudent();
         String studentEmail = student.getUniEmail();
         
         // Get email template
-        String template = configService.getSetting("registration_confirmation_template",
+        String template = configService.getValue("email_and_templates", "registration_confirmation_template",
             "Dear {student_name},\n\n" +
             "Your thesis registration has been confirmed.\n\n" +
             "Thesis Title: {thesis_title}\n" +
@@ -503,7 +503,7 @@ public class EmailService {
         String subject = "Thesis Registration Confirmation - " + thesis.getTitle();
         
         // Get and fill document template
-        String templatePath = configService.getSetting("thesis_registration_confirmation_template_path", "");
+        String templatePath = configService.getValue("email_and_templates", "thesis_template", "");
         File attachment = null;
         File tempFile = null;
         
@@ -513,7 +513,7 @@ public class EmailService {
                 try {
                     tempFile = fillPdfTemplateWithThesisData(templateFile, thesis);
                     attachment = tempFile;
-                    LogManager.logEmailInfo("Registration document prepared: " + tempFile.getAbsolutePath());
+                    LogManager.logEmailInfo("Direct: Registration document prepared: " + tempFile.getAbsolutePath());
                 } catch (Exception e) {
                     LogManager.logEmailError("Could not fill registration document template", e);
                 }
@@ -547,14 +547,14 @@ public class EmailService {
     public boolean sendThesisSubmissionConfirmation(app.entities.Thesis thesis) {
         if (!isEmailEnabled()) return false;
         
-        boolean notifySubmission = configService.getBooleanSetting("notify_thesis_submission_received", true);
+        boolean notifySubmission = Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_submission_received", "true"));
         if (!notifySubmission) return false;
         
         app.entities.Student student = thesis.getStudent();
         String studentEmail = student.getUniEmail();
         
         // Get email template
-        String template = configService.getSetting("submission_received_template",
+        String template = configService.getValue("email_and_templates", "submission_received_template",
             "Dear {student_name},\n\n" +
             "We have received your thesis submission.\n\n" +
             "Thesis Title: {thesis_title}\n" +
@@ -567,7 +567,7 @@ public class EmailService {
         String subject = "Thesis Submission Received - " + thesis.getTitle();
         
         // Get and fill document template
-        String templatePath = configService.getSetting("thesis_submission_received_template_path", "");
+        String templatePath = configService.getValue("emailAndTemplates", "certificateTemplateField", "");
         File attachment = null;
         File tempFile = null;
         
@@ -611,7 +611,7 @@ public class EmailService {
      */
     public void sendDeadlineReminderDirect(String studentEmail, String studentName, 
                                            String thesisTitle, String deadline) {
-        String template = configService.getSetting("thesis_reminder_template", 
+        String template = configService.getValue("email_and_templates", "thesis_reminder_template", 
             "Dear {student_name},\n\n" +
             "This is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\n" +
             "Please ensure timely submission.");
@@ -637,7 +637,7 @@ public class EmailService {
         String studentEmail = student.getUniEmail();
         
         // Get email template
-        String template = configService.getSetting("registration_confirmation_template",
+        String template = configService.getValue("emailAndTemplates", "registrationConfirmationTemplateArea",
             "Dear {student_name},\n\n" +
             "Your thesis registration has been confirmed.\n\n" +
             "Thesis Title: {thesis_title}\n" +
@@ -651,7 +651,7 @@ public class EmailService {
         String subject = "Thesis Registration Confirmation - " + thesis.getTitle();
         
         // Get and fill document template
-        String templatePath = configService.getSetting("thesis_registration_confirmation_template_path", "");
+        String templatePath = configService.getValue("email_and_templates", "thesis_template", "");
         File attachment = null;
         File tempFile = null;
         
@@ -698,7 +698,7 @@ public class EmailService {
         String studentEmail = student.getUniEmail();
         
         // Get email template
-        String template = configService.getSetting("submission_received_template",
+        String template = configService.getValue("email_and_templates", "submission_received_template",
             "Dear {student_name},\n\n" +
             "We have received your thesis submission.\n\n" +
             "Thesis Title: {thesis_title}\n" +
@@ -711,7 +711,7 @@ public class EmailService {
         String subject = "Thesis Submission Received - " + thesis.getTitle();
         
         // Get and fill document template
-        String templatePath = configService.getSetting("thesis_submission_received_template_path", "");
+        String templatePath = configService.getValue("email_and_templates", "certificate_template", "");
         File attachment = null;
         File tempFile = null;
         

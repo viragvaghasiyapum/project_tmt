@@ -185,7 +185,7 @@ public class DesktopNotificationService {
      */
     private boolean isEmailActivityNotificationsEnabled() {
         return isDesktopNotificationsEnabled() && 
-               configService.getBooleanSetting("notify_email_activity_type", true);
+               Boolean.parseBoolean(configService.getValue("general", "notify_email_activity", "true"));
     }
     
     /**
@@ -193,7 +193,7 @@ public class DesktopNotificationService {
      */
     private boolean isBackupNotificationsEnabled() {
         return isDesktopNotificationsEnabled() && 
-               configService.getBooleanSetting("notify_backup_type", true);
+               Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true"));
     }
     
     /**
@@ -201,6 +201,6 @@ public class DesktopNotificationService {
      */
     private boolean isImportExportNotificationsEnabled() {
         return isDesktopNotificationsEnabled() && 
-               configService.getBooleanSetting("notify_export_import_type", true);
+               Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true"));
     }
 }

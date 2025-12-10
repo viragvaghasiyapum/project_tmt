@@ -7,24 +7,27 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "config")
+@Table(name = "config",
+    uniqueConstraints = @UniqueConstraint(columnNames = {"category", "config_key"}),
+    indexes = {
+        @Index(name = "idx_config_category", columnList = "category"),
+        @Index(name = "idx_config_category_key", columnList = "category, config_key")
+    }
+)
 public class Config {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "category", nullable = false)
+    @Column(name = "category", nullable = false, length = 50)
     private String category;
 
-    @Column(name = "config_key", nullable = false)
+    @Column(name = "config_key", nullable = false, length = 100)
     private String key;
 
     @Column(name = "config_value", nullable = false, columnDefinition = "TEXT")
     private String value;
-
-    @Column(name = "value_type", nullable = false)
-    private String type;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -38,11 +41,10 @@ public class Config {
     public Config() {
     }
 
-    public Config(String category, String key, String value, String type) {
+    public Config(String category, String key, String value) {
         this.category = category;
         this.key = key;
         this.value = value;
-        this.type = type;
     }
 
     // Getters and Setters
@@ -78,14 +80,6 @@ public class Config {
         this.value = value;
     }
 
-    public String getType() {
-        return type;
-    }
-
-    public void setType(String type) {
-        this.type = type;
-    }
-
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -109,7 +103,6 @@ public class Config {
                 ", category='" + category + '\'' +
                 ", key='" + key + '\'' +
                 ", value='" + value + '\'' +
-                ", type='" + type + '\'' +
                 '}';
     }
 }

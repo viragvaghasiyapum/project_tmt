@@ -5,13 +5,19 @@ import app.config.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 import org.hibernate.query.Query;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
 
+import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.ArrayList;
 
 public class ConfigService {
+    
+    private static final Gson gson = new Gson();
+    private static final Type LIST_TYPE = new TypeToken<List<String>>(){}.getType();
     
     // Cache for dropdown values to avoid repeated DB queries
     private static final Map<String, List<String>> dropdownCache = new HashMap<>();
@@ -79,7 +85,9 @@ public class ConfigService {
             // Invalidate settings cache if it's a settings config
             if (config.getCategory().equals("general") || 
                 config.getCategory().equals("backup") || 
-                config.getCategory().equals("email")) {
+                config.getCategory().equals("email") ||
+                config.getCategory().equals("email_and_templates") ||
+                config.getCategory().equals("scheduler")) {
                 String cacheKey = config.getCategory() + ":" + config.getKey();
                 settingsCache.put(cacheKey, config.getValue());
             }
@@ -102,7 +110,9 @@ public class ConfigService {
             // Remove from settings cache if it's a settings config
             if (config.getCategory().equals("general") || 
                 config.getCategory().equals("backup") || 
-                config.getCategory().equals("email")) {
+                config.getCategory().equals("email") ||
+                config.getCategory().equals("email_and_templates") ||
+                config.getCategory().equals("scheduler")) {
                 String cacheKey = config.getCategory() + ":" + config.getKey();
                 settingsCache.remove(cacheKey);
             }
@@ -117,7 +127,9 @@ public class ConfigService {
 
     public String getValue(String category, String key, String defaultValue) {
         // Check cache first for settings categories
-        if (category.equals("general") || category.equals("backup") || category.equals("email")) {
+        if (category.equals("general") || category.equals("backup") || 
+            category.equals("email") || category.equals("email_and_templates") || 
+            category.equals("scheduler")) {
             if (!settingsCacheInitialized) {
                 loadSettingsCache();
             }
@@ -133,14 +145,53 @@ public class ConfigService {
         return config != null ? config.getValue() : defaultValue;
     }
 
-    public void setValue(String category, String key, String value, String type) {
-        Config config = findByKey(category, key);
-        if (config == null) {
-            config = new Config(category, key, value, type);
-        } else {
-            config.setValue(value);
+    public void setValue(String category, String key, String value) {
+        Transaction transaction = null;
+        Session session = null;
+        try {
+            session = HibernateUtil.getSessionFactory().openSession();
+            transaction = session.beginTransaction();
+            
+            // Query for existing config within the same transaction
+            Query<Config> query = session.createQuery(
+                "FROM Config WHERE category = :category AND key = :key", Config.class);
+            query.setParameter("category", category);
+            query.setParameter("key", key);
+            Config config = query.uniqueResult();
+            
+            if (config == null) {
+                // Create new config - INSERT
+                config = new Config(category, key, value);
+                session.persist(config);
+            } else {
+                // Update existing config - UPDATE
+                config.setValue(value);
+                session.merge(config);
+            }
+            
+            // COMMIT TO DATABASE FIRST
+            session.flush(); // Force write to database
+            transaction.commit();
+            
+            // ONLY AFTER successful database commit, update cache
+            if (category.equals("general") || category.equals("backup") || 
+                category.equals("email") || category.equals("email_and_templates") || 
+                category.equals("scheduler")) {
+                String cacheKey = category + ":" + key;
+                settingsCache.put(cacheKey, value);
+            }
+        } catch (Exception e) {
+            if (transaction != null && transaction.getStatus().canRollback()) {
+                transaction.rollback();
+            }
+            System.err.println("ERROR setting config value for " + category + ":" + key + " - " + e.getMessage());
+            e.printStackTrace();
+            throw new RuntimeException("Failed to save setting: " + category + ":" + key, e);
+        } finally {
+            if (session != null && session.isOpen()) {
+                session.close();
+            }
         }
-        save(config);
     }
     
     /**
@@ -153,15 +204,22 @@ public class ConfigService {
             return new ArrayList<>(dropdownCache.get(dropdownType));
         }
         
-        // Load from database - query where category = 'form_dropdowns' and key LIKE 'dropdownType_%'
+        // Load from database - single config entry with JSON serialized list
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Config> query = session.createQuery(
-                "FROM Config WHERE category = 'form_dropdowns' AND key LIKE :pattern", Config.class);
-            query.setParameter("pattern", dropdownType + "_%");
-            List<String> values = query.getResultList().stream()
-                .map(Config::getValue)
-                .sorted()
-                .toList();
+                "FROM Config WHERE category = 'form_dropdown_values' AND key = :key", Config.class);
+            query.setParameter("key", dropdownType);
+            
+            List<String> values = query.uniqueResultOptional()
+                .map(config -> {
+                    try {
+                        return gson.<List<String>>fromJson(config.getValue(), LIST_TYPE);
+                    } catch (Exception e) {
+                        System.err.println("Error deserializing dropdown JSON: " + e.getMessage());
+                        return new ArrayList<String>();
+                    }
+                })
+                .orElse(new ArrayList<>());
             
             dropdownCache.put(dropdownType, new ArrayList<>(values));
             return new ArrayList<>(values);
@@ -188,49 +246,27 @@ public class ConfigService {
             return;
         }
         
-        // Find next available number for this dropdown type
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Query<String> query = session.createQuery(
-                "SELECT c.key FROM Config c WHERE c.category = 'form_dropdowns' AND c.key LIKE :pattern", String.class);
-            query.setParameter("pattern", dropdownType + "_%");
-            List<String> keys = query.getResultList();
-            
-            int nextNum = 1;
-            if (!keys.isEmpty()) {
-                nextNum = keys.stream()
-                    .map(k -> k.substring(dropdownType.length() + 1))
-                    .mapToInt(Integer::parseInt)
-                    .max()
-                    .orElse(0) + 1;
-            }
-            
-            String newKey = dropdownType + "_" + nextNum;
-            Config config = new Config("form_dropdowns", newKey, normalizedValue, "dropdown_value");
-            save(config);
-            
-            // Invalidate cache
-            dropdownCache.remove(dropdownType);
-        } catch (Exception e) {
-            System.err.println("Error adding dropdown value: " + e.getMessage());
-        }
+        // Add to list and serialize as JSON
+        existing.add(normalizedValue);
+        String jsonValue = gson.toJson(existing);
+        saveSettingWithCategory("form_dropdown_values", dropdownType, jsonValue);
+        
+        // Invalidate cache
+        dropdownCache.remove(dropdownType);
     }
     
     /**
      * Delete a dropdown value (invalidates cache)
      */
     public void deleteDropdownValue(String dropdownType, String value) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Query<Config> query = session.createQuery(
-                "FROM Config WHERE category = 'form_dropdowns' AND key LIKE :pattern AND value = :value", Config.class);
-            query.setParameter("pattern", dropdownType + "_%");
-            query.setParameter("value", value);
-            query.uniqueResultOptional().ifPresent(this::delete);
-            
-            // Invalidate cache
-            dropdownCache.remove(dropdownType);
-        } catch (Exception e) {
-            System.err.println("Error deleting dropdown value: " + e.getMessage());
-        }
+        List<String> existing = getDropdownValues(dropdownType);
+        existing.remove(value);
+        
+        String jsonValue = gson.toJson(existing);
+        saveSettingWithCategory("form_dropdown_values", dropdownType, jsonValue);
+        
+        // Invalidate cache
+        dropdownCache.remove(dropdownType);
     }
     
     /**
@@ -241,20 +277,15 @@ public class ConfigService {
             return;
         }
         
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Query<Config> query = session.createQuery(
-                "FROM Config WHERE category = 'form_dropdowns' AND key LIKE :pattern AND value = :value", Config.class);
-            query.setParameter("pattern", dropdownType + "_%");
-            query.setParameter("value", oldValue);
-            query.uniqueResultOptional().ifPresent(config -> {
-                config.setValue(newValue.trim());
-                save(config);
-            });
+        List<String> existing = getDropdownValues(dropdownType);
+        int index = existing.indexOf(oldValue);
+        if (index != -1) {
+            existing.set(index, newValue.trim());
+            String jsonValue = gson.toJson(existing);
+            saveSettingWithCategory("form_dropdown_values", dropdownType, jsonValue);
             
             // Invalidate cache
             dropdownCache.remove(dropdownType);
-        } catch (Exception e) {
-            System.err.println("Error updating dropdown value: " + e.getMessage());
         }
     }
     
@@ -271,7 +302,7 @@ public class ConfigService {
      */
     public void warmupCache() {
         if (!cacheInitialized) {
-            // Preload all dropdown types from form_dropdowns
+            // Preload all dropdown types from form_dropdown_values (stored as JSON)
             String[] types = {"examiner", "reviewer", "language", "degree", "field_of_study"};
             for (String type : types) {
                 getDropdownValues(type);
@@ -295,7 +326,7 @@ public class ConfigService {
         }
         
         // Try to find in cache for each category
-        String[] categories = {"general", "backup", "email"};
+        String[] categories = {"general", "backup", "email", "email_and_templates", "scheduler"};
         for (String category : categories) {
             String cacheKey = category + ":" + key;
             if (settingsCache.containsKey(cacheKey)) {
@@ -310,7 +341,7 @@ public class ConfigService {
      */
     public void saveSetting(String key, String value) {
         // Try to find in any category
-        String[] categories = {"general", "backup", "email"};
+        String[] categories = {"general", "backup", "email", "email_and_templates", "scheduler"};
         Config existing = null;
         for (String category : categories) {
             existing = findByKey(category, key);
@@ -321,14 +352,14 @@ public class ConfigService {
             }
         }
         // If not found, save to general category
-        setValue("general", key, value, "string");
+        setValue("general", key, value);
     }
     
     /**
-     * Save setting with specific category and type
+     * Save setting with specific category
      */
-    public void saveSettingWithType(String category, String key, String value, String type) {
-        setValue(category, key, value, type);
+    public void saveSettingWithCategory(String category, String key, String value) {
+        setValue(category, key, value);
     }
     
     /**
@@ -339,7 +370,7 @@ public class ConfigService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
             session.createMutationQuery(
-                "DELETE FROM Config WHERE category IN ('general', 'backup', 'email')")
+                "DELETE FROM Config WHERE category IN ('general', 'backup', 'email', 'email_and_templates', 'scheduler')")
                 .executeUpdate();
             transaction.commit();
             
@@ -380,7 +411,7 @@ public class ConfigService {
     private void loadSettingsCache() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Config> query = session.createQuery(
-                "FROM Config WHERE category IN ('general', 'backup', 'email')", Config.class);
+                "FROM Config WHERE category IN ('general', 'backup', 'email', 'email_and_templates', 'scheduler')", Config.class);
             List<Config> configs = query.getResultList();
             
             settingsCache.clear();

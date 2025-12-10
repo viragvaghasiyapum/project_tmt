@@ -8,6 +8,7 @@ import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.services.EmailService;
 import app.services.UserService;
+import app.services.DataInitializationService;
 import app.entities.AppUser;
 import app.config.DatabaseIndexManager;
 import java.io.File;
@@ -21,54 +22,54 @@ public class SettingsController {
     private AppUser currentUser;
     
     // General Settings
-    @FXML private ComboBox<String> languageCombo;
-    @FXML private CheckBox notifyEmailActivityCheck;
-    @FXML private CheckBox notifyBackupCheck;
-    @FXML private CheckBox notifyExportImportCheck;
-    @FXML private Spinner<Integer> deadlineReminderDaysSpinner;
+    @FXML private ComboBox<String> language;
+    @FXML private CheckBox notify_email_activity;
+    @FXML private CheckBox notify_backup;
+    @FXML private CheckBox notify_export_import;
+    @FXML private Spinner<Integer> deadline_reminder_days;
     
     // Backup Settings
-    @FXML private CheckBox autoBackupCheck;
-    @FXML private ComboBox<String> backupFrequencyCombo;
-    @FXML private TextField backupTimeField;
-    @FXML private TextField backupLocationField;
-    @FXML private Spinner<Integer> backupRetentionSpinner;
+    @FXML private CheckBox auto_backup;
+    @FXML private ComboBox<String> backup_frequency;
+    @FXML private TextField backup_time;
+    @FXML private TextField backup_location;
+    @FXML private Spinner<Integer> backup_retention;
     
     // Scheduler Settings
-    @FXML private TextField schedulerStartTimeField;
-    @FXML private ComboBox<String> schedulerFrequencyCombo;
-    @FXML private Spinner<Integer> schedulerIntervalSpinner;
+    @FXML private TextField scheduler_start_time;
+    @FXML private ComboBox<String> scheduler_frequency;
+    @FXML private Spinner<Integer> scheduler_interval;
     
     // Templates
-    @FXML private TextArea thesisReminderTemplate;
-    @FXML private TextField thesisTemplateField;
-    @FXML private TextField certificateTemplateField;
-    @FXML private TextArea registrationConfirmationTemplateArea;
-    @FXML private TextArea submissionReceivedTemplateArea;
+    @FXML private TextArea thesis_reminder_template;
+    @FXML private TextField thesis_template;
+    @FXML private TextField certificate_template;
+    @FXML private TextArea registration_confirmation_template;
+    @FXML private TextArea submission_received_template;
     
     // Notifications
-    @FXML private CheckBox emailNotificationsCheck;
-    @FXML private TextField smtpServerField;
-    @FXML private TextField smtpPortField;
-    @FXML private TextField emailAddressField;
-    @FXML private PasswordField emailPasswordField;
-    @FXML private CheckBox useSSLCheck;
-    @FXML private CheckBox notifyThesisDeadlineCheck;
-    @FXML private CheckBox notifyThesisRegistrationCheck;
-    @FXML private CheckBox notifyThesisSubmissionReceivedCheck;
+    @FXML private CheckBox email_notifications;
+    @FXML private TextField smtp_server;
+    @FXML private TextField smtp_port;
+    @FXML private TextField email_address;
+    @FXML private PasswordField email_password;
+    @FXML private CheckBox use_ssl;
+    @FXML private CheckBox notify_thesis_deadline;
+    @FXML private CheckBox notify_thesis_registration;
+    @FXML private CheckBox notify_thesis_submission_received;
     
     // User Account
-    @FXML private TextField usernameField;
-    @FXML private TextField emailField;
-    @FXML private PasswordField accountUpdatePasswordField;
-    @FXML private PasswordField currentPasswordField;
-    @FXML private PasswordField newPasswordField;
-    @FXML private PasswordField confirmNewPasswordField;
+    @FXML private TextField username;
+    @FXML private TextField email;
+    @FXML private PasswordField account_update_password;
+    @FXML private PasswordField current_password;
+    @FXML private PasswordField new_password;
+    @FXML private PasswordField confirm_new_password;
     
     // Buttons
-    @FXML private Button saveBtn;
-    @FXML private Button resetBtn;
-    @FXML private TabPane settingsTabPane;
+    @FXML private Button save;
+    @FXML private Button reset;
+    @FXML private TabPane settings_tabs;
     
     @FXML
     public void initialize() {
@@ -86,133 +87,139 @@ public class SettingsController {
     
     private void setupSpinners() {
         // Setup spinner value factories
-        backupRetentionSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 365, 30, 1));
-        deadlineReminderDaysSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 30, 7, 1));
-        schedulerIntervalSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 12, 6, 1));
+        backup_retention.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 365, 30, 1));
+        deadline_reminder_days.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 30, 7, 1));
+        scheduler_interval.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 12, 6, 1));
         
         // Populate ComboBoxes
-        languageCombo.getItems().addAll("English", "German", "French", "Spanish");
-        backupFrequencyCombo.getItems().addAll("Daily", "Weekly", "Monthly");
-        schedulerFrequencyCombo.getItems().addAll("Once", "Twice", "Thrice");
+        language.getItems().addAll("English", "German", "French", "Spanish");
+        backup_frequency.getItems().addAll("Daily", "Weekly", "Monthly");
+        scheduler_frequency.getItems().addAll("Once", "Twice", "Thrice");
     }
     
     private void loadSettings() {
-        // Load settings from database
-        languageCombo.setValue(configService.getSetting("language", "English"));
-        notifyEmailActivityCheck.setSelected(configService.getBooleanSetting("notify_email_activity_type", true));
-        notifyBackupCheck.setSelected(configService.getBooleanSetting("notify_backup_type", true));
-        notifyExportImportCheck.setSelected(configService.getBooleanSetting("notify_export_import_type", true));
-        deadlineReminderDaysSpinner.getValueFactory().setValue(configService.getIntSetting("deadline_reminder_days", 7));
+        // General Settings - using FXML IDs as config_key
+        language.setValue(configService.getValue("general", "language", "English"));
+        notify_email_activity.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_email_activity", "true")));
+        notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
+        notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));
+        deadline_reminder_days.getValueFactory().setValue(Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7")));
         
-        // Automation Settings
-        autoBackupCheck.setSelected(configService.getBooleanSetting("auto_backup", false));
-        backupFrequencyCombo.setValue(configService.getSetting("backup_frequency", "Daily"));
-        backupTimeField.setText(configService.getSetting("backup_time", "02:00"));
-        backupLocationField.setText(configService.getSetting("backup_location", ""));
-        backupRetentionSpinner.getValueFactory().setValue(configService.getIntSetting("backup_retention", 30));
-        
-        // Templates
-        thesisReminderTemplate.setText(configService.getSetting("thesis_reminder_template", 
-            "Dear {student_name},\\n\\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\\n\\nPlease ensure timely submission."));
-        thesisTemplateField.setText(configService.getSetting("thesis_registration_confirmation_template_path", ""));
-        certificateTemplateField.setText(configService.getSetting("thesis_submission_received_template_path", ""));
-        registrationConfirmationTemplateArea.setText(configService.getSetting("registration_confirmation_template",
-            "Dear {student_name},\\n\\nYour thesis registration has been confirmed.\\n\\nThesis Title: {thesis_title}\\nSupervisor: {supervisor_name}\\nStart Date: {start_date}\\nEnd Date: {end_date}\\n\\nBest regards"));
-        submissionReceivedTemplateArea.setText(configService.getSetting("submission_received_template",
-            "Dear {student_name},\\n\\nWe have received your thesis submission.\\n\\nThesis Title: {thesis_title}\\nSubmission Date: {submission_date}\\n\\nYour submission will be reviewed soon.\\n\\nBest regards"));
-        
-        // Email Notifications
-        emailNotificationsCheck.setSelected(configService.getBooleanSetting("email_notifications", false));
-        smtpServerField.setText(configService.getSetting("smtp_server", "smtp.gmail.com"));
-        smtpPortField.setText(configService.getSetting("smtp_port", "587"));
-        emailAddressField.setText(configService.getSetting("email_address", ""));
-        emailPasswordField.setText(configService.getSetting("email_password", ""));
-        useSSLCheck.setSelected(configService.getBooleanSetting("use_ssl", true));
-        notifyThesisDeadlineCheck.setSelected(configService.getBooleanSetting("notify_thesis_deadline", true));
-        notifyThesisRegistrationCheck.setSelected(configService.getBooleanSetting("notify_thesis_registration", true));
-        notifyThesisSubmissionReceivedCheck.setSelected(configService.getBooleanSetting("notify_thesis_submission_received", true));
+        // Backup Settings
+        auto_backup.setSelected(Boolean.parseBoolean(configService.getValue("backup", "auto_backup", "false")));
+        backup_frequency.setValue(configService.getValue("backup", "backup_frequency", "Daily"));
+        backup_time.setText(configService.getValue("backup", "backup_time", "02:00"));
+        backup_location.setText(configService.getValue("backup", "backup_location", "./backups"));
+        backup_retention.getValueFactory().setValue(Integer.parseInt(configService.getValue("backup", "backup_retention", "30")));
         
         // Scheduler Settings
-        schedulerStartTimeField.setText(configService.getSetting("scheduler_start_time", "09:00"));
-        schedulerFrequencyCombo.setValue(configService.getSetting("scheduler_frequency", "Once"));
-        schedulerIntervalSpinner.getValueFactory().setValue(configService.getIntSetting("scheduler_interval_hours", 6));
+        scheduler_start_time.setText(configService.getValue("scheduler", "scheduler_start_time", "09:00"));
+        scheduler_frequency.setValue(configService.getValue("scheduler", "scheduler_frequency", "Once"));
+        scheduler_interval.getValueFactory().setValue(Integer.parseInt(configService.getValue("scheduler", "scheduler_interval", "6")));
+        
+        // Email & Templates - Templates
+        thesis_reminder_template.setText(configService.getValue("email_and_templates", "thesis_reminder_template", 
+            "Dear {student_name},\\n\\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\\n\\nPlease ensure timely submission."));
+        registration_confirmation_template.setText(configService.getValue("email_and_templates", "registration_confirmation_template",
+            "Dear {student_name},\\n\\nYour thesis registration has been confirmed.\\n\\nThesis Title: {thesis_title}\\nSupervisor: {supervisor_name}\\nStart Date: {start_date}\\nEnd Date: {end_date}\\n\\nBest regards"));
+        submission_received_template.setText(configService.getValue("email_and_templates", "submission_received_template",
+            "Dear {student_name},\\n\\nWe have received your thesis submission.\\n\\nThesis Title: {thesis_title}\\nSubmission Date: {submission_date}\\n\\nYour submission will be reviewed soon.\\n\\nBest regards"));
+        
+        // Document Templates
+        thesis_template.setText(configService.getValue("email_and_templates", "thesis_template", ""));
+        certificate_template.setText(configService.getValue("email_and_templates", "certificate_template", ""));
+        
+        // Email SMTP Configuration
+        email_notifications.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "email_notifications", "false")));
+        smtp_server.setText(configService.getValue("email_and_templates", "smtp_server", "smtp.gmail.com"));
+        smtp_port.setText(configService.getValue("email_and_templates", "smtp_port", "587"));
+        email_address.setText(configService.getValue("email_and_templates", "email_address", ""));
+        email_password.setText(configService.getValue("email_and_templates", "email_password", ""));
+        use_ssl.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "use_ssl", "true")));
+        
+        // Email Notification Preferences
+        notify_thesis_deadline.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_deadline", "true")));
+        notify_thesis_registration.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_registration", "true")));
+        notify_thesis_submission_received.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_submission_received", "true")));
     }
     
     private void loadCurrentUserData() {
         currentUser = app.config.SessionManager.getInstance().getCurrentUser();
         if (currentUser != null) {
-            usernameField.setText(currentUser.getUsername());
-            emailField.setText(currentUser.getEmail() != null ? currentUser.getEmail() : "");
+            username.setText(currentUser.getUsername());
+            email.setText(currentUser.getEmail() != null ? currentUser.getEmail() : "");
         }
     }
     
     private void setupListeners() {
         // Enable/disable related fields based on checkboxes
-        backupFrequencyCombo.setDisable(!autoBackupCheck.isSelected());
-        backupTimeField.setDisable(!autoBackupCheck.isSelected());
-        backupLocationField.setDisable(!autoBackupCheck.isSelected());
-        backupRetentionSpinner.setDisable(!autoBackupCheck.isSelected());
-        autoBackupCheck.selectedProperty().addListener((obs, old, newVal) -> {
-            backupFrequencyCombo.setDisable(!newVal);
-            backupTimeField.setDisable(!newVal);
-            backupLocationField.setDisable(!newVal);
-            backupRetentionSpinner.setDisable(!newVal);
+        backup_frequency.setDisable(!auto_backup.isSelected());
+        backup_time.setDisable(!auto_backup.isSelected());
+        backup_location.setDisable(!auto_backup.isSelected());
+        backup_retention.setDisable(!auto_backup.isSelected());
+        auto_backup.selectedProperty().addListener((obs, old, newVal) -> {
+            backup_frequency.setDisable(!newVal);
+            backup_time.setDisable(!newVal);
+            backup_location.setDisable(!newVal);
+            backup_retention.setDisable(!newVal);
         });
         
         // Email notification fields
-        smtpServerField.setDisable(!emailNotificationsCheck.isSelected());
-        smtpPortField.setDisable(!emailNotificationsCheck.isSelected());
-        emailAddressField.setDisable(!emailNotificationsCheck.isSelected());
-        emailPasswordField.setDisable(!emailNotificationsCheck.isSelected());
-        useSSLCheck.setDisable(!emailNotificationsCheck.isSelected());
-        emailNotificationsCheck.selectedProperty().addListener((obs, old, newVal) -> {
-            smtpServerField.setDisable(!newVal);
-            smtpPortField.setDisable(!newVal);
-            emailAddressField.setDisable(!newVal);
-            emailPasswordField.setDisable(!newVal);
-            useSSLCheck.setDisable(!newVal);
+        smtp_server.setDisable(!email_notifications.isSelected());
+        smtp_port.setDisable(!email_notifications.isSelected());
+        email_address.setDisable(!email_notifications.isSelected());
+        email_password.setDisable(!email_notifications.isSelected());
+        use_ssl.setDisable(!email_notifications.isSelected());
+        email_notifications.selectedProperty().addListener((obs, old, newVal) -> {
+            smtp_server.setDisable(!newVal);
+            smtp_port.setDisable(!newVal);
+            email_address.setDisable(!newVal);
+            email_password.setDisable(!newVal);
+            use_ssl.setDisable(!newVal);
         });
     }
     
     @FXML
     private void handleSave() {
         try {
-            // Save General Settings
-            configService.saveSetting("language", languageCombo.getValue());
-            configService.saveSetting("notify_email_activity_type", String.valueOf(notifyEmailActivityCheck.isSelected()));
-            configService.saveSetting("notify_backup_type", String.valueOf(notifyBackupCheck.isSelected()));
-            configService.saveSetting("notify_export_import_type", String.valueOf(notifyExportImportCheck.isSelected()));
-            configService.saveSetting("deadline_reminder_days", String.valueOf(deadlineReminderDaysSpinner.getValue()));
+            // Save General Settings - using FXML IDs as config_key
+            configService.saveSettingWithCategory("general", "language", language.getValue());
+            configService.saveSettingWithCategory("general", "notify_email_activity", String.valueOf(notify_email_activity.isSelected()));
+            configService.saveSettingWithCategory("general", "notify_backup", String.valueOf(notify_backup.isSelected()));
+            configService.saveSettingWithCategory("general", "notify_export_import", String.valueOf(notify_export_import.isSelected()));
+            configService.saveSettingWithCategory("general", "deadline_reminder_days", String.valueOf(deadline_reminder_days.getValue()));
             
-            // Save Automation Settings
-            configService.saveSetting("auto_backup", String.valueOf(autoBackupCheck.isSelected()));
-            configService.saveSetting("backup_frequency", backupFrequencyCombo.getValue());
-            configService.saveSetting("backup_time", backupTimeField.getText());
-            configService.saveSetting("backup_location", backupLocationField.getText());
-            configService.saveSetting("backup_retention", String.valueOf(backupRetentionSpinner.getValue()));
-            
-            // Save Templates
-            configService.saveSetting("thesis_reminder_template", thesisReminderTemplate.getText());
-            configService.saveSetting("thesis_registration_confirmation_template_path", thesisTemplateField.getText());
-            configService.saveSetting("thesis_submission_received_template_path", certificateTemplateField.getText());
-            configService.saveSetting("registration_confirmation_template", registrationConfirmationTemplateArea.getText());
-            configService.saveSetting("submission_received_template", submissionReceivedTemplateArea.getText());
-            
-            // Save Email Settings
-            configService.saveSetting("email_notifications", String.valueOf(emailNotificationsCheck.isSelected()));
-            configService.saveSetting("smtp_server", smtpServerField.getText());
-            configService.saveSetting("smtp_port", smtpPortField.getText());
-            configService.saveSetting("email_address", emailAddressField.getText());
-            configService.saveSetting("email_password", emailPasswordField.getText());
-            configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
-            configService.saveSetting("notify_thesis_deadline", String.valueOf(notifyThesisDeadlineCheck.isSelected()));
-            configService.saveSetting("notify_thesis_registration", String.valueOf(notifyThesisRegistrationCheck.isSelected()));
-            configService.saveSetting("notify_thesis_submission_received", String.valueOf(notifyThesisSubmissionReceivedCheck.isSelected()));
+            // Save Backup Settings
+            configService.saveSettingWithCategory("backup", "auto_backup", String.valueOf(auto_backup.isSelected()));
+            configService.saveSettingWithCategory("backup", "backup_frequency", backup_frequency.getValue());
+            configService.saveSettingWithCategory("backup", "backup_time", backup_time.getText());
+            configService.saveSettingWithCategory("backup", "backup_location", backup_location.getText());
+            configService.saveSettingWithCategory("backup", "backup_retention", String.valueOf(backup_retention.getValue()));
             
             // Save Scheduler Settings
-            configService.saveSetting("scheduler_start_time", schedulerStartTimeField.getText());
-            configService.saveSetting("scheduler_frequency", schedulerFrequencyCombo.getValue());
-            configService.saveSetting("scheduler_interval_hours", String.valueOf(schedulerIntervalSpinner.getValue()));
+            configService.saveSettingWithCategory("scheduler", "scheduler_start_time", scheduler_start_time.getText());
+            configService.saveSettingWithCategory("scheduler", "scheduler_frequency", scheduler_frequency.getValue());
+            configService.saveSettingWithCategory("scheduler", "scheduler_interval", String.valueOf(scheduler_interval.getValue()));
+            
+            // Save Email & Templates
+            configService.saveSettingWithCategory("email_and_templates", "thesis_reminder_template", thesis_reminder_template.getText());
+            configService.saveSettingWithCategory("email_and_templates", "registration_confirmation_template", registration_confirmation_template.getText());
+            configService.saveSettingWithCategory("email_and_templates", "submission_received_template", submission_received_template.getText());
+            configService.saveSettingWithCategory("email_and_templates", "thesis_template", thesis_template.getText());
+            configService.saveSettingWithCategory("email_and_templates", "certificate_template", certificate_template.getText());
+            
+            // Save Email SMTP Configuration
+            configService.saveSettingWithCategory("email_and_templates", "email_notifications", String.valueOf(email_notifications.isSelected()));
+            configService.saveSettingWithCategory("email_and_templates", "smtp_server", smtp_server.getText());
+            configService.saveSettingWithCategory("email_and_templates", "smtp_port", smtp_port.getText());
+            configService.saveSettingWithCategory("email_and_templates", "email_address", email_address.getText());
+            configService.saveSettingWithCategory("email_and_templates", "email_password", email_password.getText());
+            configService.saveSettingWithCategory("email_and_templates", "use_ssl", String.valueOf(use_ssl.isSelected()));
+            
+            // Save Email Notification Preferences
+            configService.saveSettingWithCategory("email_and_templates", "notify_thesis_deadline", String.valueOf(notify_thesis_deadline.isSelected()));
+            configService.saveSettingWithCategory("email_and_templates", "notify_thesis_registration", String.valueOf(notify_thesis_registration.isSelected()));
+            configService.saveSettingWithCategory("email_and_templates", "notify_thesis_submission_received", String.valueOf(notify_thesis_submission_received.isSelected()));
             
             // Restart schedulers if settings changed
             BackupSchedulerService.getInstance().restartScheduler();
@@ -225,6 +232,7 @@ public class SettingsController {
             alert.showAndWait();
             
         } catch (Exception e) {
+            e.printStackTrace();
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Save Error");
             alert.setHeaderText("Failed to save settings");
@@ -242,7 +250,17 @@ public class SettingsController {
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
-                loadSettings(); // Reload defaults
+                // Clear all application settings from database
+                ConfigService configService = new ConfigService();
+                configService.clearApplicationSettings();
+                
+                // Reinitialize with defaults
+                DataInitializationService initService = new DataInitializationService();
+                initService.initializeDefaultData();
+                
+                // Reload the UI with new defaults
+                loadSettings();
+                
                 Alert success = new Alert(Alert.AlertType.INFORMATION);
                 success.setTitle("Settings Reset");
                 success.setContentText("All settings have been reset to defaults.");
@@ -255,20 +273,20 @@ public class SettingsController {
     private void handleBrowseBackupLocation() {
         DirectoryChooser chooser = new DirectoryChooser();
         chooser.setTitle("Select Backup Location");
-        File selectedDir = chooser.showDialog(backupLocationField.getScene().getWindow());
+        File selectedDir = chooser.showDialog(backup_location.getScene().getWindow());
         if (selectedDir != null) {
-            backupLocationField.setText(selectedDir.getAbsolutePath());
+            backup_location.setText(selectedDir.getAbsolutePath());
         }
     }
     
     @FXML
     private void handleBrowseThesisTemplate() {
-        browseForFile(thesisTemplateField, "Select Thesis Registration Confirmation Template");
+        browseForFile(thesis_template, "Select Thesis Registration Confirmation Template");
     }
     
     @FXML
     private void handleBrowseCertificateTemplate() {
-        browseForFile(certificateTemplateField, "Select Certificate Template");
+        browseForFile(certificate_template, "Select Certificate Template");
     }
     
     private void browseForFile(TextField field, String title) {
@@ -345,7 +363,7 @@ public class SettingsController {
     @FXML
     private void handleManualBackup() {
         // Validate backup location
-        String backupLocation = backupLocationField.getText();
+        String backupLocation = backup_location.getText();
         if (backupLocation == null || backupLocation.trim().isEmpty()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
             alert.setTitle("Backup Location Required");
@@ -405,7 +423,7 @@ public class SettingsController {
     @FXML
     private void handleTestEmail() {
         // Validate email configuration
-        if (!emailNotificationsCheck.isSelected()) {
+        if (!email_notifications.isSelected()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
             alert.setTitle("Email Notifications Disabled");
             alert.setHeaderText("Please enable email notifications");
@@ -414,10 +432,10 @@ public class SettingsController {
             return;
         }
         
-        String emailAddress = emailAddressField.getText();
-        String emailPassword = emailPasswordField.getText();
-        String smtpServer = smtpServerField.getText();
-        String smtpPort = smtpPortField.getText();
+        String emailAddress = email_address.getText();
+        String emailPassword = email_password.getText();
+        String smtpServer = smtp_server.getText();
+        String smtpPort = smtp_port.getText();
         
         if (emailAddress == null || emailAddress.trim().isEmpty()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
@@ -443,7 +461,7 @@ public class SettingsController {
         configService.saveSetting("smtp_port", smtpPort);
         configService.saveSetting("email_address", emailAddress);
         configService.saveSetting("email_password", emailPassword);
-        configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
+        configService.saveSetting("use_ssl", String.valueOf(use_ssl.isSelected()));
         
         // Show progress
         Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
@@ -492,7 +510,7 @@ public class SettingsController {
     @FXML
     private void handleTestEmailWithTemplate() {
         // Validate email configuration
-        if (!emailNotificationsCheck.isSelected()) {
+        if (!email_notifications.isSelected()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
             alert.setTitle("Email Notifications Disabled");
             alert.setHeaderText("Please enable email notifications");
@@ -501,11 +519,11 @@ public class SettingsController {
             return;
         }
         
-        String emailAddress = emailAddressField.getText();
-        String emailPassword = emailPasswordField.getText();
-        String smtpServer = smtpServerField.getText();
-        String smtpPort = smtpPortField.getText();
-        String templatePath = thesisTemplateField.getText();
+        String emailAddress = email_address.getText();
+        String emailPassword = email_password.getText();
+        String smtpServer = smtp_server.getText();
+        String smtpPort = smtp_port.getText();
+        String templatePath = thesis_template.getText();
         
         if (emailAddress == null || emailAddress.trim().isEmpty()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
@@ -540,7 +558,7 @@ public class SettingsController {
         configService.saveSetting("smtp_port", smtpPort);
         configService.saveSetting("email_address", emailAddress);
         configService.saveSetting("email_password", emailPassword);
-        configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
+        configService.saveSetting("use_ssl", String.valueOf(use_ssl.isSelected()));
         configService.saveSetting("thesis_registration_confirmation_template_path", templatePath);
         
         // Show progress
@@ -597,9 +615,9 @@ public class SettingsController {
             return;
         }
         
-        String newUsername = usernameField.getText();
-        String newEmail = emailField.getText();
-        String confirmPassword = accountUpdatePasswordField.getText();
+        String newUsername = username.getText();
+        String newEmail = email.getText();
+        String confirmPassword = account_update_password.getText();
         
         // Validation
         if (newUsername == null || newUsername.trim().isEmpty()) {
@@ -678,7 +696,7 @@ public class SettingsController {
         app.config.SessionManager.getInstance().setCurrentUser(currentUser);
         
         // Clear password field
-        accountUpdatePasswordField.clear();
+        account_update_password.clear();
         
         showAlert(Alert.AlertType.INFORMATION, "Success", "Account updated", message.toString());
     }
@@ -693,9 +711,9 @@ public class SettingsController {
             return;
         }
         
-        String currentPassword = currentPasswordField.getText();
-        String newPassword = newPasswordField.getText();
-        String confirmPassword = confirmNewPasswordField.getText();
+        String currentPassword = current_password.getText();
+        String newPassword = new_password.getText();
+        String confirmPassword = confirm_new_password.getText();
         
         // Validation
         if (currentPassword == null || currentPassword.trim().isEmpty()) {
@@ -740,9 +758,9 @@ public class SettingsController {
         boolean success = userService.updatePassword(currentUser.getId(), newPassword);
         if (success) {
             // Clear fields
-            currentPasswordField.clear();
-            newPasswordField.clear();
-            confirmNewPasswordField.clear();
+            current_password.clear();
+            new_password.clear();
+            confirm_new_password.clear();
             
             showAlert(Alert.AlertType.INFORMATION, "Success", "Password updated", 
                      "Your password has been successfully changed.");

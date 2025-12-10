@@ -120,12 +120,17 @@ public class DataInitializationService {
     }
     
     private void clearOldDropdownCategories() {
-        // Clear old structure where dropdowns had their own categories
+        // Clear old structure where dropdowns had their own categories OR form_dropdowns with numbered keys
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
+            // Clear old individual category structure
             session.createMutationQuery(
                 "DELETE FROM Config WHERE category IN ('examiner', 'reviewer', 'language', 'degree', 'field_of_study')")
+                .executeUpdate();
+            // Clear old form_dropdowns with numbered keys (examiner_1, examiner_2, etc.)
+            session.createMutationQuery(
+                "DELETE FROM Config WHERE category = 'form_dropdowns'")
                 .executeUpdate();
             transaction.commit();
         } catch (Exception e) {
@@ -139,52 +144,56 @@ public class DataInitializationService {
     private void initializeApplicationSettings() {
         ConfigService configService = new ConfigService();
         
-        // Clear all existing application settings (not dropdown values)
-        configService.clearApplicationSettings();
+        // Check if settings already exist - if so, don't reinitialize
+        String existingLanguage = configService.getValue("general", "language", null);
+        if (existingLanguage != null) {
+            return;
+        }
         
-        // General Tab Settings
-        configService.saveSettingWithType("general", "language", "English", "string");
-        configService.saveSettingWithType("general", "notify_deadline_type", "true", "boolean");
-        configService.saveSettingWithType("general", "notify_email_activity_type", "true", "boolean");
-        configService.saveSettingWithType("general", "notify_backup_type", "true", "boolean");
-        configService.saveSettingWithType("general", "notify_export_import_type", "true", "boolean");
-        configService.saveSettingWithType("general", "deadline_reminder_days", "7", "integer");
         
-        // Backup Tab Settings
-        configService.saveSettingWithType("backup", "auto_backup", "false", "boolean");
-        configService.saveSettingWithType("backup", "backup_frequency", "Daily", "string");
-        configService.saveSettingWithType("backup", "backup_time", "02:00", "string");
-        configService.saveSettingWithType("backup", "backup_location", "./backups", "string");
-        configService.saveSettingWithType("backup", "backup_retention", "30", "integer");
+        // General Tab Settings - matches settings.fxml "general" tab
+        configService.saveSettingWithCategory("general", "language", "English");
+        configService.saveSettingWithCategory("general", "notify_email_activity", "true");
+        configService.saveSettingWithCategory("general", "notify_backup", "true");
+        configService.saveSettingWithCategory("general", "notify_export_import", "true");
+        configService.saveSettingWithCategory("general", "deadline_reminder_days", "7");
         
-        // Email & Templates Tab Settings
-        configService.saveSettingWithType("email", "email_notifications", "false", "boolean");
-        configService.saveSettingWithType("email", "smtp_server", "smtp.gmail.com", "string");
-        configService.saveSettingWithType("email", "smtp_port", "587", "integer");
-        configService.saveSettingWithType("email", "email_address", "", "string");
-        configService.saveSettingWithType("email", "email_password", "", "string");
-        configService.saveSettingWithType("email", "use_ssl", "true", "boolean");
+        // Backup Tab Settings - matches settings.fxml "backup" tab
+        configService.saveSettingWithCategory("backup", "auto_backup", "false");
+        configService.saveSettingWithCategory("backup", "backup_frequency", "Daily");
+        configService.saveSettingWithCategory("backup", "backup_time", "02:00");
+        configService.saveSettingWithCategory("backup", "backup_location", "./backups");
+        configService.saveSettingWithCategory("backup", "backup_retention", "30");
+        
+        // Scheduler Tab Settings - matches settings.fxml "scheduler" tab
+        configService.saveSettingWithCategory("scheduler", "scheduler_start_time", "09:00");
+        configService.saveSettingWithCategory("scheduler", "scheduler_frequency", "Once");
+        configService.saveSettingWithCategory("scheduler", "scheduler_interval", "6");
+        
+        // Email & Templates Tab Settings - matches settings.fxml "email_and_templates" tab
+        // SMTP Configuration
+        configService.saveSettingWithCategory("email_and_templates", "email_notifications", "false");
+        configService.saveSettingWithCategory("email_and_templates", "smtp_server", "smtp.gmail.com");
+        configService.saveSettingWithCategory("email_and_templates", "smtp_port", "587");
+        configService.saveSettingWithCategory("email_and_templates", "email_address", "");
+        configService.saveSettingWithCategory("email_and_templates", "email_password", "");
+        configService.saveSettingWithCategory("email_and_templates", "use_ssl", "true");
         
         // Email Notification Preferences
-        configService.saveSettingWithType("email", "notify_thesis_deadline", "true", "boolean");
-        configService.saveSettingWithType("email", "notify_thesis_registration", "true", "boolean");
-        configService.saveSettingWithType("email", "notify_thesis_submission_received", "true", "boolean");
+        configService.saveSettingWithCategory("email_and_templates", "notify_thesis_deadline", "true");
+        configService.saveSettingWithCategory("email_and_templates", "notify_thesis_registration", "true");
+        configService.saveSettingWithCategory("email_and_templates", "notify_thesis_submission_received", "true");
         
-        // Scheduler Settings
-        configService.saveSettingWithType("scheduler", "scheduler_start_time", "09:00", "string");
-        configService.saveSettingWithType("scheduler", "scheduler_frequency", "Once", "string");
-        configService.saveSettingWithType("scheduler", "scheduler_interval_hours", "6", "integer");
+        // Email Templates (TextArea content)
+        configService.saveSettingWithCategory("email_and_templates", "thesis_reminder_template", 
+            "Dear {student_name},\n\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\nPlease ensure timely submission.\n\nBest regards");
+        configService.saveSettingWithCategory("email_and_templates", "registration_confirmation_template",
+            "Dear {student_name},\n\nYour thesis registration has been confirmed.\n\nThesis Title: {thesis_title}\nSupervisor: {supervisor_name}\nStart Date: {start_date}\nEnd Date: {end_date}\n\nBest regards");
+        configService.saveSettingWithCategory("email_and_templates", "submission_received_template",
+            "Dear {student_name},\n\nWe have received your thesis submission.\n\nThesis Title: {thesis_title}\nSubmission Date: {submission_date}\n\nYour submission will be reviewed soon.\n\nBest regards");
         
-        // Email Templates
-        configService.saveSettingWithType("email", "thesis_reminder_template", 
-            "Dear {student_name},\n\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\nPlease ensure timely submission.\n\nBest regards", "text");
-        configService.saveSettingWithType("email", "registration_confirmation_template",
-            "Dear {student_name},\n\nYour thesis registration has been confirmed.\n\nThesis Title: {thesis_title}\nSupervisor: {supervisor_name}\nStart Date: {start_date}\nEnd Date: {end_date}\n\nBest regards", "text");
-        configService.saveSettingWithType("email", "submission_received_template",
-            "Dear {student_name},\n\nWe have received your thesis submission.\n\nThesis Title: {thesis_title}\nSubmission Date: {submission_date}\n\nYour submission will be reviewed soon.\n\nBest regards", "text");
-        
-        // Document Templates
-        configService.saveSettingWithType("email", "thesis_registration_confirmation_template_path", "", "string");
-        configService.saveSettingWithType("email", "thesis_submission_received_template_path", "", "string");
+        // Document Template Paths (file paths for PDF templates)
+        configService.saveSettingWithCategory("email_and_templates", "thesis_template", "");
+        configService.saveSettingWithCategory("email_and_templates", "certificate_template", "");
     }
 }

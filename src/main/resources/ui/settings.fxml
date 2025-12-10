@@ -15,8 +15,8 @@
             <HBox alignment="CENTER_LEFT" spacing="15">
                 <Label text="⚙️ Settings" styleClass="settings-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="saveBtn" text="Save Changes" styleClass="save-settings-btn" onAction="#handleSave"/>
-                <Button fx:id="resetBtn" text="Reset to Defaults" styleClass="reset-settings-btn" onAction="#handleReset"/>
+                <Button fx:id="save" text="Save Changes" styleClass="save-settings-btn" onAction="#handleSave"/>
+                <Button fx:id="reset" text="Reset to Defaults" styleClass="reset-settings-btn" onAction="#handleReset"/>
                 <padding>
                     <Insets top="20" bottom="20" left="20" right="20"/>
                 </padding>
@@ -27,10 +27,10 @@
     
     <!-- Center: Tab Pane -->
     <center>
-        <TabPane fx:id="settingsTabPane" tabClosingPolicy="UNAVAILABLE" styleClass="settings-tab-pane">
+        <TabPane fx:id="settings_tabs" tabClosingPolicy="UNAVAILABLE" styleClass="settings-tab-pane">
             
             <!-- General Settings Tab -->
-            <Tab text="General" styleClass="settings-tab">
+            <Tab fx:id="general" text="General" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>
@@ -44,7 +44,7 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Application Language:" minWidth="200"/>
-                                <ComboBox fx:id="languageCombo" prefWidth="200">
+                                <ComboBox fx:id="language" prefWidth="200">
                                 </ComboBox>
                             </HBox>
                         </VBox>
@@ -55,15 +55,15 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyEmailActivityCheck" text="Email Activity (with sent/failed counts)"/>
+                                <CheckBox fx:id="notify_email_activity" text="Email Activity (with sent/failed counts)"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyBackupCheck" text="Backup Operations (with status)"/>
+                                <CheckBox fx:id="notify_backup" text="Backup Operations (with status)"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyExportImportCheck" text="Import/Export Operations (with status)"/>
+                                <CheckBox fx:id="notify_export_import" text="Import/Export Operations (with status)"/>
                             </HBox>
                         </VBox>
 
@@ -74,7 +74,7 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Deadline reminder before (days):" minWidth="250"/>
-                                <Spinner fx:id="deadlineReminderDaysSpinner" prefWidth="150" editable="true"/>
+                                <Spinner fx:id="deadline_reminder_days" prefWidth="150" editable="true"/>
                             </HBox>
                         </VBox>
                     </VBox>
@@ -82,7 +82,7 @@
             </Tab>
             
             <!-- Backup Settings Tab -->
-            <Tab text="Backup" styleClass="settings-tab">
+            <Tab fx:id="backup" text="Backup" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>
@@ -95,29 +95,29 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="autoBackupCheck" text="Enable automated backups"/>
+                                <CheckBox fx:id="auto_backup" text="Enable automated backups"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Backup frequency:" minWidth="250"/>
-                                <ComboBox fx:id="backupFrequencyCombo" prefWidth="200">
+                                <ComboBox fx:id="backup_frequency" prefWidth="200">
                                 </ComboBox>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Backup time:" minWidth="250"/>
-                                <TextField fx:id="backupTimeField" promptText="HH:MM" prefWidth="150"/>
+                                <TextField fx:id="backup_time" promptText="HH:MM" prefWidth="150"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Backup location:" minWidth="250"/>
-                                <TextField fx:id="backupLocationField" prefWidth="300"/>
+                                <TextField fx:id="backup_location" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseBackupLocation"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Keep backups for (days):" minWidth="250"/>
-                                <Spinner fx:id="backupRetentionSpinner" prefWidth="150" editable="true"/>
+                                <Spinner fx:id="backup_retention" prefWidth="150" editable="true"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
@@ -131,7 +131,7 @@
             </Tab>
             
             <!-- Scheduler Settings Tab -->
-            <Tab text="Scheduler" styleClass="settings-tab">
+            <Tab fx:id="scheduler" text="Scheduler" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>
@@ -146,19 +146,19 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Start Time (HH:MM):" minWidth="200"/>
-                                <TextField fx:id="schedulerStartTimeField" promptText="09:00" prefWidth="100"/>
+                                <TextField fx:id="scheduler_start_time" promptText="09:00" prefWidth="100"/>
                                 <Label text="(24-hour format)" styleClass="help-text"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Frequency per Day:" minWidth="200"/>
-                                <ComboBox fx:id="schedulerFrequencyCombo" prefWidth="150"/>
+                                <ComboBox fx:id="scheduler_frequency" prefWidth="150"/>
                                 <Label text="(how many times to check daily)" styleClass="help-text"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Interval Between Checks (hours):" minWidth="200"/>
-                                <Spinner fx:id="schedulerIntervalSpinner" prefWidth="100" editable="true"/>
+                                <Spinner fx:id="scheduler_interval" prefWidth="100" editable="true"/>
                                 <Label text="(for Twice/Thrice frequency)" styleClass="help-text"/>
                             </HBox>
                             
@@ -174,7 +174,7 @@
             </Tab>
             
             <!-- Templates & Notifications Tab -->
-            <Tab text="Email &amp; Templates" styleClass="settings-tab">
+            <Tab fx:id="email_and_templates" text="Email &amp; Templates" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>
@@ -201,15 +201,15 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyThesisDeadlineCheck" text="Thesis Deadline Reminder"/>
+                                <CheckBox fx:id="notify_thesis_deadline" text="Thesis Deadline Reminder"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyThesisRegistrationCheck" text="Thesis Registration Confirmation"/>
+                                <CheckBox fx:id="notify_thesis_registration" text="Thesis Registration Confirmation"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyThesisSubmissionReceivedCheck" text="Thesis Submission Received"/>
+                                <CheckBox fx:id="notify_thesis_submission_received" text="Thesis Submission Received"/>
                             </HBox>
                         </VBox>
                         
@@ -220,19 +220,19 @@
                             
                             <VBox spacing="10">
                                 <Label text="Thesis Deadline Reminder:" styleClass="subsection-label"/>
-                                <TextArea fx:id="thesisReminderTemplate" prefRowCount="4" wrapText="true" 
+                                <TextArea fx:id="thesis_reminder_template" prefRowCount="4" wrapText="true" 
                                          promptText="Enter thesis reminder template..."/>
                             </VBox>
 
                              <VBox spacing="5" styleClass="setting-row">
                                 <Label text="Thesis Registration Confirmation Email:" styleClass="template-label"/>
-                                <TextArea fx:id="registrationConfirmationTemplateArea" prefRowCount="6" wrapText="true" 
+                                <TextArea fx:id="registration_confirmation_template" prefRowCount="6" wrapText="true" 
                                          promptText="Enter email template for thesis registration confirmation..."/>
                             </VBox>
                             
                             <VBox spacing="5" styleClass="setting-row">
                                 <Label text="Thesis Submission Received Email:" styleClass="template-label"/>
-                                <TextArea fx:id="submissionReceivedTemplateArea" prefRowCount="6" wrapText="true" 
+                                <TextArea fx:id="submission_received_template" prefRowCount="6" wrapText="true" 
                                          promptText="Enter email template for thesis submission confirmation..."/>
                             </VBox>
                         </VBox>
@@ -244,13 +244,13 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Thesis Registration Confirmation Merge Document:" minWidth="250"/>
-                                <TextField fx:id="thesisTemplateField" prefWidth="300"/>
+                                <TextField fx:id="thesis_template" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseThesisTemplate"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Thesis Submission Received Merge Document:" minWidth="250"/>
-                                <TextField fx:id="certificateTemplateField" prefWidth="300"/>
+                                <TextField fx:id="certificate_template" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseCertificateTemplate"/>
                             </HBox>
                         </VBox>
@@ -261,31 +261,31 @@
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="emailNotificationsCheck" text="Enable email notifications"/>
+                                <CheckBox fx:id="email_notifications" text="Enable email notifications"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="SMTP Server:" minWidth="150"/>
-                                <TextField fx:id="smtpServerField" prefWidth="300" promptText="smtp.gmail.com"/>
+                                <TextField fx:id="smtp_server" prefWidth="300" promptText="smtp.gmail.com"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="SMTP Port:" minWidth="150"/>
-                                <TextField fx:id="smtpPortField" prefWidth="150" promptText="587"/>
+                                <TextField fx:id="smtp_port" prefWidth="150" promptText="587"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Email Address:" minWidth="150"/>
-                                <TextField fx:id="emailAddressField" prefWidth="300" promptText="your@email.com"/>
+                                <TextField fx:id="email_address" prefWidth="300" promptText="your@email.com"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Email Password:" minWidth="150"/>
-                                <PasswordField fx:id="emailPasswordField" prefWidth="300"/>
+                                <PasswordField fx:id="email_password" prefWidth="300"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="useSSLCheck" text="Use SSL/TLS"/>
+                                <CheckBox fx:id="use_ssl" text="Use SSL/TLS"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
@@ -305,7 +305,7 @@
             </Tab>
             
             <!-- User Account Tab -->
-            <Tab text="User Account" styleClass="settings-tab">
+            <Tab fx:id="user_account" text="User Account" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>
@@ -319,19 +319,19 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Username:" minWidth="200"/>
-                                <TextField fx:id="usernameField" prefWidth="300" 
+                                <TextField fx:id="username" prefWidth="300" 
                                           promptText="Enter username"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Email Address:" minWidth="200"/>
-                                <TextField fx:id="emailField" prefWidth="300" 
+                                <TextField fx:id="email" prefWidth="300" 
                                           promptText="Enter email address"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Confirm Password:" minWidth="200"/>
-                                <PasswordField fx:id="accountUpdatePasswordField" prefWidth="300" 
+                                <PasswordField fx:id="account_update_password" prefWidth="300" 
                                               promptText="Enter current password to confirm changes"/>
                             </HBox>
                             
@@ -349,19 +349,19 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Current Password:" minWidth="200"/>
-                                <PasswordField fx:id="currentPasswordField" prefWidth="300" 
+                                <PasswordField fx:id="current_password" prefWidth="300" 
                                               promptText="Enter current password"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="New Password:" minWidth="200"/>
-                                <PasswordField fx:id="newPasswordField" prefWidth="300" 
+                                <PasswordField fx:id="new_password" prefWidth="300" 
                                               promptText="Enter new password"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Confirm New Password:" minWidth="200"/>
-                                <PasswordField fx:id="confirmNewPasswordField" prefWidth="300" 
+                                <PasswordField fx:id="confirm_new_password" prefWidth="300" 
                                               promptText="Re-enter new password"/>
                             </HBox>
                             
@@ -376,7 +376,7 @@
             </Tab>
             
             <!-- Dropdown Values Tab -->
-            <Tab text="Form Dropdown Values" styleClass="settings-tab">
+            <Tab fx:id="form_dropdown_values" text="Form Dropdown Values" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>
@@ -392,19 +392,19 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Examiners:" minWidth="200"/>
-                                <Button text="Manage Examiners" onAction="#manageExaminers" 
+                                <Button fx:id="examiners_dropdown" text="Manage Examiners" onAction="#manageExaminers" 
                                         styleClass="secondary-btn" prefWidth="200"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Reviewers:" minWidth="200"/>
-                                <Button text="Manage Reviewers" onAction="#manageReviewers" 
+                                <Button fx:id="reviewers_dropdown" text="Manage Reviewers" onAction="#manageReviewers" 
                                         styleClass="secondary-btn" prefWidth="200"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Preferred Languages:" minWidth="200"/>
-                                <Button text="Manage Languages" onAction="#manageLanguages" 
+                                <Button fx:id="languages_dropdown" text="Manage Languages" onAction="#manageLanguages" 
                                         styleClass="secondary-btn" prefWidth="200"/>
                             </HBox>
                         </VBox>
@@ -416,13 +416,13 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Degrees:" minWidth="200"/>
-                                <Button text="Manage Degrees" onAction="#manageDegrees" 
+                                <Button fx:id="degrees_dropdown" text="Manage Degrees" onAction="#manageDegrees" 
                                         styleClass="secondary-btn" prefWidth="200"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Fields of Study:" minWidth="200"/>
-                                <Button text="Manage Fields of Study" onAction="#manageFieldsOfStudy" 
+                                <Button fx:id="fields_of_study_dropdown" text="Manage Fields of Study" onAction="#manageFieldsOfStudy" 
                                         styleClass="secondary-btn" prefWidth="200"/>
                             </HBox>
                         </VBox>

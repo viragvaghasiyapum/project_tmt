@@ -55,9 +55,9 @@ public class EmailSchedulerService {
         }
         
         // Get scheduler settings
-        String startTime = configService.getSetting("scheduler_start_time", "09:00");
-        String frequency = configService.getSetting("scheduler_frequency", "Once");
-        int intervalHours = configService.getIntSetting("scheduler_interval_hours", 6);
+        String startTime = configService.getValue("scheduler", "scheduler_start_time", "09:00");
+        String frequency = configService.getValue("scheduler", "scheduler_frequency", "Once");
+        int intervalHours = Integer.parseInt(configService.getValue("scheduler", "scheduler_interval", "6"));
         
         // Cancel existing task if any
         stopScheduler();
@@ -153,7 +153,7 @@ public class EmailSchedulerService {
             int submissionsSent = 0, submissionsFailed = 0;
             
             // Get reminder settings
-            int reminderDays = configService.getIntSetting("deadline_reminder_days", 7);
+            int reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
             LocalDate checkDate = LocalDate.now().plusDays(reminderDays);
             
             for (Thesis thesis : allTheses) {

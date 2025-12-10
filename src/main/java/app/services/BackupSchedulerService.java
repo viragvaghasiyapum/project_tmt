@@ -136,7 +136,7 @@ public class BackupSchedulerService {
      * Core backup logic
      */
     private BackupResult performBackup() {
-        String backupLocation = configService.getSetting("backup_location", "./backups");
+        String backupLocation = configService.getValue("backup", "backup_location", "./backups");
         
         if (backupLocation == null || backupLocation.trim().isEmpty()) {
             return new BackupResult(false, null, "Backup location not configured");
@@ -220,7 +220,7 @@ public class BackupSchedulerService {
      * Clean old backups based on retention policy
      */
     private void cleanOldBackups(Path backupDir) {
-        int retentionDays = configService.getIntSetting("backup_retention", 30);
+        int retentionDays = Integer.parseInt(configService.getValue("backup", "backup_retention", "30"));
         LocalDateTime cutoffDate = LocalDateTime.now().minusDays(retentionDays);
         
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(backupDir, "tmt_*")) {
