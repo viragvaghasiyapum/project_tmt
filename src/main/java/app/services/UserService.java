@@ -164,4 +164,165 @@ public class UserService {
         update(user);
         return true;
     }
+    
+    // Update username
+    public boolean updateUsername(Long userId, String newUsername) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            // Check if username already exists
+            Long count = session.createQuery(
+                "SELECT COUNT(u) FROM AppUser u WHERE u.username = :username AND u.id != :userId", Long.class)
+                .setParameter("username", newUsername)
+                .setParameter("userId", userId)
+                .getSingleResult();
+            
+            if (count > 0) {
+                System.err.println("Username already exists: " + newUsername);
+                return false;
+            }
+            
+            transaction = session.beginTransaction();
+            AppUser user = session.get(AppUser.class, userId);
+            if (user != null) {
+                user.setUsername(newUsername);
+                session.merge(user);
+                transaction.commit();
+                return true;
+            }
+            return false;
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error updating username: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    // Update password
+    public boolean updatePassword(Long userId, String newPassword) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            AppUser user = session.get(AppUser.class, userId);
+            if (user != null) {
+                user.setPasswordHash(hashPassword(newPassword));
+                session.merge(user);
+                transaction.commit();
+                return true;
+            }
+            return false;
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error updating password: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    // Update email
+    public boolean updateEmail(Long userId, String newEmail) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            // Check if email already exists for another user
+            Long count = session.createQuery(
+                "SELECT COUNT(u) FROM AppUser u WHERE u.email = :email AND u.id != :userId", Long.class)
+                .setParameter("email", newEmail)
+                .setParameter("userId", userId)
+                .getSingleResult();
+            
+            if (count > 0) {
+                System.err.println("Email already in use: " + newEmail);
+                return false;
+            }
+            
+            transaction = session.beginTransaction();
+            AppUser user = session.get(AppUser.class, userId);
+            if (user != null) {
+                user.setEmail(newEmail);
+                session.merge(user);
+                transaction.commit();
+                return true;
+            }
+            return false;
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error updating email: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    // Get user by email
+    public AppUser getUserByEmail(String email) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery(
+                "FROM AppUser WHERE email = :email", AppUser.class)
+                .setParameter("email", email)
+                .uniqueResult();
+        } catch (Exception e) {
+            System.err.println("Error finding user by email: " + e.getMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
+    
+    // Generate random password
+    private String generateRandomPassword() {
+        String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%";
+        StringBuilder password = new StringBuilder();
+        java.util.Random random = new java.util.Random();
+        for (int i = 0; i < 12; i++) {
+            password.append(chars.charAt(random.nextInt(chars.length())));
+        }
+        return password.toString();
+    }
+    
+    // Reset password and send email
+    public String resetPasswordAndSendEmail(String email) throws Exception {
+        AppUser user = getUserByEmail(email);
+        if (user == null) {
+            throw new Exception("No account found with this email address. Please verify your email and try again.");
+        }
+        
+        // Verify that the user has an email set and it matches
+        if (user.getEmail() == null || user.getEmail().trim().isEmpty()) {
+            throw new Exception("This account does not have an email address registered. Please contact an administrator.");
+        }
+        
+        if (!user.getEmail().equalsIgnoreCase(email.trim())) {
+            throw new Exception("The provided email does not match the email registered for this account.");
+        }
+        
+        // Generate new password
+        String newPassword = generateRandomPassword();
+        
+        // Update password in database
+        boolean updated = updatePassword(user.getId(), newPassword);
+        if (!updated) {
+            throw new Exception("Failed to update password. Please try again or contact support.");
+        }
+        
+        // Send email with new password
+        try {
+            EmailService emailService = new EmailService();
+            String subject = "Password Reset - Thesis Management Tool";
+            String body = "Hello " + user.getUsername() + ",\n\n" +
+                         "Your password has been reset successfully.\n\n" +
+                         "Your new temporary password is: " + newPassword + "\n\n" +
+                         "Please login and change your password immediately.\n\n" +
+                         "Best regards,\n" +
+                         "Thesis Management Tool";
+            
+            emailService.sendEmail(email, subject, body);
+            return newPassword;
+        } catch (Exception e) {
+            throw new Exception("Failed to send reset email. Please check your email configuration: " + e.getMessage());
+        }
+    }
 }

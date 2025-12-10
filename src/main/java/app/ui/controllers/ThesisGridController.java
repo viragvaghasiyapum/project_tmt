@@ -11,8 +11,14 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.stage.FileChooser;
 
+import java.io.File;
+import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -21,6 +27,7 @@ import java.util.Optional;
 import app.entities.Thesis;
 import app.entities.Student;
 import app.services.ThesisService;
+import app.services.CsvImportExportService;
 import app.services.ConfigService;
 import app.ui.dialogs.AddEditThesisDialog;
 
@@ -38,7 +45,6 @@ public class ThesisGridController {
     @FXML private MenuButton bulkActionsMenu;
     @FXML private MenuItem deleteSelectedMenuItem;
     @FXML private MenuItem exportSelectedMenuItem;
-    @FXML private MenuItem markCompletedMenuItem;
     
     // Active Filters
     @FXML private HBox activeFiltersContainer;
@@ -71,6 +77,8 @@ public class ThesisGridController {
     @FXML private TableColumn<Thesis, Boolean> colAlumniPart;
     @FXML private TableColumn<Thesis, Boolean> colRequirementMet;
     @FXML private TableColumn<Thesis, String> colComment;
+    @FXML private TableColumn<Thesis, String> colCreatedAt;
+    @FXML private TableColumn<Thesis, String> colUpdatedAt;
     @FXML private TableColumn<Thesis, Void> colActions;
     
     // Pagination
@@ -247,6 +255,19 @@ public class ThesisGridController {
         setupEditableTextColumn(colComment, (thesis, newValue) -> {
             thesis.setComment(newValue);
             thesisService.save(thesis);
+        });
+        
+        // Timestamp columns (non-editable)
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
+        colCreatedAt.setCellValueFactory(cellData -> {
+            Instant createdAt = cellData.getValue().getCreatedAt();
+            return new javafx.beans.property.SimpleStringProperty(
+                createdAt != null ? formatter.format(createdAt) : "N/A");
+        });
+        colUpdatedAt.setCellValueFactory(cellData -> {
+            Instant updatedAt = cellData.getValue().getUpdatedAt();
+            return new javafx.beans.property.SimpleStringProperty(
+                updatedAt != null ? formatter.format(updatedAt) : "N/A");
         });
         
         // Format boolean columns
@@ -1378,6 +1399,42 @@ public class ThesisGridController {
         submittedDateRangeBox.getChildren().addAll(new Label("From:"), submittedDateFrom, new Label("To:"), submittedDateTo);
         submittedDateBox.getChildren().addAll(submittedDateLabel, submittedDateRangeBox);
         
+        // Created At Date Range
+        VBox createdAtBox = new VBox(5);
+        Label createdAtLabel = new Label("Created At Range:");
+        createdAtLabel.setStyle("-fx-font-weight: bold;");
+        HBox createdAtRangeBox = new HBox(10);
+        DatePicker createdAtFrom = new DatePicker();
+        createdAtFrom.setPromptText("From");
+        if (currentFilterValues.containsKey("createdAtFrom")) {
+            createdAtFrom.setValue((LocalDate) currentFilterValues.get("createdAtFrom"));
+        }
+        DatePicker createdAtTo = new DatePicker();
+        createdAtTo.setPromptText("To");
+        if (currentFilterValues.containsKey("createdAtTo")) {
+            createdAtTo.setValue((LocalDate) currentFilterValues.get("createdAtTo"));
+        }
+        createdAtRangeBox.getChildren().addAll(new Label("From:"), createdAtFrom, new Label("To:"), createdAtTo);
+        createdAtBox.getChildren().addAll(createdAtLabel, createdAtRangeBox);
+        
+        // Updated At Date Range
+        VBox updatedAtBox = new VBox(5);
+        Label updatedAtLabel = new Label("Updated At Range:");
+        updatedAtLabel.setStyle("-fx-font-weight: bold;");
+        HBox updatedAtRangeBox = new HBox(10);
+        DatePicker updatedAtFrom = new DatePicker();
+        updatedAtFrom.setPromptText("From");
+        if (currentFilterValues.containsKey("updatedAtFrom")) {
+            updatedAtFrom.setValue((LocalDate) currentFilterValues.get("updatedAtFrom"));
+        }
+        DatePicker updatedAtTo = new DatePicker();
+        updatedAtTo.setPromptText("To");
+        if (currentFilterValues.containsKey("updatedAtTo")) {
+            updatedAtTo.setValue((LocalDate) currentFilterValues.get("updatedAtTo"));
+        }
+        updatedAtRangeBox.getChildren().addAll(new Label("From:"), updatedAtFrom, new Label("To:"), updatedAtTo);
+        updatedAtBox.getChildren().addAll(updatedAtLabel, updatedAtRangeBox);
+        
         // Preferred Language (ComboBox with dynamic values)
         VBox langBox = new VBox(5);
         Label langLabel = new Label("Preferred Language:");
@@ -1443,6 +1500,8 @@ public class ThesisGridController {
             startDateBox,
             endDateBox,
             submittedDateBox,
+            createdAtBox,
+            updatedAtBox,
             langBox,
             commentBox,
             new Separator(),
@@ -1495,6 +1554,10 @@ public class ThesisGridController {
             endDateTo.setValue(null);
             submittedDateFrom.setValue(null);
             submittedDateTo.setValue(null);
+            createdAtFrom.setValue(null);
+            createdAtTo.setValue(null);
+            updatedAtFrom.setValue(null);
+            updatedAtTo.setValue(null);
             langText.setValue("");
             commentText.clear();
             alumniCombo.setValue("Any");
@@ -1623,6 +1686,30 @@ public class ThesisGridController {
                 if (submittedDateTo.getValue() != null) {
                     filters.setSubmittedDateTo(submittedDateTo.getValue());
                     filterValues.put("submittedDateTo", submittedDateTo.getValue());
+                    hasAnyFilter = true;
+                }
+                
+                // Created At date range
+                if (createdAtFrom.getValue() != null) {
+                    filters.setCreatedAtFrom(createdAtFrom.getValue());
+                    filterValues.put("createdAtFrom", createdAtFrom.getValue());
+                    hasAnyFilter = true;
+                }
+                if (createdAtTo.getValue() != null) {
+                    filters.setCreatedAtTo(createdAtTo.getValue());
+                    filterValues.put("createdAtTo", createdAtTo.getValue());
+                    hasAnyFilter = true;
+                }
+                
+                // Updated At date range
+                if (updatedAtFrom.getValue() != null) {
+                    filters.setUpdatedAtFrom(updatedAtFrom.getValue());
+                    filterValues.put("updatedAtFrom", updatedAtFrom.getValue());
+                    hasAnyFilter = true;
+                }
+                if (updatedAtTo.getValue() != null) {
+                    filters.setUpdatedAtTo(updatedAtTo.getValue());
+                    filterValues.put("updatedAtTo", updatedAtTo.getValue());
                     hasAnyFilter = true;
                 }
                 
@@ -1829,12 +1916,47 @@ public class ThesisGridController {
     
     @FXML private void exportSelected() {
         List<Thesis> selectedItems = getSelectedItems();
-        // TODO: Implement export functionality
-    }
-    
-    @FXML private void markSelectedCompleted() {
-        List<Thesis> selectedItems = getSelectedItems();
-        // TODO: Implement mark as completed functionality
+        
+        if (selectedItems.isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("No Selection");
+            alert.setHeaderText("No records selected");
+            alert.setContentText("Please select at least one thesis record to export.");
+            alert.showAndWait();
+            return;
+        }
+        
+        // Show file chooser
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Export Selected Thesis Records");
+        fileChooser.setInitialFileName("thesis_selected_export.csv");
+        fileChooser.getExtensionFilters().add(
+            new FileChooser.ExtensionFilter("CSV Files", "*.csv")
+        );
+        
+        File file = fileChooser.showSaveDialog(tableView.getScene().getWindow());
+        
+        if (file != null) {
+            try {
+                CsvImportExportService exportService = new CsvImportExportService();
+                exportService.exportSelectedToCSV(file, selectedItems);
+                
+                // Show success message
+                Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                alert.setTitle("Export Successful");
+                alert.setHeaderText("Export completed");
+                alert.setContentText("Successfully exported " + selectedItems.size() + 
+                                   " thesis record(s) to:\n" + file.getAbsolutePath());
+                alert.showAndWait();
+                
+            } catch (IOException e) {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Export Failed");
+                alert.setHeaderText("Failed to export records");
+                alert.setContentText("Error: " + e.getMessage());
+                alert.showAndWait();
+            }
+        }
     }
     
     private List<Thesis> getSelectedItems() {

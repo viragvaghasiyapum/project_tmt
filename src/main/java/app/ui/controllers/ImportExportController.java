@@ -1,216 +1,188 @@
 package app.ui.controllers;
 
 import app.services.CsvImportExportService;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import java.io.File;
+import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 public class ImportExportController {
+
+    @FXML private RadioButton exportAllRadio;
+    @FXML private RadioButton exportDateRangeRadio;
+    @FXML private ToggleGroup exportRangeGroup;
+    @FXML private VBox dateRangeBox;
+    @FXML private DatePicker fromDatePicker;
+    @FXML private DatePicker toDatePicker;
     
-    @FXML private CheckBox skipDuplicatesCheck;
-    @FXML private CheckBox updateExistingCheck;
-    
+    @FXML private RadioButton skipDuplicatesRadio;
+    @FXML private RadioButton updateExistingRadio;
+    @FXML private ToggleGroup duplicateHandlingGroup;
+    @FXML private ProgressBar progressBar;
     @FXML private TextArea logArea;
     @FXML private Label statusLabel;
-    
-    @FXML private ProgressBar progressBar;
-    
-    private final CsvImportExportService csvService;
-    
-    public ImportExportController() {
-        this.csvService = new CsvImportExportService();
-    }
-    
+
+    private CsvImportExportService csvService;
+
     @FXML
-    private void initialize() {
-        // Link checkboxes
-        skipDuplicatesCheck.selectedProperty().addListener((obs, old, newVal) -> {
-            if (newVal) {
-                updateExistingCheck.setSelected(false);
+    public void initialize() {
+        csvService = new CsvImportExportService();
+        logArea.setText("Import/Export operations will be logged here.\n");
+        statusLabel.setText("Ready");
+        
+        // Set up listener for radio button changes
+        exportRangeGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
+            if (newToggle == exportDateRangeRadio) {
+                dateRangeBox.setDisable(false);
+            } else {
+                dateRangeBox.setDisable(true);
             }
         });
         
-        updateExistingCheck.selectedProperty().addListener((obs, old, newVal) -> {
-            if (newVal) {
-                skipDuplicatesCheck.setSelected(false);
-            }
-        });
-        
-        progressBar.setVisible(false);
+        // Set default date range to current month
+        LocalDate now = LocalDate.now();
+        fromDatePicker.setValue(now.withDayOfMonth(1));
+        toDatePicker.setValue(now);
     }
-    
+
     @FXML
     private void handleExport() {
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Export to CSV");
-        fileChooser.getExtensionFilters().add(
+        // Validate date range if selected
+        if (exportDateRangeRadio.isSelected()) {
+            LocalDate fromDate = fromDatePicker.getValue();
+            LocalDate toDate = toDatePicker.getValue();
+            
+            if (fromDate == null || toDate == null) {
+                showAlert(Alert.AlertType.WARNING, "Date Range Required", 
+                         "Please select both start and end dates for the date range export.");
+                return;
+            }
+            
+            if (fromDate.isAfter(toDate)) {
+                showAlert(Alert.AlertType.WARNING, "Invalid Date Range", 
+                         "Start date must be before or equal to end date.");
+                return;
+            }
+        }
+        
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Export Data to CSV");
+        chooser.getExtensionFilters().add(
             new FileChooser.ExtensionFilter("CSV Files", "*.csv")
         );
-        
-        fileChooser.setInitialFileName("thesis_data_export.csv");
-        
-        File file = fileChooser.showSaveDialog(getStage());
-        
+        chooser.setInitialFileName("thesis_data_export.csv");
+
+        Stage stage = (Stage) logArea.getScene().getWindow();
+        File file = chooser.showSaveDialog(stage);
+
         if (file != null) {
             progressBar.setVisible(true);
-            progressBar.setProgress(-1); // Indeterminate
-            logArea.clear();
-            
-            try {
-                csvService.exportCombinedToCSV(file);
-                logArea.appendText("✓ Data exported successfully to: " + file.getAbsolutePath() + "\n");
-                statusLabel.setText("Export completed successfully");
-                statusLabel.setStyle("-fx-text-fill: green;");
-                
-                Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                alert.setTitle("Export Successful");
-                alert.setHeaderText(null);
-                alert.setContentText("Data exported successfully to:\n" + file.getAbsolutePath());
-                alert.showAndWait();
-                
-            } catch (Exception e) {
-                logArea.appendText("✗ Export failed: " + e.getMessage() + "\n");
-                statusLabel.setText("Export failed");
-                statusLabel.setStyle("-fx-text-fill: red;");
-                
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Export Error");
-                alert.setHeaderText("Failed to export data");
-                alert.setContentText(e.getMessage());
-                alert.showAndWait();
-            } finally {
-                progressBar.setVisible(false);
-            }
+            statusLabel.setText("Exporting...");
+
+            boolean useAllData = exportAllRadio.isSelected();
+            LocalDate fromDate = fromDatePicker.getValue();
+            LocalDate toDate = toDatePicker.getValue();
+
+            // Run in background thread
+            new Thread(() -> {
+                try {
+                    if (useAllData) {
+                        csvService.exportCombinedToCSV(file);
+                        Platform.runLater(() -> {
+                            logArea.appendText("Export completed successfully (All data) to: " + file.getAbsolutePath() + "\n");
+                            statusLabel.setText("Export completed");
+                            progressBar.setVisible(false);
+                        });
+                    } else {
+                        // Convert LocalDate to Instant (start of day for fromDate, end of day for toDate)
+                        Instant fromInstant = fromDate.atStartOfDay(ZoneId.systemDefault()).toInstant();
+                        Instant toInstant = toDate.atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant();
+                        
+                        csvService.exportCombinedToCSV(file, fromInstant, toInstant);
+                        Platform.runLater(() -> {
+                            logArea.appendText("Export completed successfully (Date range: " + fromDate + " to " + toDate + 
+                                             ") to: " + file.getAbsolutePath() + "\n");
+                            statusLabel.setText("Export completed");
+                            progressBar.setVisible(false);
+                        });
+                    }
+                } catch (IOException e) {
+                    Platform.runLater(() -> {
+                        logArea.appendText("Export failed: " + e.getMessage() + "\n");
+                        statusLabel.setText("Export failed");
+                        progressBar.setVisible(false);
+                    });
+                }
+            }).start();
         }
     }
-    
+
     @FXML
     private void handleImport() {
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Import from CSV");
-        fileChooser.getExtensionFilters().add(
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Import Data from CSV");
+        chooser.getExtensionFilters().add(
             new FileChooser.ExtensionFilter("CSV Files", "*.csv")
         );
-        
-        File file = fileChooser.showOpenDialog(getStage());
-        
+
+        Stage stage = (Stage) logArea.getScene().getWindow();
+        File file = chooser.showOpenDialog(stage);
+
         if (file != null) {
-            // Confirm import
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-            confirm.setTitle("Confirm Import");
-            confirm.setHeaderText("Import data from CSV");
-            confirm.setContentText("This will import data from:\n" + file.getName() + "\n\n" +
-                (skipDuplicatesCheck.isSelected() ? "Duplicates will be skipped." :
-                 updateExistingCheck.isSelected() ? "Existing records will be updated." :
-                 "Duplicates will cause errors.") + "\n\nContinue?");
-            
-            confirm.showAndWait().ifPresent(response -> {
-                if (response == ButtonType.OK) {
-                    performImport(file);
+            boolean skipDuplicates = skipDuplicatesRadio.isSelected();
+            // updateExistingRadio means we DON'T skip duplicates, we update them
+
+            progressBar.setVisible(true);
+            statusLabel.setText("Importing...");
+
+            // Run in background thread
+            new Thread(() -> {
+                try {
+                    CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(file, skipDuplicates);
+                    Platform.runLater(() -> {
+                        logArea.appendText("Import completed:\n");
+                        logArea.appendText("Imported: " + result.getTotalImported() + "\n");
+                        logArea.appendText("Updated: " + result.getTotalUpdated() + "\n");
+                        logArea.appendText("Skipped: " + result.getTotalSkipped() + "\n");
+                        if (result.hasErrors()) {
+                            logArea.appendText("Errors: " + result.getTotalErrors() + "\n");
+                            for (String error : result.getErrors()) {
+                                logArea.appendText("  " + error + "\n");
+                            }
+                        }
+                        statusLabel.setText(result.isSuccess() ? "Import completed" : "Import completed with errors");
+                        progressBar.setVisible(false);
+                    });
+                } catch (IOException e) {
+                    Platform.runLater(() -> {
+                        logArea.appendText("Import failed: " + e.getMessage() + "\n");
+                        statusLabel.setText("Import failed");
+                        progressBar.setVisible(false);
+                    });
                 }
-            });
+            }).start();
         }
     }
-    
-    private void performImport(File file) {
-        progressBar.setVisible(true);
-        progressBar.setProgress(-1);
-        logArea.clear();
-        
-        boolean skipDuplicates = skipDuplicatesCheck.isSelected() || !updateExistingCheck.isSelected();
-        
-        try {
-            logArea.appendText("Importing data from: " + file.getName() + "\n\n");
-            CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(file, skipDuplicates);
-            
-            // Display results
-            logArea.appendText("=== Import Results ===\n");
-            logArea.appendText(String.format("✓ Imported: %d\n", result.getTotalImported()));
-            logArea.appendText(String.format("↻ Updated: %d\n", result.getTotalUpdated()));
-            logArea.appendText(String.format("⊘ Skipped: %d\n", result.getTotalSkipped()));
-            logArea.appendText(String.format("✗ Errors: %d\n\n", result.getTotalErrors()));
-            
-            if (!result.getImported().isEmpty()) {
-                logArea.appendText("=== Imported ===\n");
-                result.getImported().forEach(msg -> logArea.appendText(msg + "\n"));
-                logArea.appendText("\n");
-            }
-            
-            if (!result.getUpdated().isEmpty()) {
-                logArea.appendText("=== Updated ===\n");
-                result.getUpdated().forEach(msg -> logArea.appendText(msg + "\n"));
-                logArea.appendText("\n");
-            }
-            
-            if (!result.getSkipped().isEmpty()) {
-                logArea.appendText("=== Skipped ===\n");
-                result.getSkipped().forEach(msg -> logArea.appendText(msg + "\n"));
-                logArea.appendText("\n");
-            }
-            
-            if (!result.getErrors().isEmpty()) {
-                logArea.appendText("=== Errors ===\n");
-                result.getErrors().forEach(msg -> logArea.appendText(msg + "\n"));
-                logArea.appendText("\n");
-            }
-            
-            if (result.isSuccess()) {
-                statusLabel.setText("Import completed successfully");
-                statusLabel.setStyle("-fx-text-fill: green;");
-                
-                Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                alert.setTitle("Import Successful");
-                alert.setHeaderText("Import completed");
-                alert.setContentText(String.format(
-                    "Imported: %d\nUpdated: %d\nSkipped: %d\nErrors: %d",
-                    result.getTotalImported(),
-                    result.getTotalUpdated(),
-                    result.getTotalSkipped(),
-                    result.getTotalErrors()
-                ));
-                alert.showAndWait();
-            } else if (result.hasErrors()) {
-                statusLabel.setText("Import completed with errors");
-                statusLabel.setStyle("-fx-text-fill: orange;");
-                
-                Alert alert = new Alert(Alert.AlertType.WARNING);
-                alert.setTitle("Import Completed with Errors");
-                alert.setHeaderText("Import finished with some errors");
-                alert.setContentText(String.format(
-                    "Imported: %d\nUpdated: %d\nSkipped: %d\nErrors: %d\n\nCheck the log for details.",
-                    result.getTotalImported(),
-                    result.getTotalUpdated(),
-                    result.getTotalSkipped(),
-                    result.getTotalErrors()
-                ));
-                alert.showAndWait();
-            }
-            
-        } catch (Exception e) {
-            logArea.appendText("✗ Import failed: " + e.getMessage() + "\n");
-            statusLabel.setText("Import failed");
-            statusLabel.setStyle("-fx-text-fill: red;");
-            
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Import Error");
-            alert.setHeaderText("Failed to import data");
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        } finally {
-            progressBar.setVisible(false);
-        }
-    }
-    
+
     @FXML
     private void handleClearLog() {
-        logArea.clear();
-        statusLabel.setText("");
+        logArea.setText("");
+        statusLabel.setText("Log cleared");
     }
     
-    private Stage getStage() {
-        return (Stage) logArea.getScene().getWindow();
+    private void showAlert(Alert.AlertType alertType, String title, String message) {
+        Alert alert = new Alert(alertType);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

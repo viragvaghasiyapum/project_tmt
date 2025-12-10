@@ -51,7 +51,7 @@
                         
                         <!-- Notifications -->
                         <VBox spacing="10" styleClass="settings-section">
-                            <Label text="Notifications" styleClass="section-title"/>
+                            <Label text="Desktop Notifications" styleClass="section-title"/>
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
@@ -69,11 +69,24 @@
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <CheckBox fx:id="notifyExportImportCheck" text="Export/Import"/>
                             </HBox>
+                        </VBox>
+
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Reminders" styleClass="section-title"/>
+                            <Separator/>
+                            <Label text="(used for both desktop and email notifications)" styleClass="help-text"/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Deadline reminder before (days):" minWidth="250"/>
                                 <Spinner fx:id="deadlineReminderDaysSpinner" prefWidth="150" editable="true"/>
                             </HBox>
+
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Reminder Time:" minWidth="120"/>
+                                <ComboBox fx:id="deadlineReminderTimeCombo" prefWidth="100" editable="false"/>
+                            </HBox>
+
+                            
                         </VBox>
                     </VBox>
                 </ScrollPane>
@@ -129,12 +142,48 @@
             </Tab>
             
             <!-- Templates & Notifications Tab -->
-            <Tab text="Templates &amp; Notifications" styleClass="settings-tab">
+            <Tab text="Email &amp; Templates" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>
                             <Insets top="20" bottom="20" left="20" right="20"/>
                         </padding>
+                        
+                        <!-- Variable Reference -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Available Variables for Templates" styleClass="section-title"/>
+                            <Separator/>
+                            <Label text="You can use the following variables in your templates:" styleClass="help-text"/>
+                            <VBox spacing="5" styleClass="variables-list">
+                                <Label text="• {student_name} - Student's full name" styleClass="variable-item"/>
+                                <Label text="• {student_id} - Student ID number" styleClass="variable-item"/>
+                                <Label text="• {thesis_title} - Thesis title" styleClass="variable-item"/>
+                                <Label text="• {supervisor_name} - Supervisor's name" styleClass="variable-item"/>
+                                <Label text="• {deadline} - Submission deadline" styleClass="variable-item"/>
+                            </VBox>
+                        </VBox>
+
+                        <!-- Notification Preferences -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="Email Notification Preferences" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyNewThesisRegistrationCheck" text="Notify on new thesis registration"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyThesisDeadlineApproachingCheck" text="Notify when thesis deadline is approaching"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyThesisRegistrationMergeCheck" text="Notify thesis registration with merge document"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notifyThesisSubmissionMergeCheck" text="Notify thesis submission with merge document"/>
+                            </HBox>
+                        </VBox>
                         
                         <!-- Email Templates -->
                         <VBox spacing="10" styleClass="settings-section">
@@ -142,25 +191,31 @@
                             <Separator/>
                             
                             <VBox spacing="10">
-                                <Label text="Thesis Submission Reminder:" styleClass="subsection-label"/>
+                                <Label text="Thesis Deadline Reminder:" styleClass="subsection-label"/>
                                 <TextArea fx:id="thesisReminderTemplate" prefRowCount="4" wrapText="true" 
                                          promptText="Enter thesis reminder template..."/>
+                            </VBox>
+
+                             <VBox spacing="5" styleClass="setting-row">
+                                <Label text="Thesis Registration Confirmation Email:" styleClass="template-label"/>
+                                <TextArea fx:id="registrationConfirmationTemplateArea" prefRowCount="6" wrapText="true" 
+                                         promptText="Enter email template for thesis registration confirmation..."/>
                             </VBox>
                         </VBox>
                         
                         <!-- Document Templates -->
                         <VBox spacing="10" styleClass="settings-section">
-                            <Label text="Document Templates" styleClass="section-title"/>
+                            <Label text="Email Document Templates" styleClass="section-title"/>
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Default thesis template:" minWidth="250"/>
+                                <Label text="Thesis Confirmation Merge Document:" minWidth="250"/>
                                 <TextField fx:id="thesisTemplateField" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseThesisTemplate"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Certificate template:" minWidth="250"/>
+                                <Label text="Thesis Submission Merge Document:" minWidth="250"/>
                                 <TextField fx:id="certificateTemplateField" prefWidth="300"/>
                                 <Button text="Browse..." onAction="#handleBrowseCertificateTemplate"/>
                             </HBox>
@@ -168,7 +223,7 @@
                         
                         <!-- Email Notifications -->
                         <VBox spacing="10" styleClass="settings-section">
-                            <Label text="Email Notifications" styleClass="section-title"/>
+                            <Label text="Email SMTP Configuration" styleClass="section-title"/>
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
@@ -211,44 +266,83 @@
                                 <Label text="(Includes thesis template as attachment)" styleClass="help-text"/>
                             </HBox>
                         </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- User Account Tab -->
+            <Tab text="User Account" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
                         
-                        <!-- Notification Preferences -->
+                        <!-- Account Information -->
                         <VBox spacing="10" styleClass="settings-section">
-                            <Label text="Notification Preferences" styleClass="section-title"/>
+                            <Label text="Account Information" styleClass="section-title"/>
                             <Separator/>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyNewThesisCheck" text="Notify on new thesis submission"/>
+                                <Label text="Username:" minWidth="200"/>
+                                <TextField fx:id="usernameField" prefWidth="300" 
+                                          promptText="Enter username"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyStatusChangeCheck" text="Notify on thesis status change"/>
+                                <Label text="Email Address:" minWidth="200"/>
+                                <TextField fx:id="emailField" prefWidth="300" 
+                                          promptText="Enter email address"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="notifyDeadlineApproachingCheck" text="Notify when deadline is approaching"/>
+                                <Label text="Confirm Password:" minWidth="200"/>
+                                <PasswordField fx:id="accountUpdatePasswordField" prefWidth="300" 
+                                              promptText="Enter current password to confirm changes"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Region minWidth="200"/>
+                                <Button text="Update Account Information" onAction="#handleUpdateAccount" 
+                                       styleClass="primary-btn" prefWidth="250"/>
                             </HBox>
                         </VBox>
                         
-                        <!-- Variable Reference -->
+                        <!-- Change Password -->
                         <VBox spacing="10" styleClass="settings-section">
-                            <Label text="Available Variables for Templates" styleClass="section-title"/>
+                            <Label text="Change Password" styleClass="section-title"/>
                             <Separator/>
-                            <Label text="You can use the following variables in your templates:" styleClass="help-text"/>
-                            <VBox spacing="5" styleClass="variables-list">
-                                <Label text="• {student_name} - Student's full name" styleClass="variable-item"/>
-                                <Label text="• {student_id} - Student ID number" styleClass="variable-item"/>
-                                <Label text="• {thesis_title} - Thesis title" styleClass="variable-item"/>
-                                <Label text="• {supervisor_name} - Supervisor's name" styleClass="variable-item"/>
-                                <Label text="• {deadline} - Submission deadline" styleClass="variable-item"/>
-                            </VBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Current Password:" minWidth="200"/>
+                                <PasswordField fx:id="currentPasswordField" prefWidth="300" 
+                                              promptText="Enter current password"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="New Password:" minWidth="200"/>
+                                <PasswordField fx:id="newPasswordField" prefWidth="300" 
+                                              promptText="Enter new password"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Confirm New Password:" minWidth="200"/>
+                                <PasswordField fx:id="confirmNewPasswordField" prefWidth="300" 
+                                              promptText="Re-enter new password"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Region minWidth="200"/>
+                                <Button text="Update Password" onAction="#handleChangePassword" 
+                                       styleClass="primary-btn" prefWidth="200"/>
+                            </HBox>
                         </VBox>
                     </VBox>
                 </ScrollPane>
             </Tab>
             
             <!-- Dropdown Values Tab -->
-            <Tab text="Dropdown Values" styleClass="settings-tab">
+            <Tab text="Form Dropdown Values" styleClass="settings-tab">
                 <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
                     <VBox spacing="20" styleClass="settings-content">
                         <padding>

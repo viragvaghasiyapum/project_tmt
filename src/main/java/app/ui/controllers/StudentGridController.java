@@ -3,16 +3,16 @@ package app.ui.controllers;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.Node;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
-import javafx.geometry.Insets;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
 
 import app.entities.Student;
 import app.services.StudentService;
@@ -25,21 +25,9 @@ public class StudentGridController {
     @FXML private TextField searchField;
     @FXML private Button searchBtn;
     @FXML private Button clearSearchBtn;
-    @FXML private Button addBtn;
-    
-    // Bulk Actions
-    @FXML private MenuButton bulkActionsMenu;
-    @FXML private MenuItem deleteSelectedMenuItem;
-    @FXML private MenuItem exportSelectedMenuItem;
-    
-    // Sticky Column
-    @FXML private VBox checkboxColumn;
-    @FXML private CheckBox selectAllCheckbox;
-    @FXML private ScrollPane stickyScrollPane;
     
     // Table
     @FXML private TableView<Student> tableView;
-    @FXML private TableColumn<Student, Void> colCheckbox;
     @FXML private TableColumn<Student, Long> colId;
     @FXML private TableColumn<Student, String> colStudentId;
     @FXML private TableColumn<Student, String> colName;
@@ -53,13 +41,14 @@ public class StudentGridController {
     @FXML private TableColumn<Student, String> colDegree;
     @FXML private TableColumn<Student, String> colFieldOfStudy;
     @FXML private TableColumn<Student, String> colExamRegulations;
+    @FXML private TableColumn<Student, String> colCreatedAt;
+    @FXML private TableColumn<Student, String> colUpdatedAt;
     @FXML private TableColumn<Student, Void> colActions;
     
     // Pagination
     @FXML private ComboBox<String> recordsPerPageCombo;
     @FXML private Label pageInfoLabel;
     @FXML private Label totalRecordsLabel;
-    @FXML private Label selectedItemsLabel;
     @FXML private Button firstPageBtn;
     @FXML private Button prevPageBtn;
     @FXML private Button nextPageBtn;
@@ -68,8 +57,6 @@ public class StudentGridController {
     
     // Data and State (Database-level pagination - no client-side collections)
     private ObservableList<Student> currentPageData;
-    
-    private Map<Student, CheckBox> rowCheckBoxes = new HashMap<>();
     
     // Pagination State
     private int currentPage = 0;
@@ -103,7 +90,6 @@ public class StudentGridController {
         setupTable();
         setupSearch();
         setupPagination();
-        setupStickyColumn();
         loadData();
     }
     
@@ -115,9 +101,6 @@ public class StudentGridController {
     
     private void setupTable() {
         // Configure columns based on database schema
-        
-        // Setup checkbox column as first column
-        setupCheckboxColumn();
         
         // Regular ID column (non-editable)
         colId.setCellValueFactory(cellData -> 
@@ -206,6 +189,19 @@ public class StudentGridController {
             student.setExaminationRegulations(newValue);
             studentService.save(student);
             refreshStudentInAllRecords(student);
+        });
+        
+        // Timestamp columns (non-editable)
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
+        colCreatedAt.setCellValueFactory(cellData -> {
+            Instant createdAt = cellData.getValue().getCreatedAt();
+            return new javafx.beans.property.SimpleStringProperty(
+                createdAt != null ? formatter.format(createdAt) : "N/A");
+        });
+        colUpdatedAt.setCellValueFactory(cellData -> {
+            Instant updatedAt = cellData.getValue().getUpdatedAt();
+            return new javafx.beans.property.SimpleStringProperty(
+                updatedAt != null ? formatter.format(updatedAt) : "N/A");
         });
         
         // Setup actions column
@@ -552,87 +548,17 @@ public class StudentGridController {
         });
     }
     
-    private void setupCheckboxColumn() {
-        colCheckbox.setCellFactory(column -> new TableCell<Student, Void>() {
-            private final CheckBox checkBox = new CheckBox();
-            private Long recordId;
-            
-            {
-                checkBox.getStyleClass().add("grid-checkbox");
-                checkBox.setSelected(false); // Initialize as unselected
-                
-                checkBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
-                    if (!isEmpty() && recordId != null) {
-                        Student student = getTableView().getItems().get(getIndex());
-                        if (newVal) {
-                            rowCheckBoxes.put(student, checkBox);
-                        } else {
-                            rowCheckBoxes.remove(student);
-                        }
-                        updateSelectedLabel();
-                        updateBulkActionsState();
-                    }
-                });
-            }
-            
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty) {
-                    setGraphic(null);
-                    recordId = null;
-                } else {
-                    Student student = getTableView().getItems().get(getIndex());
-                    recordId = student.getId();
-                    checkBox.setUserData(recordId); // Store ID as user data
-                    checkBox.setSelected(rowCheckBoxes.containsKey(student));
-                    setGraphic(checkBox);
-                }
-            }
-        });
-        
-        // Setup select all checkbox in column header
-        CheckBox headerCheckbox = new CheckBox();
-        headerCheckbox.getStyleClass().add("grid-header-checkbox");
-        headerCheckbox.setSelected(false); // Initialize as unselected
-        colCheckbox.setGraphic(headerCheckbox);
-        
-        headerCheckbox.setOnAction(e -> {
-            boolean selected = headerCheckbox.isSelected();
-            rowCheckBoxes.clear();
-            if (selected) {
-                for (Student student : currentPageData) {
-                    CheckBox cb = new CheckBox();
-                    cb.setSelected(true);
-                    cb.setUserData(student.getId());
-                    rowCheckBoxes.put(student, cb);
-                }
-            }
-            tableView.refresh();
-            updateSelectedLabel();
-            updateBulkActionsState();
-        });
-    }
-    
     private void setupActionsColumn() {
         colActions.setCellFactory(column -> new TableCell<Student, Void>() {
             private final Button editBtn = new Button("✏️");
-            private final Button deleteBtn = new Button("🗑️");
-            private final HBox buttons = new HBox(5, editBtn, deleteBtn);
             
             {
                 editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
-                deleteBtn.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 
                 editBtn.setOnAction(e -> {
                     Student student = getTableView().getItems().get(getIndex());
                     editStudent(student);
                 });
-                
-                deleteBtn.setOnAction(e -> {
-                    Student student = getTableView().getItems().get(getIndex());
-                    deleteStudent(student);
-                });
             }
             
             @Override
@@ -641,7 +567,7 @@ public class StudentGridController {
                 if (empty) {
                     setGraphic(null);
                 } else {
-                    setGraphic(buttons);
+                    setGraphic(editBtn);
                 }
             }
         });
@@ -680,16 +606,6 @@ public class StudentGridController {
         });
     }
     
-    private void setupStickyColumn() {
-        // Hide the old sticky column since we're using table column checkboxes
-        checkboxColumn.setVisible(false);
-        checkboxColumn.setManaged(false);
-        selectAllCheckbox.setVisible(false);
-        selectAllCheckbox.setManaged(false);
-        stickyScrollPane.setVisible(false);
-        stickyScrollPane.setManaged(false);
-    }
-    
     private void loadData() {
         // Database-level pagination with H2 Full-Text Search
         int offset = currentPage * recordsPerPage;
@@ -719,62 +635,20 @@ public class StudentGridController {
      * Refresh student grid data - used when student data is updated from other views
      */
     public void refreshData() {
-        rowCheckBoxes.clear();
         currentPage = 0;
         loadData();
     }
     
     private void updateDisplay() {
-        // Update checkboxes
-        updateCheckboxColumn();
-        
         // Update labels
         totalRecordsLabel.setText(totalRecords + " record" + (totalRecords != 1 ? "s" : ""));
         pageInfoLabel.setText("Page " + (currentPage + 1) + " of " + totalPages);
-        updateSelectedLabel();
         
         // Update pagination buttons
         firstPageBtn.setDisable(currentPage == 0);
         prevPageBtn.setDisable(currentPage == 0);
         nextPageBtn.setDisable(currentPage >= totalPages - 1);
         lastPageBtn.setDisable(currentPage >= totalPages - 1);
-        
-        updateBulkActionsState();
-    }
-    
-    private void updateCheckboxColumn() {
-        checkboxColumn.getChildren().clear();
-        rowCheckBoxes.clear();
-        
-        for (Student student : currentPageData) {
-            CheckBox checkBox = new CheckBox();
-            checkBox.getStyleClass().add("grid-checkbox");
-            checkBox.setPrefHeight(40);
-            checkBox.setMaxHeight(40);
-            checkBox.setMinHeight(40);
-            
-            VBox.setMargin(checkBox, new Insets(0, 0, 0, 15));
-            
-            checkBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
-                updateSelectedLabel();
-                updateBulkActionsState();
-            });
-            
-            rowCheckBoxes.put(student, checkBox);
-            checkboxColumn.getChildren().add(checkBox);
-        }
-    }
-    
-    private void updateSelectedLabel() {
-        long selectedCount = rowCheckBoxes.values().stream()
-            .filter(CheckBox::isSelected)
-            .count();
-        selectedItemsLabel.setText(selectedCount + " selected");
-    }
-    
-    private void updateBulkActionsState() {
-        boolean hasSelection = rowCheckBoxes.values().stream().anyMatch(CheckBox::isSelected);
-        bulkActionsMenu.setDisable(!hasSelection);
     }
     
     @FXML
@@ -786,15 +660,6 @@ public class StudentGridController {
     @FXML
     private void clearSearch() {
         searchField.clear();
-    }
-    
-    @FXML
-    private void addNewStudent() {
-        Optional<Student> result = AddEditStudentDialog.showAddDialog();
-        result.ifPresent(student -> {
-            loadData();
-            updateDisplay();
-        });
     }
     
     private void editStudent(Student student) {
@@ -816,46 +681,6 @@ public class StudentGridController {
             studentService.delete(student);
             loadData();
         }
-    }
-    
-    @FXML
-    private void toggleSelectAll() {
-        boolean selectAll = selectAllCheckbox.isSelected();
-        rowCheckBoxes.values().forEach(cb -> cb.setSelected(selectAll));
-    }
-    
-    @FXML
-    private void deleteSelected() {
-        List<Student> toDelete = new ArrayList<>();
-        rowCheckBoxes.forEach((student, checkbox) -> {
-            if (checkbox.isSelected()) {
-                toDelete.add(student);
-            }
-        });
-        
-        if (toDelete.isEmpty()) return;
-        
-        Alert confirmDialog = new Alert(Alert.AlertType.CONFIRMATION);
-        confirmDialog.setTitle("Delete Students");
-        confirmDialog.setHeaderText("Delete " + toDelete.size() + " student(s)?");
-        confirmDialog.setContentText("This action cannot be undone. Are you sure?");
-        
-        Optional<ButtonType> result = confirmDialog.showAndWait();
-        if (result.isPresent() && result.get() == ButtonType.OK) {
-            toDelete.forEach(student -> studentService.delete(student));
-            selectAllCheckbox.setSelected(false);
-            loadData();
-        }
-    }
-    
-    @FXML
-    private void exportSelected() {
-        // Placeholder for export functionality
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Export");
-        alert.setHeaderText("Export functionality");
-        alert.setContentText("Export feature will be implemented soon.");
-        alert.showAndWait();
     }
     
     @FXML

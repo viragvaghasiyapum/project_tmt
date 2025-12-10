@@ -65,22 +65,6 @@
                     onAction="#handleLogin"
                     defaultButton="true"
                     maxWidth="Infinity"/>
-            
-            <!-- Register Link -->
-            <HBox alignment="CENTER" spacing="5">
-                <Label text="Don't have an account?" styleClass="register-text"/>
-                <Hyperlink text="Register here" 
-                          styleClass="register-link"
-                          onAction="#handleRegister"/>
-            </HBox>
-        </VBox>
-        
-        <!-- Footer -->
-        <VBox alignment="CENTER" spacing="5" styleClass="login-footer">
-            <Separator prefWidth="300"/>
-            <Label text="Default credentials:" styleClass="info-text"/>
-            <Label text="Admin: admin / admin" styleClass="info-text"/>
-            <Label text="User: user / user" styleClass="info-text"/>
         </VBox>
     </VBox>
     

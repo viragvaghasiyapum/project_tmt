@@ -20,6 +20,10 @@ public class SessionManager {
         this.currentUser = user;
     }
     
+    public void setCurrentUser(AppUser user) {
+        this.currentUser = user;
+    }
+    
     public void logout() {
         this.currentUser = null;
     }

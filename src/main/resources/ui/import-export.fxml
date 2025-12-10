@@ -30,12 +30,34 @@
             <Label text="Export Data" styleClass="section-title"/>
             <Separator/>
             
-            <Label text="Export all thesis data including student information to a CSV file." styleClass="help-text" wrapText="true"/>
+            <Label text="Export thesis data including student information to a CSV file." styleClass="help-text" wrapText="true"/>
+            
+            <VBox spacing="10" styleClass="export-settings">
+                <Label text="Export Range:" styleClass="section-subtitle"/>
+                
+                <RadioButton fx:id="exportAllRadio" text="Export All Data" selected="true">
+                    <toggleGroup>
+                        <ToggleGroup fx:id="exportRangeGroup"/>
+                    </toggleGroup>
+                </RadioButton>
+                
+                <RadioButton fx:id="exportDateRangeRadio" text="Export by Date Range" toggleGroup="$exportRangeGroup"/>
+                
+                <VBox spacing="8" fx:id="dateRangeBox" disable="true">
+                    <Label text="Date Range (based on updated_at):" styleClass="help-text"/>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="From:"/>
+                        <DatePicker fx:id="fromDatePicker" promptText="Start date" prefWidth="150"/>
+                        <Label text="To:"/>
+                        <DatePicker fx:id="toDatePicker" promptText="End date" prefWidth="150"/>
+                    </HBox>
+                </VBox>
+            </VBox>
             
             <Label text="The CSV file will contain all database fields from both student and thesis tables in a flat structure." 
                    styleClass="help-text" wrapText="true"/>
             
-            <Region VBox.vgrow="ALWAYS" minHeight="20"/>
+            <Region VBox.vgrow="ALWAYS" minHeight="5"/>
             
             <Button text="📤 Export to CSV" onAction="#handleExport" 
                     styleClass="primary-btn" maxWidth="Infinity" minHeight="35"/>
@@ -51,8 +73,14 @@
             
             <VBox spacing="8" styleClass="import-settings">
                 <Label text="Duplicate handling:" styleClass="section-subtitle"/>
-                <CheckBox fx:id="skipDuplicatesCheck" text="Skip duplicates" selected="true"/>
-                <CheckBox fx:id="updateExistingCheck" text="Update existing records"/>
+                
+                <RadioButton fx:id="skipDuplicatesRadio" text="Skip duplicates (ignore existing records)" selected="true">
+                    <toggleGroup>
+                        <ToggleGroup fx:id="duplicateHandlingGroup"/>
+                    </toggleGroup>
+                </RadioButton>
+                
+                <RadioButton fx:id="updateExistingRadio" text="Update existing records (overwrite data)" toggleGroup="$duplicateHandlingGroup"/>
             </VBox>
             
             <Region VBox.vgrow="ALWAYS" minHeight="20"/>

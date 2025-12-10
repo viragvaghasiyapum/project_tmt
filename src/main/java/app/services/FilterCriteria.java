@@ -26,6 +26,10 @@ public class FilterCriteria {
     private LocalDate endDateTo;
     private LocalDate submittedDateFrom;
     private LocalDate submittedDateTo;
+    private LocalDate createdAtFrom;
+    private LocalDate createdAtTo;
+    private LocalDate updatedAtFrom;
+    private LocalDate updatedAtTo;
     private String preferredLang;
     private String comment;
     
@@ -81,6 +85,18 @@ public class FilterCriteria {
     
     public LocalDate getSubmittedDateTo() { return submittedDateTo; }
     public void setSubmittedDateTo(LocalDate submittedDateTo) { this.submittedDateTo = submittedDateTo; }
+    
+    public LocalDate getCreatedAtFrom() { return createdAtFrom; }
+    public void setCreatedAtFrom(LocalDate createdAtFrom) { this.createdAtFrom = createdAtFrom; }
+    
+    public LocalDate getCreatedAtTo() { return createdAtTo; }
+    public void setCreatedAtTo(LocalDate createdAtTo) { this.createdAtTo = createdAtTo; }
+    
+    public LocalDate getUpdatedAtFrom() { return updatedAtFrom; }
+    public void setUpdatedAtFrom(LocalDate updatedAtFrom) { this.updatedAtFrom = updatedAtFrom; }
+    
+    public LocalDate getUpdatedAtTo() { return updatedAtTo; }
+    public void setUpdatedAtTo(LocalDate updatedAtTo) { this.updatedAtTo = updatedAtTo; }
     
     public String getPreferredLang() { return preferredLang; }
     public void setPreferredLang(String preferredLang) { this.preferredLang = preferredLang; }

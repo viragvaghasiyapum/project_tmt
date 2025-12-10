@@ -46,6 +46,19 @@ public class StudentService {
         }
     }
 
+    public Student findByStudentId(String studentId) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Student> query = session.createQuery(
+                "FROM Student WHERE studentId = :studentId", Student.class);
+            query.setParameter("studentId", studentId);
+            return query.uniqueResult();
+        } catch (Exception e) {
+            System.err.println("Error finding student by student ID: " + e.getMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
+
     public void save(Student student) {
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {

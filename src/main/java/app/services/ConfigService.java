@@ -112,77 +112,117 @@ public class ConfigService {
     
     /**
      * Get dropdown values as a list (with caching)
+     * @param dropdownType - examiner, reviewer, language, degree, field_of_study
      */
-    public List<String> getDropdownValues(String category) {
+    public List<String> getDropdownValues(String dropdownType) {
         // Return cached values if available
-        if (dropdownCache.containsKey(category)) {
-            return new ArrayList<>(dropdownCache.get(category));
+        if (dropdownCache.containsKey(dropdownType)) {
+            return new ArrayList<>(dropdownCache.get(dropdownType));
         }
         
-        // Load from database and cache
-        List<Config> configs = findByCategory(category);
-        List<String> values = configs.stream()
-            .map(Config::getValue)
-            .sorted()
-            .toList();
-        
-        dropdownCache.put(category, new ArrayList<>(values));
-        return new ArrayList<>(values);
+        // Load from database - query where category = 'form_dropdowns' and key LIKE 'dropdownType_%'
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Config> query = session.createQuery(
+                "FROM Config WHERE category = 'form_dropdowns' AND key LIKE :pattern", Config.class);
+            query.setParameter("pattern", dropdownType + "_%");
+            List<String> values = query.getResultList().stream()
+                .map(Config::getValue)
+                .sorted()
+                .toList();
+            
+            dropdownCache.put(dropdownType, new ArrayList<>(values));
+            return new ArrayList<>(values);
+        } catch (Exception e) {
+            System.err.println("Error fetching dropdown values: " + e.getMessage());
+            return new ArrayList<>();
+        }
     }
     
     /**
      * Add a new dropdown value (invalidates cache)
+     * @param dropdownType - examiner, reviewer, language, degree, field_of_study
      */
-    public void addDropdownValue(String category, String value) {
+    public void addDropdownValue(String dropdownType, String value) {
         if (value == null || value.trim().isEmpty()) {
             return;
         }
         
-        // Check if value already exists
         String normalizedValue = value.trim();
-        List<Config> existing = findByCategory(category);
-        boolean exists = existing.stream()
-            .anyMatch(c -> c.getValue().equalsIgnoreCase(normalizedValue));
+        List<String> existing = getDropdownValues(dropdownType);
         
-        if (!exists) {
-            Config config = new Config(category, normalizedValue, normalizedValue, "dropdown");
+        // Check if value already exists
+        if (existing.stream().anyMatch(v -> v.equalsIgnoreCase(normalizedValue))) {
+            return;
+        }
+        
+        // Find next available number for this dropdown type
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<String> query = session.createQuery(
+                "SELECT c.key FROM Config c WHERE c.category = 'form_dropdowns' AND c.key LIKE :pattern", String.class);
+            query.setParameter("pattern", dropdownType + "_%");
+            List<String> keys = query.getResultList();
+            
+            int nextNum = 1;
+            if (!keys.isEmpty()) {
+                nextNum = keys.stream()
+                    .map(k -> k.substring(dropdownType.length() + 1))
+                    .mapToInt(Integer::parseInt)
+                    .max()
+                    .orElse(0) + 1;
+            }
+            
+            String newKey = dropdownType + "_" + nextNum;
+            Config config = new Config("form_dropdowns", newKey, normalizedValue, "dropdown_value");
             save(config);
-            // Invalidate cache for this category
-            dropdownCache.remove(category);
+            
+            // Invalidate cache
+            dropdownCache.remove(dropdownType);
+        } catch (Exception e) {
+            System.err.println("Error adding dropdown value: " + e.getMessage());
         }
     }
     
     /**
      * Delete a dropdown value (invalidates cache)
      */
-    public void deleteDropdownValue(String category, String value) {
-        List<Config> configs = findByCategory(category);
-        configs.stream()
-            .filter(c -> c.getValue().equals(value))
-            .findFirst()
-            .ifPresent(this::delete);
-        // Invalidate cache for this category
-        dropdownCache.remove(category);
+    public void deleteDropdownValue(String dropdownType, String value) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Config> query = session.createQuery(
+                "FROM Config WHERE category = 'form_dropdowns' AND key LIKE :pattern AND value = :value", Config.class);
+            query.setParameter("pattern", dropdownType + "_%");
+            query.setParameter("value", value);
+            query.uniqueResultOptional().ifPresent(this::delete);
+            
+            // Invalidate cache
+            dropdownCache.remove(dropdownType);
+        } catch (Exception e) {
+            System.err.println("Error deleting dropdown value: " + e.getMessage());
+        }
     }
     
     /**
      * Update a dropdown value (invalidates cache)
      */
-    public void updateDropdownValue(String category, String oldValue, String newValue) {
+    public void updateDropdownValue(String dropdownType, String oldValue, String newValue) {
         if (newValue == null || newValue.trim().isEmpty()) {
             return;
         }
         
-        List<Config> configs = findByCategory(category);
-        configs.stream()
-            .filter(c -> c.getValue().equals(oldValue))
-            .findFirst()
-            .ifPresent(config -> {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Config> query = session.createQuery(
+                "FROM Config WHERE category = 'form_dropdowns' AND key LIKE :pattern AND value = :value", Config.class);
+            query.setParameter("pattern", dropdownType + "_%");
+            query.setParameter("value", oldValue);
+            query.uniqueResultOptional().ifPresent(config -> {
                 config.setValue(newValue.trim());
                 save(config);
             });
-        // Invalidate cache for this category
-        dropdownCache.remove(category);
+            
+            // Invalidate cache
+            dropdownCache.remove(dropdownType);
+        } catch (Exception e) {
+            System.err.println("Error updating dropdown value: " + e.getMessage());
+        }
     }
     
     /**
@@ -198,27 +238,74 @@ public class ConfigService {
      */
     public void warmupCache() {
         if (!cacheInitialized) {
-            getDropdownValues("examiner");
-            getDropdownValues("reviewer");
-            getDropdownValues("language");
-            getDropdownValues("degree");
-            getDropdownValues("field_of_study");
+            // Preload all dropdown types from form_dropdowns
+            String[] types = {"examiner", "reviewer", "language", "degree", "field_of_study"};
+            for (String type : types) {
+                getDropdownValues(type);
+            }
             cacheInitialized = true;
         }
     }
     
     /**
-     * Get application setting value
+     * Get application setting value (backward compatibility - uses multiple categories)
      */
     public String getSetting(String key, String defaultValue) {
-        return getValue("app_settings", key, defaultValue);
+        // Try to find in any category (general, backup, email)
+        String[] categories = {"general", "backup", "email"};
+        for (String category : categories) {
+            Config config = findByKey(category, key);
+            if (config != null) {
+                return config.getValue();
+            }
+        }
+        return defaultValue;
     }
     
     /**
-     * Save application setting
+     * Save application setting (backward compatibility - tries to update existing or save to general)
      */
     public void saveSetting(String key, String value) {
-        setValue("app_settings", key, value, "setting");
+        // Try to find in any category
+        String[] categories = {"general", "backup", "email"};
+        Config existing = null;
+        for (String category : categories) {
+            existing = findByKey(category, key);
+            if (existing != null) {
+                existing.setValue(value);
+                save(existing);
+                return;
+            }
+        }
+        // If not found, save to general category
+        setValue("general", key, value, "string");
+    }
+    
+    /**
+     * Save setting with specific category and type
+     */
+    public void saveSettingWithType(String category, String key, String value, String type) {
+        setValue(category, key, value, type);
+    }
+    
+    /**
+     * Clear all application settings (not dropdown values)
+     */
+    public void clearApplicationSettings() {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            session.createMutationQuery(
+                "DELETE FROM Config WHERE category IN ('general', 'backup', 'email')")
+                .executeUpdate();
+            transaction.commit();
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error clearing application settings: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
     
     /**

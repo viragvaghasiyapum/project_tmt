@@ -7,12 +7,18 @@ import javafx.stage.FileChooser;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.services.EmailService;
+import app.services.UserService;
+import app.entities.AppUser;
 import app.config.DatabaseIndexManager;
 import java.io.File;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 public class SettingsController {
     
     private ConfigService configService;
+    private UserService userService;
+    private AppUser currentUser;
     
     // General Settings
     @FXML private ComboBox<String> languageCombo;
@@ -21,6 +27,7 @@ public class SettingsController {
     @FXML private CheckBox notifyBackupCheck;
     @FXML private CheckBox notifyExportImportCheck;
     @FXML private Spinner<Integer> deadlineReminderDaysSpinner;
+    @FXML private ComboBox<String> deadlineReminderTimeCombo;
     
     // Backup Settings
     @FXML private CheckBox autoBackupCheck;
@@ -33,6 +40,7 @@ public class SettingsController {
     @FXML private TextArea thesisReminderTemplate;
     @FXML private TextField thesisTemplateField;
     @FXML private TextField certificateTemplateField;
+    @FXML private TextArea registrationConfirmationTemplateArea;
     
     // Notifications
     @FXML private CheckBox emailNotificationsCheck;
@@ -41,9 +49,18 @@ public class SettingsController {
     @FXML private TextField emailAddressField;
     @FXML private PasswordField emailPasswordField;
     @FXML private CheckBox useSSLCheck;
-    @FXML private CheckBox notifyNewThesisCheck;
-    @FXML private CheckBox notifyStatusChangeCheck;
-    @FXML private CheckBox notifyDeadlineApproachingCheck;
+    @FXML private CheckBox notifyNewThesisRegistrationCheck;
+    @FXML private CheckBox notifyThesisDeadlineApproachingCheck;
+    @FXML private CheckBox notifyThesisRegistrationMergeCheck;
+    @FXML private CheckBox notifyThesisSubmissionMergeCheck;
+    
+    // User Account
+    @FXML private TextField usernameField;
+    @FXML private TextField emailField;
+    @FXML private PasswordField accountUpdatePasswordField;
+    @FXML private PasswordField currentPasswordField;
+    @FXML private PasswordField newPasswordField;
+    @FXML private PasswordField confirmNewPasswordField;
     
     // Buttons
     @FXML private Button saveBtn;
@@ -53,8 +70,10 @@ public class SettingsController {
     @FXML
     public void initialize() {
         configService = new ConfigService();
+        userService = new UserService();
         setupSpinners();
         loadSettings();
+        loadCurrentUserData();
         setupListeners();
         
         // Start backup scheduler
@@ -69,6 +88,13 @@ public class SettingsController {
         // Populate ComboBoxes
         languageCombo.getItems().addAll("English", "German", "French", "Spanish");
         backupFrequencyCombo.getItems().addAll("Daily", "Weekly", "Monthly");
+        
+        // Populate reminder time combo with 24-hour format (every 30 minutes)
+        for (int hour = 0; hour < 24; hour++) {
+            for (int minute = 0; minute < 60; minute += 30) {
+                deadlineReminderTimeCombo.getItems().add(String.format("%02d:%02d", hour, minute));
+            }
+        }
     }
     
     private void loadSettings() {
@@ -79,6 +105,7 @@ public class SettingsController {
         notifyBackupCheck.setSelected(configService.getBooleanSetting("notify_backup_type", true));
         notifyExportImportCheck.setSelected(configService.getBooleanSetting("notify_export_import_type", true));
         deadlineReminderDaysSpinner.getValueFactory().setValue(configService.getIntSetting("deadline_reminder_days", 7));
+        deadlineReminderTimeCombo.setValue(configService.getSetting("deadline_reminder_time", "09:00"));
         
         // Automation Settings
         autoBackupCheck.setSelected(configService.getBooleanSetting("auto_backup", false));
@@ -92,6 +119,8 @@ public class SettingsController {
             "Dear {student_name},\\n\\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\\n\\nPlease ensure timely submission."));
         thesisTemplateField.setText(configService.getSetting("thesis_template_path", ""));
         certificateTemplateField.setText(configService.getSetting("certificate_template_path", ""));
+        registrationConfirmationTemplateArea.setText(configService.getSetting("registration_confirmation_template",
+            "Dear {student_name},\\n\\nYour thesis registration has been confirmed.\\n\\nThesis Title: {thesis_title}\\nSupervisor: {supervisor_name}\\nStart Date: {start_date}\\nEnd Date: {end_date}\\n\\nBest regards"));
         
         // Email Notifications
         emailNotificationsCheck.setSelected(configService.getBooleanSetting("email_notifications", false));
@@ -100,9 +129,18 @@ public class SettingsController {
         emailAddressField.setText(configService.getSetting("email_address", ""));
         emailPasswordField.setText(configService.getSetting("email_password", ""));
         useSSLCheck.setSelected(configService.getBooleanSetting("use_ssl", true));
-        notifyNewThesisCheck.setSelected(configService.getBooleanSetting("notify_new_thesis", true));
-        notifyStatusChangeCheck.setSelected(configService.getBooleanSetting("notify_status_change", true));
-        notifyDeadlineApproachingCheck.setSelected(configService.getBooleanSetting("notify_deadline", true));
+        notifyNewThesisRegistrationCheck.setSelected(configService.getBooleanSetting("notify_new_thesis_registration", true));
+        notifyThesisDeadlineApproachingCheck.setSelected(configService.getBooleanSetting("notify_thesis_deadline_approaching", true));
+        notifyThesisRegistrationMergeCheck.setSelected(configService.getBooleanSetting("notify_thesis_registration_merge", true));
+        notifyThesisSubmissionMergeCheck.setSelected(configService.getBooleanSetting("notify_thesis_submission_merge", true));
+    }
+    
+    private void loadCurrentUserData() {
+        currentUser = app.config.SessionManager.getInstance().getCurrentUser();
+        if (currentUser != null) {
+            usernameField.setText(currentUser.getUsername());
+            emailField.setText(currentUser.getEmail() != null ? currentUser.getEmail() : "");
+        }
     }
     
     private void setupListeners() {
@@ -143,6 +181,7 @@ public class SettingsController {
             configService.saveSetting("notify_backup_type", String.valueOf(notifyBackupCheck.isSelected()));
             configService.saveSetting("notify_export_import_type", String.valueOf(notifyExportImportCheck.isSelected()));
             configService.saveSetting("deadline_reminder_days", String.valueOf(deadlineReminderDaysSpinner.getValue()));
+            configService.saveSetting("deadline_reminder_time", deadlineReminderTimeCombo.getValue());
             
             // Save Automation Settings
             configService.saveSetting("auto_backup", String.valueOf(autoBackupCheck.isSelected()));
@@ -155,6 +194,7 @@ public class SettingsController {
             configService.saveSetting("thesis_reminder_template", thesisReminderTemplate.getText());
             configService.saveSetting("thesis_template_path", thesisTemplateField.getText());
             configService.saveSetting("certificate_template_path", certificateTemplateField.getText());
+            configService.saveSetting("registration_confirmation_template", registrationConfirmationTemplateArea.getText());
             
             // Save Email Settings
             configService.saveSetting("email_notifications", String.valueOf(emailNotificationsCheck.isSelected()));
@@ -163,9 +203,10 @@ public class SettingsController {
             configService.saveSetting("email_address", emailAddressField.getText());
             configService.saveSetting("email_password", emailPasswordField.getText());
             configService.saveSetting("use_ssl", String.valueOf(useSSLCheck.isSelected()));
-            configService.saveSetting("notify_new_thesis", String.valueOf(notifyNewThesisCheck.isSelected()));
-            configService.saveSetting("notify_status_change", String.valueOf(notifyStatusChangeCheck.isSelected()));
-            configService.saveSetting("notify_deadline", String.valueOf(notifyDeadlineApproachingCheck.isSelected()));
+            configService.saveSetting("notify_new_thesis_registration", String.valueOf(notifyNewThesisRegistrationCheck.isSelected()));
+            configService.saveSetting("notify_thesis_deadline_approaching", String.valueOf(notifyThesisDeadlineApproachingCheck.isSelected()));
+            configService.saveSetting("notify_thesis_registration_merge", String.valueOf(notifyThesisRegistrationMergeCheck.isSelected()));
+            configService.saveSetting("notify_thesis_submission_merge", String.valueOf(notifyThesisSubmissionMergeCheck.isSelected()));
             
             // Restart backup scheduler if auto-backup settings changed
             BackupSchedulerService.getInstance().restartScheduler();
@@ -537,5 +578,179 @@ public class SettingsController {
                 });
             }
         }).start();
+    }
+    
+    // Handle account information update
+    @FXML
+    private void handleUpdateAccount() {
+        currentUser = app.config.SessionManager.getInstance().getCurrentUser();
+        if (currentUser == null) {
+            showAlert(Alert.AlertType.ERROR, "Session Error", "No active session", 
+                     "Please login again.");
+            return;
+        }
+        
+        String newUsername = usernameField.getText();
+        String newEmail = emailField.getText();
+        String confirmPassword = accountUpdatePasswordField.getText();
+        
+        // Validation
+        if (newUsername == null || newUsername.trim().isEmpty()) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Username is required", 
+                     "Please enter a username.");
+            return;
+        }
+        
+        if (newEmail == null || newEmail.trim().isEmpty()) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Email is required", 
+                     "Please enter an email address.");
+            return;
+        }
+        
+        // Basic email validation
+        if (!newEmail.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Invalid email format", 
+                     "Please enter a valid email address.");
+            return;
+        }
+        
+        // Check if anything changed
+        boolean usernameChanged = !newUsername.equals(currentUser.getUsername());
+        boolean emailChanged = !newEmail.equals(currentUser.getEmail());
+        
+        if (!usernameChanged && !emailChanged) {
+            showAlert(Alert.AlertType.INFORMATION, "No Changes", "No updates needed", 
+                     "The username and email are the same as before.");
+            return;
+        }
+        
+        if (confirmPassword == null || confirmPassword.trim().isEmpty()) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Password required", 
+                     "Please enter your current password to confirm changes.");
+            return;
+        }
+        
+        // Verify current password
+        AppUser verifiedUser = userService.authenticate(currentUser.getUsername(), confirmPassword);
+        if (verifiedUser == null) {
+            showAlert(Alert.AlertType.ERROR, "Authentication Failed", "Incorrect password", 
+                     "The password you entered is incorrect.");
+            return;
+        }
+        
+        boolean success = true;
+        StringBuilder message = new StringBuilder("Successfully updated:\n");
+        
+        // Update username if changed
+        if (usernameChanged) {
+            success = userService.updateUsername(currentUser.getId(), newUsername);
+            if (success) {
+                currentUser.setUsername(newUsername);
+                message.append("- Username\n");
+            } else {
+                showAlert(Alert.AlertType.ERROR, "Update Failed", "Could not update username", 
+                         "The username may already be taken.");
+                return;
+            }
+        }
+        
+        // Update email if changed
+        if (emailChanged) {
+            success = userService.updateEmail(currentUser.getId(), newEmail);
+            if (success) {
+                currentUser.setEmail(newEmail);
+                message.append("- Email address\n");
+            } else {
+                showAlert(Alert.AlertType.ERROR, "Update Failed", "Could not update email", 
+                         "The email may already be in use.");
+                return;
+            }
+        }
+        
+        // Update session
+        app.config.SessionManager.getInstance().setCurrentUser(currentUser);
+        
+        // Clear password field
+        accountUpdatePasswordField.clear();
+        
+        showAlert(Alert.AlertType.INFORMATION, "Success", "Account updated", message.toString());
+    }
+    
+    // Handle password change
+    @FXML
+    private void handleChangePassword() {
+        currentUser = app.config.SessionManager.getInstance().getCurrentUser();
+        if (currentUser == null) {
+            showAlert(Alert.AlertType.ERROR, "Session Error", "No active session", 
+                     "Please login again.");
+            return;
+        }
+        
+        String currentPassword = currentPasswordField.getText();
+        String newPassword = newPasswordField.getText();
+        String confirmPassword = confirmNewPasswordField.getText();
+        
+        // Validation
+        if (currentPassword == null || currentPassword.trim().isEmpty()) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Current password required", 
+                     "Please enter your current password.");
+            return;
+        }
+        
+        if (newPassword == null || newPassword.trim().isEmpty()) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "New password required", 
+                     "Please enter a new password.");
+            return;
+        }
+        
+        if (newPassword.length() < 6) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Password too short", 
+                     "Password must be at least 6 characters long.");
+            return;
+        }
+        
+        if (!newPassword.equals(confirmPassword)) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Passwords don't match", 
+                     "The new password and confirmation password do not match.");
+            return;
+        }
+        
+        if (currentPassword.equals(newPassword)) {
+            showAlert(Alert.AlertType.WARNING, "Validation Error", "Same password", 
+                     "The new password must be different from the current password.");
+            return;
+        }
+        
+        // Verify current password
+        AppUser verifiedUser = userService.authenticate(currentUser.getUsername(), currentPassword);
+        if (verifiedUser == null) {
+            showAlert(Alert.AlertType.ERROR, "Authentication Failed", "Incorrect password", 
+                     "The current password you entered is incorrect.");
+            return;
+        }
+        
+        // Update password
+        boolean success = userService.updatePassword(currentUser.getId(), newPassword);
+        if (success) {
+            // Clear fields
+            currentPasswordField.clear();
+            newPasswordField.clear();
+            confirmNewPasswordField.clear();
+            
+            showAlert(Alert.AlertType.INFORMATION, "Success", "Password updated", 
+                     "Your password has been successfully changed.");
+        } else {
+            showAlert(Alert.AlertType.ERROR, "Update Failed", "Could not update password", 
+                     "An error occurred while updating your password.");
+        }
+    }
+    
+    // Helper method to show alerts
+    private void showAlert(Alert.AlertType type, String title, String header, String content) {
+        Alert alert = new Alert(type);
+        alert.setTitle(title);
+        alert.setHeaderText(header);
+        alert.setContentText(content);
+        alert.showAndWait();
     }
 }

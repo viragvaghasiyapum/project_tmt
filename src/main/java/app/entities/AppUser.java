@@ -23,6 +23,9 @@ public class AppUser {
     @Column(name = "user_role", nullable = false, length = 20)
     private String role;
     
+    @Column(name = "email", length = 255)
+    private String email;
+    
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -41,6 +44,14 @@ public class AppUser {
         this.username = username;
         this.passwordHash = passwordHash;
         this.role = role;
+    }
+    
+    public AppUser(String username, String passwordHash, String role, String email) {
+        this();
+        this.username = username;
+        this.passwordHash = passwordHash;
+        this.role = role;
+        this.email = email;
     }
     
     // Getters and Setters
@@ -74,6 +85,14 @@ public class AppUser {
     
     public void setRole(String role) {
         this.role = role;
+    }
+    
+    public String getEmail() {
+        return email;
+    }
+    
+    public void setEmail(String email) {
+        this.email = email;
     }
     
     public Instant getCreatedAt() {

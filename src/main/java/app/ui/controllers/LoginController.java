@@ -82,11 +82,42 @@ public class LoginController {
     
     @FXML
     private void handleForgotPassword() {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Forgot Password");
-        alert.setHeaderText("Password Recovery");
-        alert.setContentText("Please contact your system administrator to reset your password.\n\nEmail: admin@tmt.com");
-        alert.showAndWait();
+        // Show dialog to collect email
+        TextInputDialog dialog = new TextInputDialog();
+        dialog.setTitle("Forgot Password");
+        dialog.setHeaderText("Password Recovery");
+        dialog.setContentText("Enter your email address:");
+        
+        dialog.showAndWait().ifPresent(email -> {
+            if (email == null || email.trim().isEmpty()) {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Error");
+                alert.setHeaderText("Invalid Email");
+                alert.setContentText("Please enter a valid email address.");
+                alert.showAndWait();
+                return;
+            }
+            
+            try {
+                // Attempt to reset password and send email
+                String newPassword = userService.resetPasswordAndSendEmail(email.trim());
+                
+                if (newPassword != null) {
+                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                    alert.setTitle("Success");
+                    alert.setHeaderText("Password Reset");
+                    alert.setContentText("A new password has been generated and sent to your email address.\n\nPlease check your email and use the new password to login.");
+                    alert.showAndWait();
+                }
+                
+            } catch (Exception e) {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Error");
+                alert.setHeaderText("Password Reset Failed");
+                alert.setContentText(e.getMessage());
+                alert.showAndWait();
+            }
+        });
     }
     
     @FXML

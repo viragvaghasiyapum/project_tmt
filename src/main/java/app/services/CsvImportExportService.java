@@ -6,6 +6,7 @@ import app.config.SessionManager;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -29,8 +30,33 @@ public class CsvImportExportService {
     // ============ EXPORT METHODS ============
     
     public void exportCombinedToCSV(File file) throws IOException {
+        exportCombinedToCSV(file, null, null);
+    }
+    
+    public void exportCombinedToCSV(File file, Instant fromDate, Instant toDate) throws IOException {
         List<Thesis> thesisList = thesisService.getAll();
         
+        // Filter by date range if provided
+        if (fromDate != null && toDate != null) {
+            thesisList = thesisList.stream()
+                .filter(thesis -> {
+                    Instant thesisUpdated = thesis.getUpdatedAt();
+                    Instant studentUpdated = thesis.getStudent().getUpdatedAt();
+                    // Include if either thesis or student was updated in the range
+                    return (thesisUpdated != null && !thesisUpdated.isBefore(fromDate) && !thesisUpdated.isAfter(toDate)) ||
+                           (studentUpdated != null && !studentUpdated.isBefore(fromDate) && !studentUpdated.isAfter(toDate));
+                })
+                .toList();
+        }
+        
+        exportThesisListToCSV(file, thesisList);
+    }
+    
+    public void exportSelectedToCSV(File file, List<Thesis> thesisList) throws IOException {
+        exportThesisListToCSV(file, thesisList);
+    }
+    
+    private void exportThesisListToCSV(File file, List<Thesis> thesisList) throws IOException {
         try (BufferedWriter writer = new BufferedWriter(
                 new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
             
@@ -114,11 +140,8 @@ public class CsvImportExportService {
                     // Parse student data
                     String studentId = fields[0].trim();
                     
-                    // Check if student exists
-                    Student existingStudent = studentService.getAll().stream()
-                        .filter(s -> s.getStudentId().equals(studentId))
-                        .findFirst()
-                        .orElse(null);
+                    // Efficiently check if student exists using indexed query
+                    Student existingStudent = studentService.findByStudentId(studentId);
                     
                     final Student student;
                     if (existingStudent == null) {
@@ -170,12 +193,8 @@ public class CsvImportExportService {
                     String thesisTitle = fields[12].trim();
                     
                     if (!thesisTitle.isEmpty()) {
-                        // Check if thesis exists
-                        Thesis thesis = thesisService.getAll().stream()
-                            .filter(t -> t.getStudent().getId().equals(student.getId()) && 
-                                       t.getTitle().equals(thesisTitle))
-                            .findFirst()
-                            .orElse(null);
+                        // Efficiently check if thesis exists using indexed query
+                        Thesis thesis = thesisService.findByStudentIdAndTitle(studentId, thesisTitle);
                         
                         if (thesis == null) {
                             // Create new thesis
@@ -231,6 +250,7 @@ public class CsvImportExportService {
                     
                 } catch (Exception e) {
                     result.addError("Line " + lineNumber + ": " + e.getMessage());
+                    e.printStackTrace(); // Add stack trace for debugging
                 }
                 
                 lineNumber++;

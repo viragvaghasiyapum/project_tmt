@@ -48,6 +48,20 @@ public class ThesisService {
             return List.of();
         }
     }
+
+    public Thesis findByStudentIdAndTitle(String studentId, String title) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Thesis> query = session.createQuery(
+                "FROM Thesis t WHERE t.student.studentId = :studentId AND t.title = :title", Thesis.class);
+            query.setParameter("studentId", studentId);
+            query.setParameter("title", title);
+            return query.uniqueResult();
+        } catch (Exception e) {
+            System.err.println("Error finding thesis by student ID and title: " + e.getMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
     
     public void save(Thesis thesis) {
         Transaction transaction = null;
@@ -426,6 +440,26 @@ public class ThesisService {
         if (filters.getSubmittedDateTo() != null) {
             hql.append(" AND t.submittedDate <= ?").append(parameters.size() + 1);
             parameters.add(filters.getSubmittedDateTo());
+        }
+        
+        // Created At Range
+        if (filters.getCreatedAtFrom() != null) {
+            hql.append(" AND t.createdAt >= ?").append(parameters.size() + 1);
+            parameters.add(filters.getCreatedAtFrom().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+        }
+        if (filters.getCreatedAtTo() != null) {
+            hql.append(" AND t.createdAt <= ?").append(parameters.size() + 1);
+            parameters.add(filters.getCreatedAtTo().atTime(23, 59, 59).atZone(java.time.ZoneId.systemDefault()).toInstant());
+        }
+        
+        // Updated At Range
+        if (filters.getUpdatedAtFrom() != null) {
+            hql.append(" AND t.updatedAt >= ?").append(parameters.size() + 1);
+            parameters.add(filters.getUpdatedAtFrom().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+        }
+        if (filters.getUpdatedAtTo() != null) {
+            hql.append(" AND t.updatedAt <= ?").append(parameters.size() + 1);
+            parameters.add(filters.getUpdatedAtTo().atTime(23, 59, 59).atZone(java.time.ZoneId.systemDefault()).toInstant());
         }
         
         // Preferred Language (LIKE)
