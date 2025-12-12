@@ -15,6 +15,7 @@ public class StudentService {
     public List<Student> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Student> query = session.createQuery("FROM Student", Student.class);
+            query.setReadOnly(true);
             return query.getResultList();
         } catch (Exception e) {
             System.err.println("Error fetching students: " + e.getMessage());
@@ -38,6 +39,7 @@ public class StudentService {
             Query<Student> query = session.createQuery(
                 "FROM Student WHERE uniEmail = :email", Student.class);
             query.setParameter("email", uniEmail);
+            query.setReadOnly(true);
             return query.uniqueResult();
         } catch (Exception e) {
             System.err.println("Error finding student by email: " + e.getMessage());
@@ -51,6 +53,7 @@ public class StudentService {
             Query<Student> query = session.createQuery(
                 "FROM Student WHERE studentId = :studentId", Student.class);
             query.setParameter("studentId", studentId);
+            query.setReadOnly(true);
             return query.uniqueResult();
         } catch (Exception e) {
             System.err.println("Error finding student by student ID: " + e.getMessage());
@@ -99,6 +102,7 @@ public class StudentService {
             
             Query<Student> query = session.createQuery(hql, Student.class);
             query.setParameter("keyword", "%" + keyword + "%");
+            query.setReadOnly(true);
             return query.getResultList();
         } catch (Exception e) {
             System.err.println("Error searching students: " + e.getMessage());
@@ -148,6 +152,7 @@ public class StudentService {
             // Apply pagination
             query.setFirstResult(offset);
             query.setMaxResults(limit);
+            query.setReadOnly(true);
             
             return query.getResultList();
             

@@ -11,6 +11,7 @@ import app.services.UserService;
 import app.services.DataInitializationService;
 import app.entities.AppUser;
 import app.config.DatabaseIndexManager;
+import app.utils.ValidationUtils;
 import java.io.File;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -23,6 +24,8 @@ public class SettingsController {
     
     // General Settings
     @FXML private ComboBox<String> language;
+    @FXML private ComboBox<String> ui_font_size;
+    @FXML private ComboBox<String> grid_font_size;
     @FXML private CheckBox notify_email_activity;
     @FXML private CheckBox notify_backup;
     @FXML private CheckBox notify_export_import;
@@ -93,6 +96,8 @@ public class SettingsController {
         
         // Populate ComboBoxes
         language.getItems().addAll("English", "German", "French", "Spanish");
+        ui_font_size.getItems().addAll("Small (11px)", "Medium (13px)", "Large (15px)", "Extra Large (17px)");
+        grid_font_size.getItems().addAll("Small (10px)", "Medium (12px)", "Large (14px)", "Extra Large (16px)");
         backup_frequency.getItems().addAll("Daily", "Weekly", "Monthly");
         scheduler_frequency.getItems().addAll("Once", "Twice", "Thrice");
     }
@@ -100,6 +105,8 @@ public class SettingsController {
     private void loadSettings() {
         // General Settings - using FXML IDs as config_key
         language.setValue(configService.getValue("general", "language", "English"));
+        ui_font_size.setValue(configService.getValue("general", "ui_font_size", "Medium (13px)"));
+        grid_font_size.setValue(configService.getValue("general", "grid_font_size", "Medium (12px)"));
         notify_email_activity.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_email_activity", "true")));
         notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
         notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));
@@ -179,41 +186,134 @@ public class SettingsController {
         });
     }
     
+    private boolean validateSettings() {
+        StringBuilder errors = new StringBuilder();
+        
+        // Validate backup time format (HH:MM)
+        String backupTime = ValidationUtils.sanitize(backup_time.getText());
+        if (!backupTime.isEmpty() && !backupTime.matches("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")) {
+            errors.append("• Backup time must be in HH:MM format (e.g., 09:00)\n");
+        }
+        
+        // Validate backup location
+        String backupLocation = ValidationUtils.sanitize(backup_location.getText());
+        if (!backupLocation.isEmpty()) {
+            File backupDir = new File(backupLocation);
+            if (!backupDir.exists() || !backupDir.isDirectory()) {
+                errors.append("• Backup location must be a valid directory path\n");
+            }
+        }
+        
+        // Validate scheduler start time format (HH:MM)
+        String schedulerTime = ValidationUtils.sanitize(scheduler_start_time.getText());
+        if (!schedulerTime.isEmpty() && !schedulerTime.matches("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")) {
+            errors.append("• Scheduler start time must be in HH:MM format (e.g., 09:00)\n");
+        }
+        
+        // Validate email configuration if email notifications are enabled
+        if (email_notifications.isSelected()) {
+            String smtpServer = ValidationUtils.sanitize(smtp_server.getText());
+            if (smtpServer.isEmpty()) {
+                errors.append("• SMTP server is required when email notifications are enabled\n");
+            }
+            
+            String smtpPort = ValidationUtils.sanitize(smtp_port.getText());
+            if (smtpPort.isEmpty()) {
+                errors.append("• SMTP port is required when email notifications are enabled\n");
+            } else if (!smtpPort.matches("^[0-9]{1,5}$")) {
+                errors.append("• SMTP port must be a valid number (1-65535)\n");
+            } else {
+                try {
+                    int port = Integer.parseInt(smtpPort);
+                    if (port < 1 || port > 65535) {
+                        errors.append("• SMTP port must be between 1 and 65535\n");
+                    }
+                } catch (NumberFormatException e) {
+                    errors.append("• SMTP port must be a valid number\n");
+                }
+            }
+            
+            String emailAddr = ValidationUtils.sanitizeEmail(email_address.getText());
+            if (emailAddr.isEmpty()) {
+                errors.append("• Email address is required when email notifications are enabled\n");
+            } else if (!ValidationUtils.isValidEmail(emailAddr)) {
+                errors.append("• Email address must be a valid email format\n");
+            }
+            
+            if (email_password.getText().isEmpty()) {
+                errors.append("• Email password is required when email notifications are enabled\n");
+            }
+        }
+        
+        // Validate template paths if provided
+        String thesisTemplate = ValidationUtils.sanitize(thesis_template.getText());
+        if (!thesisTemplate.isEmpty()) {
+            File file = new File(thesisTemplate);
+            if (!file.exists() || !file.isFile()) {
+                errors.append("• Thesis template file does not exist\n");
+            }
+        }
+        
+        String certTemplate = ValidationUtils.sanitize(certificate_template.getText());
+        if (!certTemplate.isEmpty()) {
+            File file = new File(certTemplate);
+            if (!file.exists() || !file.isFile()) {
+                errors.append("• Certificate template file does not exist\n");
+            }
+        }
+        
+        if (errors.length() > 0) {
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Validation Error", "failed", 
+                    "Please correct the following errors:\n" + errors.toString());
+            return false;
+        }
+        
+        return true;
+    }
+    
     @FXML
     private void handleSave() {
+        // Validate settings before saving
+        if (!validateSettings()) {
+            return;
+        }
+        
         try {
             // Save General Settings - using FXML IDs as config_key
             configService.saveSettingWithCategory("general", "language", language.getValue());
+            configService.saveSettingWithCategory("general", "ui_font_size", ui_font_size.getValue());
+            configService.saveSettingWithCategory("general", "grid_font_size", grid_font_size.getValue());
             configService.saveSettingWithCategory("general", "notify_email_activity", String.valueOf(notify_email_activity.isSelected()));
             configService.saveSettingWithCategory("general", "notify_backup", String.valueOf(notify_backup.isSelected()));
             configService.saveSettingWithCategory("general", "notify_export_import", String.valueOf(notify_export_import.isSelected()));
             configService.saveSettingWithCategory("general", "deadline_reminder_days", String.valueOf(deadline_reminder_days.getValue()));
             
-            // Save Backup Settings
+            // Save Backup Settings (sanitized)
             configService.saveSettingWithCategory("backup", "auto_backup", String.valueOf(auto_backup.isSelected()));
             configService.saveSettingWithCategory("backup", "backup_frequency", backup_frequency.getValue());
-            configService.saveSettingWithCategory("backup", "backup_time", backup_time.getText());
-            configService.saveSettingWithCategory("backup", "backup_location", backup_location.getText());
+            configService.saveSettingWithCategory("backup", "backup_time", ValidationUtils.sanitize(backup_time.getText()));
+            configService.saveSettingWithCategory("backup", "backup_location", ValidationUtils.sanitize(backup_location.getText()));
             configService.saveSettingWithCategory("backup", "backup_retention", String.valueOf(backup_retention.getValue()));
             
-            // Save Scheduler Settings
-            configService.saveSettingWithCategory("scheduler", "scheduler_start_time", scheduler_start_time.getText());
+            // Save Scheduler Settings (sanitized)
+            configService.saveSettingWithCategory("scheduler", "scheduler_start_time", ValidationUtils.sanitize(scheduler_start_time.getText()));
             configService.saveSettingWithCategory("scheduler", "scheduler_frequency", scheduler_frequency.getValue());
             configService.saveSettingWithCategory("scheduler", "scheduler_interval", String.valueOf(scheduler_interval.getValue()));
             
-            // Save Email & Templates
-            configService.saveSettingWithCategory("email_and_templates", "thesis_reminder_template", thesis_reminder_template.getText());
-            configService.saveSettingWithCategory("email_and_templates", "registration_confirmation_template", registration_confirmation_template.getText());
-            configService.saveSettingWithCategory("email_and_templates", "submission_received_template", submission_received_template.getText());
-            configService.saveSettingWithCategory("email_and_templates", "thesis_template", thesis_template.getText());
-            configService.saveSettingWithCategory("email_and_templates", "certificate_template", certificate_template.getText());
+            // Save Email & Templates (sanitized)
+            configService.saveSettingWithCategory("email_and_templates", "thesis_reminder_template", ValidationUtils.sanitize(thesis_reminder_template.getText()));
+            configService.saveSettingWithCategory("email_and_templates", "registration_confirmation_template", ValidationUtils.sanitize(registration_confirmation_template.getText()));
+            configService.saveSettingWithCategory("email_and_templates", "submission_received_template", ValidationUtils.sanitize(submission_received_template.getText()));
+            configService.saveSettingWithCategory("email_and_templates", "thesis_template", ValidationUtils.sanitize(thesis_template.getText()));
+            configService.saveSettingWithCategory("email_and_templates", "certificate_template", ValidationUtils.sanitize(certificate_template.getText()));
             
-            // Save Email SMTP Configuration
+            // Save Email SMTP Configuration (sanitized)
             configService.saveSettingWithCategory("email_and_templates", "email_notifications", String.valueOf(email_notifications.isSelected()));
-            configService.saveSettingWithCategory("email_and_templates", "smtp_server", smtp_server.getText());
-            configService.saveSettingWithCategory("email_and_templates", "smtp_port", smtp_port.getText());
-            configService.saveSettingWithCategory("email_and_templates", "email_address", email_address.getText());
-            configService.saveSettingWithCategory("email_and_templates", "email_password", email_password.getText());
+            configService.saveSettingWithCategory("email_and_templates", "smtp_server", ValidationUtils.sanitize(smtp_server.getText()));
+            configService.saveSettingWithCategory("email_and_templates", "smtp_port", ValidationUtils.sanitize(smtp_port.getText()));
+            configService.saveSettingWithCategory("email_and_templates", "email_address", ValidationUtils.sanitizeEmail(email_address.getText()));
+            configService.saveSettingWithCategory("email_and_templates", "email_password", email_password.getText()); // Don't sanitize password
             configService.saveSettingWithCategory("email_and_templates", "use_ssl", String.valueOf(use_ssl.isSelected()));
             
             // Save Email Notification Preferences
@@ -225,19 +325,13 @@ public class SettingsController {
             BackupSchedulerService.getInstance().restartScheduler();
             app.services.EmailSchedulerService.getInstance().restartScheduler();
             
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Settings Saved");
-            alert.setHeaderText(null);
-            alert.setContentText("All settings have been saved successfully!");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Settings", "success", "All settings have been saved successfully!");
             
         } catch (Exception e) {
             e.printStackTrace();
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Save Error");
-            alert.setHeaderText("Failed to save settings");
-            alert.setContentText("Error: " + e.getMessage());
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Settings", "failed", "Failed to save settings: " + e.getMessage());
         }
     }
     
@@ -261,10 +355,8 @@ public class SettingsController {
                 // Reload the UI with new defaults
                 loadSettings();
                 
-                Alert success = new Alert(Alert.AlertType.INFORMATION);
-                success.setTitle("Settings Reset");
-                success.setContentText("All settings have been reset to defaults.");
-                success.showAndWait();
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Settings", "success", "All settings have been reset to defaults.");
             }
         });
     }
@@ -317,17 +409,13 @@ public class SettingsController {
                     DatabaseIndexManager.createSearchIndexes();
                     DatabaseIndexManager.analyzeStatistics();
                     
-                    Alert success = new Alert(Alert.AlertType.INFORMATION);
-                    success.setTitle("Optimization Complete");
-                    success.setHeaderText(null);
-                    success.setContentText("Database optimization completed successfully!");
-                    success.showAndWait();
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport("Database Optimization", "success", 
+                            "Database optimization completed successfully!");
                 } catch (Exception e) {
-                    Alert error = new Alert(Alert.AlertType.ERROR);
-                    error.setTitle("Optimization Failed");
-                    error.setHeaderText("Database optimization failed");
-                    error.setContentText("Error: " + e.getMessage());
-                    error.showAndWait();
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport("Database Optimization", "failed", 
+                            "Database optimization failed: " + e.getMessage());
                 }
             }
         });
@@ -365,23 +453,18 @@ public class SettingsController {
         // Validate backup location
         String backupLocation = backup_location.getText();
         if (backupLocation == null || backupLocation.trim().isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Backup Location Required");
-            alert.setHeaderText("Please configure backup location");
-            alert.setContentText("You must set a backup location before performing a backup.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Backup", "warning", 
+                    "You must set a backup location before performing a backup.");
             return;
         }
         
         // Save current backup location if changed
         configService.saveSetting("backup_location", backupLocation);
         
-        // Show progress
-        Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
-        progressAlert.setTitle("Backup in Progress");
-        progressAlert.setHeaderText("Creating backup...");
-        progressAlert.setContentText("Please wait while the backup is being created.");
-        progressAlert.show();
+        // Show progress notification
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport("Backup", "info", "Creating backup, please wait...");
         
         // Perform backup in background thread
         new Thread(() -> {
@@ -391,30 +474,18 @@ public class SettingsController {
                 
                 // Update UI on JavaFX thread
                 javafx.application.Platform.runLater(() -> {
-                    progressAlert.close();
-                    
                     if (result.isSuccess()) {
-                        Alert success = new Alert(Alert.AlertType.INFORMATION);
-                        success.setTitle("Backup Successful");
-                        success.setHeaderText("Backup completed successfully");
-                        success.setContentText("Backup saved to:\n" + result.getBackupPath());
-                        success.showAndWait();
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyBackup("success", "Backup completed successfully. Saved to: " + result.getBackupPath());
                     } else {
-                        Alert error = new Alert(Alert.AlertType.ERROR);
-                        error.setTitle("Backup Failed");
-                        error.setHeaderText("Failed to create backup");
-                        error.setContentText("Error: " + result.getErrorMessage());
-                        error.showAndWait();
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyBackup("failed", "Failed to create backup: " + result.getErrorMessage());
                     }
                 });
             } catch (Exception e) {
                 javafx.application.Platform.runLater(() -> {
-                    progressAlert.close();
-                    Alert error = new Alert(Alert.AlertType.ERROR);
-                    error.setTitle("Backup Error");
-                    error.setHeaderText("An error occurred during backup");
-                    error.setContentText("Error: " + e.getMessage());
-                    error.showAndWait();
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyBackup("exception", "An error occurred during backup: " + e.getMessage());
                 });
             }
         }).start();
@@ -424,11 +495,9 @@ public class SettingsController {
     private void handleTestEmail() {
         // Validate email configuration
         if (!email_notifications.isSelected()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Email Notifications Disabled");
-            alert.setHeaderText("Please enable email notifications");
-            alert.setContentText("Check 'Enable email notifications' before testing.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Email Test", "warning", 
+                    "Please enable email notifications before testing.");
             return;
         }
         
@@ -438,20 +507,16 @@ public class SettingsController {
         String smtpPort = smtp_port.getText();
         
         if (emailAddress == null || emailAddress.trim().isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Email Address Required");
-            alert.setHeaderText("Please enter email address");
-            alert.setContentText("You must configure your email address before testing.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Email Test", "warning", 
+                    "You must configure your email address before testing.");
             return;
         }
         
         if (emailPassword == null || emailPassword.trim().isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Email Password Required");
-            alert.setHeaderText("Please enter email password");
-            alert.setContentText("You must configure your email password before testing.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Email Test", "warning", 
+                    "You must configure your email password before testing.");
             return;
         }
         
@@ -463,12 +528,10 @@ public class SettingsController {
         configService.saveSetting("email_password", emailPassword);
         configService.saveSetting("use_ssl", String.valueOf(use_ssl.isSelected()));
         
-        // Show progress
-        Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
-        progressAlert.setTitle("Sending Test Email");
-        progressAlert.setHeaderText("Testing SMTP configuration...");
-        progressAlert.setContentText("Please wait while we send a test email to " + emailAddress);
-        progressAlert.show();
+        // Show progress notification
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport("Email Test", "info", 
+                "Testing SMTP configuration, please wait...");
         
         // Send test email in background thread
         new Thread(() -> {
@@ -478,30 +541,19 @@ public class SettingsController {
                 
                 // Update UI on JavaFX thread
                 javafx.application.Platform.runLater(() -> {
-                    progressAlert.close();
-                    
                     if (result.isSuccess()) {
-                        Alert success = new Alert(Alert.AlertType.INFORMATION);
-                        success.setTitle("Test Email Sent");
-                        success.setHeaderText("SMTP configuration is working!");
-                        success.setContentText(result.getMessage() + "\n\nPlease check your inbox.");
-                        success.showAndWait();
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyEmailActivity(1, 0, "Email Test");
                     } else {
-                        Alert error = new Alert(Alert.AlertType.ERROR);
-                        error.setTitle("Test Email Failed");
-                        error.setHeaderText("Failed to send test email");
-                        error.setContentText(result.getMessage() + "\n\nPlease verify your SMTP settings and credentials.");
-                        error.showAndWait();
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyEmailActivity(0, 1, "Email Test - " + result.getMessage());
                     }
                 });
             } catch (Exception e) {
                 javafx.application.Platform.runLater(() -> {
-                    progressAlert.close();
-                    Alert error = new Alert(Alert.AlertType.ERROR);
-                    error.setTitle("Email Error");
-                    error.setHeaderText("An error occurred while testing email");
-                    error.setContentText("Error: " + e.getMessage());
-                    error.showAndWait();
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport("Email Test", "failed", 
+                            "An error occurred while testing email: " + e.getMessage());
                 });
             }
         }).start();
@@ -511,11 +563,9 @@ public class SettingsController {
     private void handleTestEmailWithTemplate() {
         // Validate email configuration
         if (!email_notifications.isSelected()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Email Notifications Disabled");
-            alert.setHeaderText("Please enable email notifications");
-            alert.setContentText("Check 'Enable email notifications' before testing.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Email Test", "warning", 
+                    "Please enable email notifications before testing.");
             return;
         }
         
@@ -526,29 +576,23 @@ public class SettingsController {
         String templatePath = thesis_template.getText();
         
         if (emailAddress == null || emailAddress.trim().isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Email Address Required");
-            alert.setHeaderText("Please enter email address");
-            alert.setContentText("You must configure your email address before testing.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Email Test", "warning", 
+                    "You must configure your email address before testing.");
             return;
         }
         
         if (emailPassword == null || emailPassword.trim().isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Email Password Required");
-            alert.setHeaderText("Please enter email password");
-            alert.setContentText("You must configure your email password before testing.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Email Test", "warning", 
+                    "You must configure your email password before testing.");
             return;
         }
         
         if (templatePath == null || templatePath.trim().isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Template Not Configured");
-            alert.setHeaderText("Please configure thesis registration confirmation template");
-            alert.setContentText("You must set the thesis registration confirmation template path in the Document Templates section above.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Email Test", "warning", 
+                    "You must set the thesis registration confirmation template path in the Document Templates section.");
             return;
         }
         
@@ -561,12 +605,10 @@ public class SettingsController {
         configService.saveSetting("use_ssl", String.valueOf(use_ssl.isSelected()));
         configService.saveSetting("thesis_registration_confirmation_template_path", templatePath);
         
-        // Show progress
-        Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
-        progressAlert.setTitle("Sending Test Email with Template");
-        progressAlert.setHeaderText("Testing SMTP configuration...");
-        progressAlert.setContentText("Please wait while we send a test email with template attachment to " + emailAddress);
-        progressAlert.show();
+        // Show progress notification
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport("Email Test", "info", 
+                "Testing SMTP configuration with template, please wait...");
         
         // Send test email in background thread
         new Thread(() -> {
@@ -576,30 +618,19 @@ public class SettingsController {
                 
                 // Update UI on JavaFX thread
                 javafx.application.Platform.runLater(() -> {
-                    progressAlert.close();
-                    
                     if (result.isSuccess()) {
-                        Alert success = new Alert(Alert.AlertType.INFORMATION);
-                        success.setTitle("Test Email with Template Sent");
-                        success.setHeaderText("SMTP configuration is working!");
-                        success.setContentText(result.getMessage() + "\n\nPlease check your inbox for the email with attached template.");
-                        success.showAndWait();
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyEmailActivity(1, 0, "Email Test with Template");
                     } else {
-                        Alert error = new Alert(Alert.AlertType.ERROR);
-                        error.setTitle("Test Email Failed");
-                        error.setHeaderText("Failed to send test email with template");
-                        error.setContentText(result.getMessage());
-                        error.showAndWait();
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyEmailActivity(0, 1, "Email Test with Template - " + result.getMessage());
                     }
                 });
             } catch (Exception e) {
                 javafx.application.Platform.runLater(() -> {
-                    progressAlert.close();
-                    Alert error = new Alert(Alert.AlertType.ERROR);
-                    error.setTitle("Email Error");
-                    error.setHeaderText("An error occurred while testing email");
-                    error.setContentText("Error: " + e.getMessage());
-                    error.showAndWait();
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport("Email Test", "failed", 
+                            "An error occurred while testing email: " + e.getMessage());
                 });
             }
         }).start();
@@ -615,25 +646,25 @@ public class SettingsController {
             return;
         }
         
-        String newUsername = username.getText();
-        String newEmail = email.getText();
-        String confirmPassword = account_update_password.getText();
+        String newUsername = ValidationUtils.sanitize(username.getText());
+        String newEmail = ValidationUtils.sanitizeEmail(email.getText());
+        String confirmPassword = account_update_password.getText(); // Don't sanitize passwords
         
         // Validation
-        if (newUsername == null || newUsername.trim().isEmpty()) {
+        if (newUsername.isEmpty()) {
             showAlert(Alert.AlertType.WARNING, "Validation Error", "Username is required", 
                      "Please enter a username.");
             return;
         }
         
-        if (newEmail == null || newEmail.trim().isEmpty()) {
+        if (newEmail.isEmpty()) {
             showAlert(Alert.AlertType.WARNING, "Validation Error", "Email is required", 
                      "Please enter an email address.");
             return;
         }
         
-        // Basic email validation
-        if (!newEmail.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+        // Email validation
+        if (!ValidationUtils.isValidEmail(newEmail)) {
             showAlert(Alert.AlertType.WARNING, "Validation Error", "Invalid email format", 
                      "Please enter a valid email address.");
             return;
@@ -715,14 +746,14 @@ public class SettingsController {
         String newPassword = new_password.getText();
         String confirmPassword = confirm_new_password.getText();
         
-        // Validation
-        if (currentPassword == null || currentPassword.trim().isEmpty()) {
+        // Validation (don't sanitize passwords, just check)
+        if (currentPassword == null || currentPassword.isEmpty()) {
             showAlert(Alert.AlertType.WARNING, "Validation Error", "Current password required", 
                      "Please enter your current password.");
             return;
         }
         
-        if (newPassword == null || newPassword.trim().isEmpty()) {
+        if (newPassword == null || newPassword.isEmpty()) {
             showAlert(Alert.AlertType.WARNING, "Validation Error", "New password required", 
                      "Please enter a new password.");
             return;
@@ -772,10 +803,10 @@ public class SettingsController {
     
     // Helper method to show alerts
     private void showAlert(Alert.AlertType type, String title, String header, String content) {
-        Alert alert = new Alert(type);
-        alert.setTitle(title);
-        alert.setHeaderText(header);
-        alert.setContentText(content);
-        alert.showAndWait();
+        String status = type == Alert.AlertType.INFORMATION ? "success" : 
+                       type == Alert.AlertType.WARNING ? "warning" : "failed";
+        String message = (header != null ? header + "\n" : "") + content;
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport(title, status, message);
     }
 }

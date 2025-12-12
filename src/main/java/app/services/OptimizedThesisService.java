@@ -60,6 +60,7 @@ public class OptimizedThesisService {
             Query<Thesis> query = session.createQuery(cq);
             query.setFirstResult(page * pageSize);
             query.setMaxResults(pageSize);
+            query.setReadOnly(true);
             List<Thesis> results = query.getResultList();
             
             // Get total count (optimized separate query)
@@ -248,6 +249,7 @@ public class OptimizedThesisService {
             return session.createQuery(
                 "SELECT DISTINCT t.examiner FROM Thesis t ORDER BY t.examiner", 
                 String.class)
+                .setReadOnly(true)
                 .getResultList();
         }
     }
@@ -257,6 +259,7 @@ public class OptimizedThesisService {
             return session.createQuery(
                 "SELECT DISTINCT t.reviewer FROM Thesis t ORDER BY t.reviewer", 
                 String.class)
+                .setReadOnly(true)
                 .getResultList();
         }
     }

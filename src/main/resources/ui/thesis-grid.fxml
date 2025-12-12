@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
 
@@ -33,9 +34,23 @@
          <TextField fx:id="searchField" promptText="Search across all fields..." 
                    styleClass="full-search-field" HBox.hgrow="ALWAYS" />
          <Button fx:id="searchBtn" mnemonicParsing="false" onAction="#performSearch" 
-                 styleClass="search-btn" text="🔍" />
+                 styleClass="search-btn">
+            <graphic>
+               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                  <Image url="@/icons/thesis-search.png" />
+               </ImageView>
+            </graphic>
+            <tooltip><Tooltip text="Search" /></tooltip>
+         </Button>
          <Button fx:id="clearSearchBtn" mnemonicParsing="false" onAction="#clearSearch" 
-                 styleClass="clear-search-btn" text="✕" />
+                 styleClass="clear-search-btn">
+            <graphic>
+               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                  <Image url="@/icons/close-clear.png" />
+               </ImageView>
+            </graphic>
+            <tooltip><Tooltip text="Clear" /></tooltip>
+         </Button>
       </HBox>
       
       <Region prefWidth="10.0" />
@@ -47,23 +62,103 @@
                      text="Bulk Actions" disable="true">
             <items>
                <MenuItem fx:id="deleteSelectedMenuItem" mnemonicParsing="false" 
-                        onAction="#deleteSelected" text="🗑️ Delete Selected" />
+                        onAction="#deleteSelected" text="Delete Selected">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/delete-selected.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
                <MenuItem fx:id="exportSelectedMenuItem" mnemonicParsing="false" 
-                        onAction="#exportSelected" text="📤 Export Selected" />
+                        onAction="#exportSelected" text="Export Selected">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/export-selected.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
+               <SeparatorMenuItem />
+               <MenuItem fx:id="markRegistrationEmailSentMenuItem" mnemonicParsing="false" 
+                        onAction="#markRegistrationEmailSent" text="Mark Registration Email Sent">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/mark-sent.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
+               <MenuItem fx:id="markSubmissionEmailSentMenuItem" mnemonicParsing="false" 
+                        onAction="#markSubmissionEmailSent" text="Mark Submission Email Sent">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/mark-sent.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
+               <MenuItem fx:id="markDeadlineEmailSentMenuItem" mnemonicParsing="false" 
+                        onAction="#markDeadlineEmailSent" text="Mark Deadline Email Sent">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/mark-sent.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
+               <SeparatorMenuItem />
+               <MenuItem fx:id="markRegistrationEmailNotSentMenuItem" mnemonicParsing="false" 
+                        onAction="#markRegistrationEmailNotSent" text="Mark Registration Email Not Sent">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/mark-unsent.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
+               <MenuItem fx:id="markSubmissionEmailNotSentMenuItem" mnemonicParsing="false" 
+                        onAction="#markSubmissionEmailNotSent" text="Mark Submission Email Not Sent">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/mark-unsent.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
+               <MenuItem fx:id="markDeadlineEmailNotSentMenuItem" mnemonicParsing="false" 
+                        onAction="#markDeadlineEmailNotSent" text="Mark Deadline Email Not Sent">
+                  <graphic>
+                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
+                        <Image url="@/icons/mark-unsent.png" />
+                     </ImageView>
+                  </graphic>
+               </MenuItem>
             </items>
          </MenuButton>
          
          <!-- Filters Button -->
          <Button fx:id="filtersBtn" mnemonicParsing="false" onAction="#showFilters" 
-                 styleClass="filter-btn" text="🔧 Filters" />
+                 styleClass="filter-btn" text=" Filters">
+            <graphic>
+               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                  <Image url="@/icons/filters.png" />
+               </ImageView>
+            </graphic>
+         </Button>
          
          <!-- View Button -->
          <Button fx:id="viewBtn" mnemonicParsing="false" onAction="#showViewOptions" 
-                 styleClass="view-btn" text="👁️ View" />
+                 styleClass="view-btn" text=" View">
+            <graphic>
+               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                  <Image url="@/icons/view.png" />
+               </ImageView>
+            </graphic>
+         </Button>
          
          <!-- Add New Button -->
          <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
-                 styleClass="primary-btn" text="+ Add Thesis" />
+                 styleClass="primary-btn" text=" Add Thesis">
+            <graphic>
+               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                  <Image url="@/icons/add-thesis.png" />
+               </ImageView>
+            </graphic>
+         </Button>
       </HBox>
    </HBox>
    

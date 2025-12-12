@@ -30,6 +30,7 @@ public class UserService {
             AppUser user = session.createQuery(
                 "FROM AppUser WHERE username = :username", AppUser.class)
                 .setParameter("username", username)
+                .setReadOnly(true)
                 .uniqueResult();
             
             if (user == null) {
@@ -59,6 +60,7 @@ public class UserService {
             Long count = session.createQuery(
                 "SELECT COUNT(u) FROM AppUser u WHERE u.username = :username", Long.class)
                 .setParameter("username", username)
+                .setReadOnly(true)
                 .getSingleResult();
             
             if (count > 0) {
@@ -101,6 +103,7 @@ public class UserService {
             return session.createQuery(
                 "FROM AppUser WHERE username = :username", AppUser.class)
                 .setParameter("username", username)
+                .setReadOnly(true)
                 .uniqueResult();
         } catch (Exception e) {
             System.err.println("Error finding user by username: " + e.getMessage());
@@ -113,6 +116,7 @@ public class UserService {
     public List<AppUser> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.createQuery("FROM AppUser", AppUser.class)
+                .setReadOnly(true)
                 .getResultList();
         } catch (Exception e) {
             System.err.println("Error fetching users: " + e.getMessage());

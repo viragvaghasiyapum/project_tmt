@@ -18,6 +18,7 @@ public class ThesisService {
             // Use HQL with proper join fetch to avoid lazy loading issues
             return session.createQuery(
                 "FROM Thesis t LEFT JOIN FETCH t.student", Thesis.class)
+                .setReadOnly(true)
                 .getResultList();
         } catch (Exception e) {
             System.err.println("Error fetching thesis records: " + e.getMessage());
@@ -112,6 +113,7 @@ public class ThesisService {
             
             Query<Thesis> query = session.createQuery(hql, Thesis.class);
             query.setParameter("pattern", "%" + keyword + "%");
+            query.setReadOnly(true);
             return query.getResultList();
         } catch (Exception e) {
             System.err.println("Error searching thesis records: " + e.getMessage());
@@ -166,6 +168,7 @@ public class ThesisService {
                     query.setParameter("studentIds", studentIds);
                 }
                 
+                query.setReadOnly(true);
                 return query.getResultList();
             }
             
@@ -181,6 +184,7 @@ public class ThesisService {
             Query<Thesis> query = session.createQuery(
                 "FROM Thesis WHERE examiner = :examiner", Thesis.class);
             query.setParameter("examiner", examiner);
+            query.setReadOnly(true);
             return query.getResultList();
         } catch (Exception e) {
             System.err.println("Error finding thesis by examiner: " + e.getMessage());
@@ -194,6 +198,7 @@ public class ThesisService {
             Query<Thesis> query = session.createQuery(
                 "FROM Thesis WHERE reviewer = :reviewer", Thesis.class);
             query.setParameter("reviewer", reviewer);
+            query.setReadOnly(true);
             return query.getResultList();
         } catch (Exception e) {
             System.err.println("Error finding thesis by reviewer: " + e.getMessage());
@@ -275,6 +280,7 @@ public class ThesisService {
             
             query.setFirstResult(offset * limit);
             query.setMaxResults(limit);
+            query.setReadOnly(true);
             
             return query.getResultList();
         } catch (Exception e) {
@@ -519,6 +525,61 @@ public class ThesisService {
     }
     
     /**
+     * Get theses that need registration email (email not yet sent)
+     * Optimized query for EmailSchedulerService
+     */
+    public List<Thesis> getThesesNeedingRegistrationEmail() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            String hql = "FROM Thesis t LEFT JOIN FETCH t.student " +
+                        "WHERE t.registrationEmailSent = false";
+            return session.createQuery(hql, Thesis.class)
+                    .setReadOnly(true)
+                    .getResultList();
+        } catch (Exception e) {
+            System.err.println("Error fetching theses needing registration email: " + e.getMessage());
+            return List.of();
+        }
+    }
+    
+    /**
+     * Get theses that need deadline reminder email
+     * Optimized query for EmailSchedulerService
+     */
+    public List<Thesis> getThesesNeedingDeadlineEmail(LocalDate checkDate) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            String hql = "FROM Thesis t LEFT JOIN FETCH t.student " +
+                        "WHERE t.submittedDate IS NULL " +
+                        "AND t.endDate = :checkDate " +
+                        "AND t.deadlineEmailSent = false";
+            return session.createQuery(hql, Thesis.class)
+                    .setParameter("checkDate", checkDate)
+                    .setReadOnly(true)
+                    .getResultList();
+        } catch (Exception e) {
+            System.err.println("Error fetching theses needing deadline email: " + e.getMessage());
+            return List.of();
+        }
+    }
+    
+    /**
+     * Get theses that need submission confirmation email
+     * Optimized query for EmailSchedulerService
+     */
+    public List<Thesis> getThesesNeedingSubmissionEmail() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            String hql = "FROM Thesis t LEFT JOIN FETCH t.student " +
+                        "WHERE t.submittedDate IS NOT NULL " +
+                        "AND t.submissionEmailSent = false";
+            return session.createQuery(hql, Thesis.class)
+                    .setReadOnly(true)
+                    .getResultList();
+        } catch (Exception e) {
+            System.err.println("Error fetching theses needing submission email: " + e.getMessage());
+            return List.of();
+        }
+    }
+    
+    /**
      * Get dashboard statistics without loading all entities
      * Returns [completed, inProgress, inReview]
      */
@@ -557,9 +618,107 @@ public class ThesisService {
                 ORDER BY t.endDate ASC
             """;
             
-            return session.createQuery(hql, Thesis.class).getResultList();
+            return session.createQuery(hql, Thesis.class)
+                    .setReadOnly(true)
+                    .getResultList();
         } catch (Exception e) {
             System.err.println("Error getting upcoming deadlines: " + e.getMessage());
+            return List.of();
+        }
+    }
+    
+    /**
+     * Bulk update registration email status for multiple thesis records
+     */
+    public void bulkUpdateRegistrationEmailSent(List<Thesis> theses, boolean sent) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            
+            for (Thesis thesis : theses) {
+                Thesis managedThesis = session.merge(thesis);
+                managedThesis.setRegistrationEmailSent(sent);
+            }
+            
+            transaction.commit();
+            System.out.println("Bulk updated registration email status for " + theses.size() + " thesis records");
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error bulk updating registration email status: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Bulk update submission email status for multiple thesis records
+     */
+    public void bulkUpdateSubmissionEmailSent(List<Thesis> theses, boolean sent) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            
+            for (Thesis thesis : theses) {
+                Thesis managedThesis = session.merge(thesis);
+                managedThesis.setSubmissionEmailSent(sent);
+            }
+            
+            transaction.commit();
+            System.out.println("Bulk updated submission email status for " + theses.size() + " thesis records");
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error bulk updating submission email status: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Bulk update deadline email status for multiple thesis records
+     */
+    public void bulkUpdateDeadlineEmailSent(List<Thesis> theses, boolean sent) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            
+            for (Thesis thesis : theses) {
+                Thesis managedThesis = session.merge(thesis);
+                managedThesis.setDeadlineEmailSent(sent);
+            }
+            
+            transaction.commit();
+            System.out.println("Bulk updated deadline email status for " + theses.size() + " thesis records");
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            System.err.println("Error bulk updating deadline email status: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Get all thesis records filtered by update date range
+     * Optimized for CSV export - filters in database instead of in-memory
+     */
+    public List<Thesis> getAllByDateRange(java.time.Instant fromDate, java.time.Instant toDate) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            // Build query with date filtering
+            String hql = "FROM Thesis t LEFT JOIN FETCH t.student s " +
+                        "WHERE (t.updatedAt >= :fromDate AND t.updatedAt <= :toDate) " +
+                        "OR (s.updatedAt >= :fromDate AND s.updatedAt <= :toDate)";
+            
+            Query<Thesis> query = session.createQuery(hql, Thesis.class);
+            query.setParameter("fromDate", fromDate);
+            query.setParameter("toDate", toDate);
+            query.setReadOnly(true);
+            
+            return query.getResultList();
+        } catch (Exception e) {
+            System.err.println("Error fetching thesis records by date range: " + e.getMessage());
+            e.printStackTrace();
             return List.of();
         }
     }

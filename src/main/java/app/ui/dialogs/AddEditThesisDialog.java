@@ -5,6 +5,7 @@ import app.entities.Student;
 import app.services.StudentService;
 import app.services.ThesisService;
 import app.services.ConfigService;
+import app.utils.ValidationUtils;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -25,13 +26,13 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     private StudentService studentService;
     private ConfigService configService;
     
-    // All students list for filtering
-    private List<Student> allStudents;
-    
     // Student fields - for selection or creation
     private RadioButton selectExistingStudentRadio;
     private RadioButton createNewStudentRadio;
-    private ComboBox<Student> studentComboBox;
+    private TextField studentIdSearchField;
+    private Button searchStudentButton;
+    private VBox studentSearchResultBox;
+    private Student foundStudent;
     private VBox newStudentFields;
     
     // New student input fields
@@ -84,9 +85,6 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         VBox mainContent = createForm();
         scrollPane.setContent(mainContent);
         dialogPane.setContent(scrollPane);
-
-        // Load students
-        loadStudents();
         
         // If editing, populate fields
         if (isEditMode) {
@@ -94,7 +92,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
             // Disable student selection in edit mode
             selectExistingStudentRadio.setDisable(true);
             createNewStudentRadio.setDisable(true);
-            studentComboBox.setDisable(true);
+            studentIdSearchField.setDisable(true);
             newStudentFields.setDisable(true);
         } else {
             // Set defaults for new thesis
@@ -184,40 +182,33 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         vbox.getChildren().addAll(selectExistingStudentRadio, createNewStudentRadio);
         
-        // Existing student selection
-        studentComboBox = new ComboBox<>();
-        studentComboBox.setPrefWidth(500);
-        studentComboBox.setPromptText("Type to search or select a student");
-        studentComboBox.setEditable(true);
-        studentComboBox.setButtonCell(new StudentListCell());
-        studentComboBox.setCellFactory(listView -> new StudentListCell());
+        // Student search by ID
+        Label searchLabel = new Label("Search by Student ID:");
+        javafx.scene.layout.HBox searchBox = new javafx.scene.layout.HBox(10);
+        searchBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         
-        // Add converter to handle editable ComboBox properly
-        studentComboBox.setConverter(new javafx.util.StringConverter<Student>() {
-            @Override
-            public String toString(Student student) {
-                return student == null ? "" : student.toString();
-            }
-            
-            @Override
-            public Student fromString(String string) {
-                // Return the selected item if the string matches
-                Student selected = studentComboBox.getSelectionModel().getSelectedItem();
-                if (selected != null && selected.toString().equals(string)) {
-                    return selected;
-                }
-                // Try to find matching student in items
-                for (Student student : studentComboBox.getItems()) {
-                    if (student.toString().equals(string)) {
-                        return student;
-                    }
-                }
-                return null;
-            }
-        });
+        studentIdSearchField = new TextField();
+        studentIdSearchField.setPromptText("Enter exact Student ID...");
+        studentIdSearchField.setPrefWidth(400);
         
-        setupStudentComboBoxFiltering();
-        vbox.getChildren().add(studentComboBox);
+        searchStudentButton = new Button("Search");
+        searchStudentButton.setStyle("-fx-background-color: #4CAF50; -fx-text-fill: white;");
+        searchStudentButton.setOnAction(e -> performStudentSearch());
+        
+        // Allow Enter key to trigger search
+        studentIdSearchField.setOnAction(e -> performStudentSearch());
+        
+        searchBox.getChildren().addAll(studentIdSearchField, searchStudentButton);
+        
+        // Student result display box
+        studentSearchResultBox = new VBox(5);
+        studentSearchResultBox.setStyle("-fx-padding: 10; -fx-background-color: #f5f5f5; " +
+                                        "-fx-border-color: #ddd; -fx-border-width: 1; " +
+                                        "-fx-border-radius: 5; -fx-background-radius: 5;");
+        studentSearchResultBox.setVisible(false);
+        studentSearchResultBox.setManaged(false);
+        
+        vbox.getChildren().addAll(searchLabel, searchBox, studentSearchResultBox);
         
         // New student fields container
         newStudentFields = new VBox(10);
@@ -477,51 +468,115 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     
     private void toggleStudentInputMode() {
         boolean selectExisting = selectExistingStudentRadio.isSelected();
-        studentComboBox.setVisible(selectExisting);
-        studentComboBox.setManaged(selectExisting);
+        studentIdSearchField.setVisible(selectExisting);
+        studentIdSearchField.setManaged(selectExisting);
+        searchStudentButton.setVisible(selectExisting);
+        searchStudentButton.setManaged(selectExisting);
+        // studentSearchResultBox visibility controlled by search results
         newStudentFields.setVisible(!selectExisting);
         newStudentFields.setManaged(!selectExisting);
+        
+        // Clear search results when switching modes
+        if (!selectExisting) {
+            studentSearchResultBox.getChildren().clear();
+            studentSearchResultBox.setVisible(false);
+            studentSearchResultBox.setManaged(false);
+            foundStudent = null;
+        }
     }
     
-    private void loadStudents() {
-        allStudents = studentService.getAll();
-        studentComboBox.getItems().setAll(allStudents);
-    }
-    
-    private void setupStudentComboBoxFiltering() {
-        studentComboBox.getEditor().textProperty().addListener((obs, oldValue, newValue) -> {
-            // Skip filtering when a student is selected (to avoid infinite loop)
-            Student selectedItem = studentComboBox.getSelectionModel().getSelectedItem();
-            if (selectedItem != null && newValue != null && newValue.equals(selectedItem.toString())) {
-                return;
-            }
+    private void performStudentSearch() {
+        String searchId = studentIdSearchField.getText();
+        
+        studentSearchResultBox.getChildren().clear();
+        
+        if (searchId == null || searchId.trim().isEmpty()) {
+            Label warningLabel = new Label("⚠ Please enter a Student ID");
+            warningLabel.setStyle("-fx-text-fill: #ff9800; -fx-font-size: 13px;");
+            studentSearchResultBox.getChildren().add(warningLabel);
+            studentSearchResultBox.setVisible(true);
+            studentSearchResultBox.setManaged(true);
+            foundStudent = null;
+            return;
+        }
+        
+        // Search by exact Student ID (trimmed)
+        searchId = searchId.trim();
+        foundStudent = studentService.findByStudentId(searchId);
+        
+        if (foundStudent != null) {
+            // Success header
+            Label headerLabel = new Label("✓ Student Found");
+            headerLabel.setStyle("-fx-text-fill: #4CAF50; -fx-font-weight: bold; -fx-font-size: 14px;");
             
-            if (newValue == null || newValue.isEmpty()) {
-                studentComboBox.getItems().setAll(allStudents);
-                studentComboBox.hide();
-            } else {
-                String filterText = newValue.toLowerCase();
-                List<Student> filtered = new ArrayList<>();
-                
-                for (Student student : allStudents) {
-                    String studentText = student.toString().toLowerCase();
-                    if (studentText.contains(filterText)) {
-                        filtered.add(student);
-                    }
-                }
-                
-                studentComboBox.getItems().setAll(filtered);
-                
-                if (!filtered.isEmpty() && !studentComboBox.isShowing()) {
-                    studentComboBox.show();
-                }
-            }
-        });
+            // Student details grid
+            GridPane detailsGrid = new GridPane();
+            detailsGrid.setHgap(10);
+            detailsGrid.setVgap(5);
+            detailsGrid.setStyle("-fx-padding: 5 0 0 0;");
+            
+            int row = 0;
+            
+            // Name
+            Label nameLabel = new Label("Name:");
+            nameLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #555;");
+            Label nameValue = new Label(foundStudent.getName() + " " + foundStudent.getSurname());
+            nameValue.setStyle("-fx-text-fill: #333;");
+            detailsGrid.add(nameLabel, 0, row);
+            detailsGrid.add(nameValue, 1, row++);
+            
+            // Email
+            Label emailLabel = new Label("Email:");
+            emailLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #555;");
+            Label emailValue = new Label(foundStudent.getUniEmail());
+            emailValue.setStyle("-fx-text-fill: #333;");
+            detailsGrid.add(emailLabel, 0, row);
+            detailsGrid.add(emailValue, 1, row++);
+            
+            // Degree
+            Label degreeLabel = new Label("Degree:");
+            degreeLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #555;");
+            Label degreeValue = new Label(foundStudent.getDegree() != null ? foundStudent.getDegree() : "N/A");
+            degreeValue.setStyle("-fx-text-fill: #333;");
+            detailsGrid.add(degreeLabel, 0, row);
+            detailsGrid.add(degreeValue, 1, row++);
+            
+            // Field of Study
+            Label fosLabel = new Label("Field of Study:");
+            fosLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #555;");
+            Label fosValue = new Label(foundStudent.getFieldOfStudy() != null ? foundStudent.getFieldOfStudy() : "N/A");
+            fosValue.setStyle("-fx-text-fill: #333;");
+            fosValue.setWrapText(true);
+            detailsGrid.add(fosLabel, 0, row);
+            detailsGrid.add(fosValue, 1, row++);
+            
+            studentSearchResultBox.getChildren().addAll(headerLabel, detailsGrid);
+            studentSearchResultBox.setStyle("-fx-padding: 10; -fx-background-color: #e8f5e9; " +
+                                           "-fx-border-color: #4CAF50; -fx-border-width: 1; " +
+                                           "-fx-border-radius: 5; -fx-background-radius: 5;");
+        } else {
+            // Error message
+            Label errorHeader = new Label("✗ Student Not Found");
+            errorHeader.setStyle("-fx-text-fill: #f44336; -fx-font-weight: bold; -fx-font-size: 14px;");
+            
+            Label errorMessage = new Label("No student found with ID: " + searchId);
+            errorMessage.setStyle("-fx-text-fill: #666; -fx-font-size: 12px;");
+            
+            studentSearchResultBox.getChildren().addAll(errorHeader, errorMessage);
+            studentSearchResultBox.setStyle("-fx-padding: 10; -fx-background-color: #ffebee; " +
+                                           "-fx-border-color: #f44336; -fx-border-width: 1; " +
+                                           "-fx-border-radius: 5; -fx-background-radius: 5;");
+        }
+        
+        studentSearchResultBox.setVisible(true);
+        studentSearchResultBox.setManaged(true);
     }
     
     private void populateFields(Thesis thesis) {
         if (thesis.getStudent() != null) {
-            studentComboBox.setValue(thesis.getStudent());
+            studentIdSearchField.setText(thesis.getStudent().getStudentId());
+            foundStudent = thesis.getStudent();
+            performStudentSearch(); // Display student info
             selectExistingStudentRadio.setSelected(true);
             toggleStudentInputMode();
         }
@@ -567,55 +622,88 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         // Student validation
         if (selectExistingStudentRadio.isSelected()) {
-            if (studentComboBox.getValue() == null) {
-                errors.append("• Student selection is required\n");
+            if (foundStudent == null) {
+                errors.append("• Please enter a valid Student ID\n");
             }
         } else {
-            // Validate new student fields
-            if (newStudentStudentIdField.getText().trim().isEmpty()) {
+            // Validate new student fields with sanitization only
+            String studentId = ValidationUtils.sanitize(newStudentStudentIdField.getText());
+            if (!ValidationUtils.isNotEmpty(studentId)) {
                 errors.append("• Student ID is required\n");
             } else {
-                // Check for duplicate student ID
-                String studentId = newStudentStudentIdField.getText().trim();
-                List<Student> allStudents = studentService.getAll();
-                boolean isDuplicate = allStudents.stream()
-                    .anyMatch(s -> studentId.equals(s.getStudentId()));
-                if (isDuplicate) {
-                    errors.append("• Student ID already exists\n");
+                // Check for duplicate student ID - optimized query
+                Student existingStudent = studentService.findByStudentId(studentId);
+                if (existingStudent != null) {
+                    errors.append(String.format(
+                        "• Student ID already exists (ID: %s - %s %s)\n" +
+                        "  Try searching: Select 'Existing Student' and search for ID '%s'\n",
+                        existingStudent.getStudentId(),
+                        existingStudent.getName(),
+                        existingStudent.getSurname(),
+                        existingStudent.getStudentId()
+                    ));
                 }
             }
-            if (newStudentNameField.getText().trim().isEmpty()) {
+            
+            String firstName = ValidationUtils.sanitize(newStudentNameField.getText());
+            if (!ValidationUtils.isNotEmpty(firstName)) {
                 errors.append("• Student First Name is required\n");
             }
-            if (newStudentSurnameField.getText().trim().isEmpty()) {
+            
+            String surname = ValidationUtils.sanitize(newStudentSurnameField.getText());
+            if (!ValidationUtils.isNotEmpty(surname)) {
                 errors.append("• Student Surname is required\n");
             }
-            if (newStudentUniEmailField.getText().trim().isEmpty()) {
+            
+            String uniEmail = ValidationUtils.sanitizeEmail(newStudentUniEmailField.getText());
+            if (!ValidationUtils.isNotEmpty(uniEmail)) {
                 errors.append("• Student University Email is required\n");
-            } else if (!newStudentUniEmailField.getText().trim().matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+            } else if (!ValidationUtils.isValidEmail(uniEmail)) {
                 errors.append("• Student University Email must be a valid email address\n");
             }
+            
+            String privateEmail = ValidationUtils.sanitizeEmail(newStudentPrivateEmailField.getText());
+            if (ValidationUtils.isNotEmpty(privateEmail) && !ValidationUtils.isValidEmail(privateEmail)) {
+                errors.append("• Student Private Email must be a valid email address\n");
+            }
+            
+            String phone = ValidationUtils.sanitizePhone(newStudentPhoneField.getText());
+            if (ValidationUtils.isNotEmpty(phone) && !ValidationUtils.isValidPhone(phone)) {
+                errors.append("• Student Phone number format is invalid\n");
+            }
+            
+            String postalAddress = ValidationUtils.sanitize(newStudentPostalAddressField.getText());
+            
             if (newStudentDegreeField.getValue() == null || newStudentDegreeField.getValue().trim().isEmpty()) {
                 errors.append("• Student Degree is required\n");
             }
             if (newStudentFieldOfStudyField.getValue() == null || newStudentFieldOfStudyField.getValue().trim().isEmpty()) {
                 errors.append("• Student Field of Study is required\n");
             }
-            if (newStudentExaminationRegulationsField.getText().trim().isEmpty()) {
+            
+            String examRegulations = ValidationUtils.sanitize(newStudentExaminationRegulationsField.getText());
+            if (!ValidationUtils.isNotEmpty(examRegulations)) {
                 errors.append("• Student Examination Regulations is required\n");
             }
+            
             if (newStudentDobPicker.getValue() == null) {
                 errors.append("• Student Date of Birth is required\n");
+            } else if (!ValidationUtils.isValidPastDate(newStudentDobPicker.getValue())) {
+                errors.append("• Student Date of Birth cannot be in the future\n");
             }
-            if (newStudentBirthPlaceField.getText().trim().isEmpty()) {
+            
+            String birthPlace = ValidationUtils.sanitize(newStudentBirthPlaceField.getText());
+            if (!ValidationUtils.isNotEmpty(birthPlace)) {
                 errors.append("• Student Birth Place is required\n");
             }
         }
         
-        // Thesis validation
-        if (titleField.getText().trim().isEmpty()) {
-            errors.append("• Title is required\n");
+        // Thesis validation (sanitization only)
+        String title = ValidationUtils.sanitize(titleField.getText());
+        if (!ValidationUtils.isNotEmpty(title)) {
+            errors.append("• Thesis Title is required\n");
         }
+        
         if (examinerField.getValue() == null || examinerField.getValue().trim().isEmpty()) {
             errors.append("• Examiner is required\n");
         }
@@ -625,16 +713,28 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         if (startDatePicker.getValue() == null) {
             errors.append("• Start Date is required\n");
         }
+        
+        // Date range validation
+        if (startDatePicker.getValue() != null && endDatePicker.getValue() != null) {
+            if (!ValidationUtils.isValidDateRange(startDatePicker.getValue(), endDatePicker.getValue())) {
+                errors.append("• End Date must be after or equal to Start Date\n");
+            }
+        }
+        
+        if (startDatePicker.getValue() != null && submittedDatePicker.getValue() != null) {
+            if (!ValidationUtils.isValidDateRange(startDatePicker.getValue(), submittedDatePicker.getValue())) {
+                errors.append("• Submitted Date cannot be before Start Date\n");
+            }
+        }
+        
         if (preferredLangComboBox.getValue() == null || preferredLangComboBox.getValue().trim().isEmpty()) {
             errors.append("• Preferred Language is required\n");
         }
         
         if (errors.length() > 0) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Validation Error");
-            alert.setHeaderText("Please fix the following errors:");
-            alert.setContentText(errors.toString());
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Thesis Validation", "failed", 
+                    "Please fix the following errors:\n" + errors.toString());
             return false;
         }
         
@@ -646,69 +746,78 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         // Get or create student
         if (selectExistingStudentRadio.isSelected()) {
-            // Use getSelectedItem() instead of getValue() for editable ComboBox
-            student = studentComboBox.getSelectionModel().getSelectedItem();
+            // Use found student from search
+            student = foundStudent;
             if (student == null) {
-                throw new IllegalStateException("Please select a valid student from the dropdown");
+                throw new IllegalStateException("Please enter a valid Student ID");
             }
         } else {
-            // Create new student
+            // Create new student with sanitized values
             student = new Student();
-            student.setStudentId(newStudentStudentIdField.getText().trim());
-            student.setName(newStudentNameField.getText().trim());
-            student.setSurname(newStudentSurnameField.getText().trim());
-            student.setUniEmail(newStudentUniEmailField.getText().trim());
+            student.setStudentId(ValidationUtils.sanitize(newStudentStudentIdField.getText()));
+            student.setName(ValidationUtils.sanitize(newStudentNameField.getText()));
+            student.setSurname(ValidationUtils.sanitize(newStudentSurnameField.getText()));
+            student.setUniEmail(ValidationUtils.sanitizeEmail(newStudentUniEmailField.getText()));
             
-            if (!newStudentPrivateEmailField.getText().trim().isEmpty()) {
-                student.setPrivateEmail(newStudentPrivateEmailField.getText().trim());
+            String privateEmail = ValidationUtils.sanitizeEmail(newStudentPrivateEmailField.getText());
+            if (!privateEmail.isEmpty()) {
+                student.setPrivateEmail(privateEmail);
+            } else {
+                student.setPrivateEmail(null);
             }
-            if (!newStudentPhoneField.getText().trim().isEmpty()) {
-                student.setPhone(newStudentPhoneField.getText().trim());
+            
+            String phone = ValidationUtils.sanitizePhone(newStudentPhoneField.getText());
+            if (!phone.isEmpty()) {
+                student.setPhone(phone);
+            } else {
+                student.setPhone(null);
             }
-            if (!newStudentPostalAddressField.getText().trim().isEmpty()) {
-                student.setPostalAddress(newStudentPostalAddressField.getText().trim());
+            
+            String postalAddress = ValidationUtils.sanitize(newStudentPostalAddressField.getText());
+            if (!postalAddress.isEmpty()) {
+                student.setPostalAddress(postalAddress);
+            } else {
+                student.setPostalAddress(null);
             }
+            
             student.setDob(newStudentDobPicker.getValue());
-            student.setBirthPlace(newStudentBirthPlaceField.getText().trim());
-            
-            student.setDegree(newStudentDegreeField.getValue().trim());
-            student.setFieldOfStudy(newStudentFieldOfStudyField.getValue().trim());
-            student.setExaminationRegulations(newStudentExaminationRegulationsField.getText().trim());
+            student.setBirthPlace(ValidationUtils.sanitize(newStudentBirthPlaceField.getText()));
+            student.setDegree(ValidationUtils.sanitize(newStudentDegreeField.getValue()));
+            student.setFieldOfStudy(ValidationUtils.sanitize(newStudentFieldOfStudyField.getValue()));
+            student.setExaminationRegulations(ValidationUtils.sanitize(newStudentExaminationRegulationsField.getText()));
             
             // Save student first to get the ID
             try {
                 studentService.save(student);
-                // Reload to get the persisted student with ID
-                List<Student> students = studentService.getAll();
-                student = students.stream()
-                    .filter(s -> s.getUniEmail().equals(newStudentUniEmailField.getText().trim()))
-                    .findFirst()
-                    .orElse(student);
+                // Reload to get the persisted student with ID - optimized query
+                String email = newStudentUniEmailField.getText().trim();
+                Student reloadedStudent = studentService.findByUniEmail(email);
+                if (reloadedStudent != null) {
+                    student = reloadedStudent;
+                }
             } catch (Exception e) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Error");
-                alert.setHeaderText("Failed to create student");
-                alert.setContentText("Could not create student record: " + e.getMessage());
-                alert.showAndWait();
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Student Creation", "failed", 
+                        "Could not create student record: " + e.getMessage());
                 return null;
             }
         }
         
-        // Create or update thesis
+        // Create or update thesis with sanitized values
         Thesis thesis = isEditMode ? existingThesis : new Thesis();
         
         thesis.setStudent(student);
-        thesis.setTitle(titleField.getText().trim());
-        thesis.setExaminer(examinerField.getValue().trim());
-        thesis.setReviewer(reviewerField.getValue().trim());
+        thesis.setTitle(ValidationUtils.sanitize(titleField.getText()));
+        thesis.setExaminer(ValidationUtils.sanitize(examinerField.getValue()));
+        thesis.setReviewer(ValidationUtils.sanitize(reviewerField.getValue()));
         thesis.setStartDate(startDatePicker.getValue());
         thesis.setEndDate(endDatePicker.getValue());
         thesis.setSubmittedDate(submittedDatePicker.getValue());
-        thesis.setPreferredLang(preferredLangComboBox.getValue());
+        thesis.setPreferredLang(ValidationUtils.sanitize(preferredLangComboBox.getValue()));
         thesis.setAlumniParticipation(alumniParticipationCheck.isSelected());
         thesis.setRequirementMet(requirementMetCheck.isSelected());
         
-        String comment = commentField.getText().trim();
+        String comment = ValidationUtils.sanitize(commentField.getText());
         thesis.setComment(comment.isEmpty() ? null : comment);
         
         return thesis;

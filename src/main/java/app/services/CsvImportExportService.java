@@ -34,19 +34,13 @@ public class CsvImportExportService {
     }
     
     public void exportCombinedToCSV(File file, Instant fromDate, Instant toDate) throws IOException {
-        List<Thesis> thesisList = thesisService.getAll();
+        List<Thesis> thesisList;
         
-        // Filter by date range if provided
+        // Use optimized date-filtered query if date range provided
         if (fromDate != null && toDate != null) {
-            thesisList = thesisList.stream()
-                .filter(thesis -> {
-                    Instant thesisUpdated = thesis.getUpdatedAt();
-                    Instant studentUpdated = thesis.getStudent().getUpdatedAt();
-                    // Include if either thesis or student was updated in the range
-                    return (thesisUpdated != null && !thesisUpdated.isBefore(fromDate) && !thesisUpdated.isAfter(toDate)) ||
-                           (studentUpdated != null && !studentUpdated.isBefore(fromDate) && !studentUpdated.isAfter(toDate));
-                })
-                .toList();
+            thesisList = thesisService.getAllByDateRange(fromDate, toDate);
+        } else {
+            thesisList = thesisService.getAll();
         }
         
         exportThesisListToCSV(file, thesisList);
@@ -105,8 +99,18 @@ public class CsvImportExportService {
     public ImportResult importCombinedFromCSV(File file, boolean skipDuplicates) throws IOException {
         ImportResult result = new ImportResult();
         
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+        // Use batch processing for better performance
+        org.hibernate.Session session = null;
+        org.hibernate.Transaction transaction = null;
+        final int BATCH_SIZE = 50; // Flush every 50 entities
+        int entityCount = 0;
+        
+        try {
+            session = app.config.HibernateUtil.getSessionFactory().openSession();
+            transaction = session.beginTransaction();
+            
+            BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8));
             
             // Skip BOM if present
             reader.mark(1);
@@ -117,6 +121,7 @@ public class CsvImportExportService {
             // Read and skip header
             String headerLine = reader.readLine();
             if (headerLine == null) {
+                reader.close();
                 throw new IOException("CSV file is empty");
             }
             
@@ -140,8 +145,11 @@ public class CsvImportExportService {
                     // Parse student data
                     String studentId = fields[0].trim();
                     
-                    // Efficiently check if student exists using indexed query
-                    Student existingStudent = studentService.findByStudentId(studentId);
+                    // Check if student exists using current session
+                    Student existingStudent = session.createQuery(
+                        "FROM Student WHERE studentId = :studentId", Student.class)
+                        .setParameter("studentId", studentId)
+                        .uniqueResult();
                     
                     final Student student;
                     if (existingStudent == null) {
@@ -164,7 +172,7 @@ public class CsvImportExportService {
                         student.setFieldOfStudy(fields[10].trim());
                         student.setExaminationRegulations(fields[11].trim());
                         
-                        studentService.save(student);
+                        session.persist(student);
                         result.addImported("Line " + lineNumber + ": Created student - " + studentId);
                     } else {
                         // Update existing student
@@ -185,16 +193,22 @@ public class CsvImportExportService {
                         student.setFieldOfStudy(fields[10].trim());
                         student.setExaminationRegulations(fields[11].trim());
                         
-                        studentService.save(student);
+                        session.merge(student);
                         result.addUpdated("Line " + lineNumber + ": Updated student - " + studentId);
                     }
+                    
+                    entityCount++;
                     
                     // Parse thesis data
                     String thesisTitle = fields[12].trim();
                     
                     if (!thesisTitle.isEmpty()) {
-                        // Efficiently check if thesis exists using indexed query
-                        Thesis thesis = thesisService.findByStudentIdAndTitle(studentId, thesisTitle);
+                        // Check if thesis exists using current session
+                        Thesis thesis = session.createQuery(
+                            "FROM Thesis t WHERE t.student.studentId = :studentId AND t.title = :title", Thesis.class)
+                            .setParameter("studentId", studentId)
+                            .setParameter("title", thesisTitle)
+                            .uniqueResult();
                         
                         if (thesis == null) {
                             // Create new thesis
@@ -219,7 +233,7 @@ public class CsvImportExportService {
                             thesis.setRequirementMet(Boolean.parseBoolean(fields[20].trim()));
                             thesis.setComment(fields[21].trim());
                             
-                            thesisService.save(thesis);
+                            session.persist(thesis);
                             result.addImported("Line " + lineNumber + ": Created thesis - " + thesisTitle);
                         } else if (!skipDuplicates) {
                             // Update existing thesis
@@ -241,19 +255,43 @@ public class CsvImportExportService {
                             thesis.setRequirementMet(Boolean.parseBoolean(fields[20].trim()));
                             thesis.setComment(fields[21].trim());
                             
-                            thesisService.save(thesis);
+                            session.merge(thesis);
                             result.addUpdated("Line " + lineNumber + ": Updated thesis - " + thesisTitle);
                         } else {
                             result.addSkipped("Line " + lineNumber + ": Duplicate thesis - " + thesisTitle);
                         }
+                        
+                        entityCount++;
+                    }
+                    
+                    // Batch flush and clear to prevent memory issues
+                    if (entityCount % BATCH_SIZE == 0) {
+                        session.flush();
+                        session.clear();
                     }
                     
                 } catch (Exception e) {
                     result.addError("Line " + lineNumber + ": " + e.getMessage());
-                    e.printStackTrace(); // Add stack trace for debugging
+                    e.printStackTrace();
                 }
                 
                 lineNumber++;
+            }
+            
+            reader.close();
+            
+            // Final flush for remaining entities
+            session.flush();
+            transaction.commit();
+            
+        } catch (Exception e) {
+            if (transaction != null && transaction.getStatus().canRollback()) {
+                transaction.rollback();
+            }
+            throw new IOException("Failed to import CSV: " + e.getMessage(), e);
+        } finally {
+            if (session != null && session.isOpen()) {
+                session.close();
             }
         }
         

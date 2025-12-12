@@ -3,6 +3,7 @@ package app.ui.controllers;
 import app.entities.AppUser;
 import app.services.UserService;
 import app.config.SessionManager;
+import app.utils.ValidationUtils;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -35,8 +36,8 @@ public class LoginController {
     
     @FXML
     private void handleLogin() {
-        String username = usernameField.getText().trim();
-        String password = passwordField.getText();
+        String username = ValidationUtils.sanitize(usernameField.getText());
+        String password = passwordField.getText(); // Don't sanitize passwords
         
         // Validation
         if (username.isEmpty() || password.isEmpty()) {
@@ -89,33 +90,33 @@ public class LoginController {
         dialog.setContentText("Enter your email address:");
         
         dialog.showAndWait().ifPresent(email -> {
-            if (email == null || email.trim().isEmpty()) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Error");
-                alert.setHeaderText("Invalid Email");
-                alert.setContentText("Please enter a valid email address.");
-                alert.showAndWait();
+            String sanitizedEmail = ValidationUtils.sanitizeEmail(email);
+            
+            if (sanitizedEmail.isEmpty()) {
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Forgot Password", "failed", "Please enter a valid email address.");
+                return;
+            }
+            
+            if (!ValidationUtils.isValidEmail(sanitizedEmail)) {
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Forgot Password", "failed", "Please enter a valid email address format.");
                 return;
             }
             
             try {
                 // Attempt to reset password and send email
-                String newPassword = userService.resetPasswordAndSendEmail(email.trim());
+                String newPassword = userService.resetPasswordAndSendEmail(sanitizedEmail);
                 
                 if (newPassword != null) {
-                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                    alert.setTitle("Success");
-                    alert.setHeaderText("Password Reset");
-                    alert.setContentText("A new password has been generated and sent to your email address.\n\nPlease check your email and use the new password to login.");
-                    alert.showAndWait();
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport("Forgot Password", "success", 
+                            "A new password has been generated and sent to your email address. Please check your email.");
                 }
                 
             } catch (Exception e) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Error");
-                alert.setHeaderText("Password Reset Failed");
-                alert.setContentText(e.getMessage());
-                alert.showAndWait();
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Forgot Password", "failed", "Password reset failed: " + e.getMessage());
             }
         });
     }
@@ -123,11 +124,11 @@ public class LoginController {
     @FXML
     private void handleRegister() {
         // Show registration dialog
-        TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle("Register New User");
-        dialog.setHeaderText("User Registration");
-        dialog.setContentText("This feature is currently disabled.\n\nPlease contact your administrator to create a new account.");
-        dialog.showAndWait();
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Information");
+        alert.setHeaderText("Information");
+        alert.setContentText("This feature is currently disabled.\n\nPlease contact your administrator to create a new account.");
+        alert.showAndWait();
         
         /*
         // TODO: Implement full registration dialog with all fields
@@ -187,7 +188,7 @@ public class LoginController {
             
         } catch (IOException e) {
             e.printStackTrace();
-            showError("Error loading main application");
+            showError("An error occurred");
         }
     }
 }

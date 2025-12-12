@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 
 <ScrollPane xmlns="http://javafx.com/javafx"
@@ -17,7 +18,7 @@
     
     <!-- Header -->
     <HBox alignment="CENTER_LEFT" spacing="15" styleClass="page-header">
-        <Label text="💾 Import/Export Data" styleClass="page-title"/>
+        <Label text="Import/Export Data" styleClass="page-title"/>
     </HBox>
     
     <Separator/>
@@ -59,8 +60,14 @@
             
             <Region VBox.vgrow="ALWAYS" minHeight="5"/>
             
-            <Button text="📤 Export to CSV" onAction="#handleExport" 
-                    styleClass="primary-btn" maxWidth="Infinity" minHeight="35"/>
+            <Button text="Export to CSV" onAction="#handleExport" 
+                    styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
+               <graphic>
+                  <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
+                     <Image url="@/icons/export.png" />
+                  </ImageView>
+               </graphic>
+            </Button>
         </VBox>
         
         <!-- Import Section -->
@@ -85,15 +92,21 @@
             
             <Region VBox.vgrow="ALWAYS" minHeight="20"/>
             
-            <Button text="📥 Import from CSV" onAction="#handleImport" 
-                    styleClass="primary-btn" maxWidth="Infinity" minHeight="35"/>
+            <Button text="Import from CSV" onAction="#handleImport" 
+                    styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
+               <graphic>
+                  <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
+                     <Image url="@/icons/import.png" />
+                  </ImageView>
+               </graphic>
+            </Button>
         </VBox>
         
     </HBox>
     
     <!-- CSV Format Info -->
     <VBox spacing="10" styleClass="info-box">
-        <Label text="📄 CSV Format Information" styleClass="info-title"/>
+        <Label text="CSV Format Information" styleClass="info-title"/>
         <Separator/>
         
         <VBox spacing="5">

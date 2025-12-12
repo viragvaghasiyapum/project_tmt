@@ -30,6 +30,7 @@ public class ConfigService {
     public List<Config> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Config> query = session.createQuery("FROM Config", Config.class);
+            query.setReadOnly(true);
             return query.getResultList();
         } catch (Exception e) {
             System.err.println("Error fetching config: " + e.getMessage());
@@ -49,12 +50,38 @@ public class ConfigService {
     }
 
     public Config findByKey(String category, String key) {
+        // Check cache first for settings categories
+        if (isSettingsCategory(category)) {
+            if (!settingsCacheInitialized) {
+                loadSettingsCache();
+            }
+            String cacheKey = category + ":" + key;
+            if (settingsCache.containsKey(cacheKey)) {
+                // Return Config object from cached value
+                Config config = new Config();
+                config.setCategory(category);
+                config.setKey(key);
+                config.setValue(settingsCache.get(cacheKey));
+                return config;
+            }
+        }
+        
+        // Query database for non-cached categories or cache miss
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Config> query = session.createQuery(
                 "FROM Config WHERE category = :category AND key = :key", Config.class);
             query.setParameter("category", category);
             query.setParameter("key", key);
-            return query.uniqueResult();
+            query.setReadOnly(true);
+            Config result = query.uniqueResult();
+            
+            // Cache the result if it's a settings category
+            if (result != null && isSettingsCategory(category)) {
+                String cacheKey = category + ":" + key;
+                settingsCache.put(cacheKey, result.getValue());
+            }
+            
+            return result;
         } catch (Exception e) {
             System.err.println("Error finding config by key: " + e.getMessage());
             e.printStackTrace();
@@ -63,11 +90,47 @@ public class ConfigService {
     }
 
     public List<Config> findByCategory(String category) {
+        // Check cache first for settings categories
+        if (isSettingsCategory(category)) {
+            if (!settingsCacheInitialized) {
+                loadSettingsCache();
+            }
+            
+            // Build list from cache
+            List<Config> configs = new ArrayList<>();
+            String prefix = category + ":";
+            for (Map.Entry<String, String> entry : settingsCache.entrySet()) {
+                if (entry.getKey().startsWith(prefix)) {
+                    String key = entry.getKey().substring(prefix.length());
+                    Config config = new Config();
+                    config.setCategory(category);
+                    config.setKey(key);
+                    config.setValue(entry.getValue());
+                    configs.add(config);
+                }
+            }
+            if (!configs.isEmpty()) {
+                return configs;
+            }
+        }
+        
+        // Query database for non-cached categories or cache miss
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Config> query = session.createQuery(
                 "FROM Config WHERE category = :category", Config.class);
             query.setParameter("category", category);
-            return query.getResultList();
+            query.setReadOnly(true);
+            List<Config> results = query.getResultList();
+            
+            // Cache the results if it's a settings category
+            if (isSettingsCategory(category)) {
+                for (Config config : results) {
+                    String cacheKey = category + ":" + config.getKey();
+                    settingsCache.put(cacheKey, config.getValue());
+                }
+            }
+            
+            return results;
         } catch (Exception e) {
             System.err.println("Error finding configs by category: " + e.getMessage());
             e.printStackTrace();
@@ -82,12 +145,8 @@ public class ConfigService {
             session.merge(config);
             transaction.commit();
             
-            // Invalidate settings cache if it's a settings config
-            if (config.getCategory().equals("general") || 
-                config.getCategory().equals("backup") || 
-                config.getCategory().equals("email") ||
-                config.getCategory().equals("email_and_templates") ||
-                config.getCategory().equals("scheduler")) {
+            // Update settings cache if it's a settings config
+            if (isSettingsCategory(config.getCategory())) {
                 String cacheKey = config.getCategory() + ":" + config.getKey();
                 settingsCache.put(cacheKey, config.getValue());
             }
@@ -108,11 +167,7 @@ public class ConfigService {
             transaction.commit();
             
             // Remove from settings cache if it's a settings config
-            if (config.getCategory().equals("general") || 
-                config.getCategory().equals("backup") || 
-                config.getCategory().equals("email") ||
-                config.getCategory().equals("email_and_templates") ||
-                config.getCategory().equals("scheduler")) {
+            if (isSettingsCategory(config.getCategory())) {
                 String cacheKey = config.getCategory() + ":" + config.getKey();
                 settingsCache.remove(cacheKey);
             }
@@ -127,9 +182,7 @@ public class ConfigService {
 
     public String getValue(String category, String key, String defaultValue) {
         // Check cache first for settings categories
-        if (category.equals("general") || category.equals("backup") || 
-            category.equals("email") || category.equals("email_and_templates") || 
-            category.equals("scheduler")) {
+        if (isSettingsCategory(category)) {
             if (!settingsCacheInitialized) {
                 loadSettingsCache();
             }
@@ -174,9 +227,7 @@ public class ConfigService {
             transaction.commit();
             
             // ONLY AFTER successful database commit, update cache
-            if (category.equals("general") || category.equals("backup") || 
-                category.equals("email") || category.equals("email_and_templates") || 
-                category.equals("scheduler")) {
+            if (isSettingsCategory(category)) {
                 String cacheKey = category + ":" + key;
                 settingsCache.put(cacheKey, value);
             }
@@ -209,6 +260,7 @@ public class ConfigService {
             Query<Config> query = session.createQuery(
                 "FROM Config WHERE category = 'form_dropdown_values' AND key = :key", Config.class);
             query.setParameter("key", dropdownType);
+            query.setReadOnly(true);
             
             List<String> values = query.uniqueResultOptional()
                 .map(config -> {
@@ -406,12 +458,26 @@ public class ConfigService {
     }
     
     /**
+     * Check if category is a settings category (should be cached)
+     */
+    private boolean isSettingsCategory(String category) {
+        return category != null && (
+            category.equals("general") ||
+            category.equals("backup") ||
+            category.equals("email") ||
+            category.equals("email_and_templates") ||
+            category.equals("scheduler")
+        );
+    }
+    
+    /**
      * Load all application settings into cache
      */
     private void loadSettingsCache() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Config> query = session.createQuery(
                 "FROM Config WHERE category IN ('general', 'backup', 'email', 'email_and_templates', 'scheduler')", Config.class);
+            query.setReadOnly(true);
             List<Config> configs = query.getResultList();
             
             settingsCache.clear();

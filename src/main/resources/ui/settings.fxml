@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 
 <BorderPane xmlns="http://javafx.com/javafx"
@@ -13,10 +14,22 @@
     <top>
         <VBox styleClass="settings-header">
             <HBox alignment="CENTER_LEFT" spacing="15">
-                <Label text="⚙️ Settings" styleClass="settings-title"/>
+                <Label text="Settings" styleClass="settings-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="save" text="Save Changes" styleClass="save-settings-btn" onAction="#handleSave"/>
-                <Button fx:id="reset" text="Reset to Defaults" styleClass="reset-settings-btn" onAction="#handleReset"/>
+                <Button fx:id="save" text="Save Changes" styleClass="save-settings-btn" onAction="#handleSave">
+                   <graphic>
+                      <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                         <Image url="@/icons/save.png" />
+                      </ImageView>
+                   </graphic>
+                </Button>
+                <Button fx:id="reset" text="Reset to Defaults" styleClass="reset-settings-btn" onAction="#handleReset">
+                   <graphic>
+                      <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                         <Image url="@/icons/restore.png" />
+                      </ImageView>
+                   </graphic>
+                </Button>
                 <padding>
                     <Insets top="20" bottom="20" left="20" right="20"/>
                 </padding>
@@ -46,6 +59,20 @@
                                 <Label text="Application Language:" minWidth="200"/>
                                 <ComboBox fx:id="language" prefWidth="200">
                                 </ComboBox>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="UI Font Size:" minWidth="200"/>
+                                <ComboBox fx:id="ui_font_size" prefWidth="200">
+                                </ComboBox>
+                                <Label text="(buttons, labels, menus)" styleClass="help-text"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="Grid Font Size:" minWidth="200"/>
+                                <ComboBox fx:id="grid_font_size" prefWidth="200">
+                                </ComboBox>
+                                <Label text="(table content)" styleClass="help-text"/>
                             </HBox>
                         </VBox>
                         

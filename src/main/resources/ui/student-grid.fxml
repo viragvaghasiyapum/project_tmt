@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
 
@@ -33,9 +34,23 @@
          <TextField fx:id="searchField" promptText="Search students by name, email, degree..." 
                    styleClass="full-search-field" HBox.hgrow="ALWAYS" />
          <Button fx:id="searchBtn" mnemonicParsing="false" onAction="#performSearch" 
-                 styleClass="search-btn" text="🔍" />
+                 styleClass="search-btn">
+            <graphic>
+               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                  <Image url="@/icons/student-search.png" />
+               </ImageView>
+            </graphic>
+            <tooltip><Tooltip text="Search" /></tooltip>
+         </Button>
          <Button fx:id="clearSearchBtn" mnemonicParsing="false" onAction="#clearSearch" 
-                 styleClass="clear-search-btn" text="✕" />
+                 styleClass="clear-search-btn">
+            <graphic>
+               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                  <Image url="@/icons/close-clear.png" />
+               </ImageView>
+            </graphic>
+            <tooltip><Tooltip text="Clear" /></tooltip>
+         </Button>
       </HBox>
       
 

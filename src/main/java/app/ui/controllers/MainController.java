@@ -5,11 +5,14 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.BorderPane;
 import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.application.Platform;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import java.io.IOException;
@@ -52,7 +55,19 @@ public class MainController {
     private final double SIDEBAR_EXPANDED_WIDTH = 250.0;
     private final double SIDEBAR_COLLAPSED_WIDTH = 60.0;
     
+    // Menu toggle icons
+    private Image menuIcon;
+    private Image closeIcon;
+    
     public void initialize() {
+        // Load toggle icons
+        try {
+            menuIcon = new Image(getClass().getResourceAsStream("/icons/menu.png"));
+            closeIcon = new Image(getClass().getResourceAsStream("/icons/close-clear.png"));
+        } catch (Exception e) {
+            System.err.println("Failed to load menu toggle icons: " + e.getMessage());
+        }
+        
         updateUserDisplay();
         setupScanner();
     }
@@ -72,16 +87,22 @@ public class MainController {
     private void toggleSidebar() {
         sidebarCollapsed = !sidebarCollapsed;
         
+        // Update menu toggle icon
+        if (menuToggleBtn.getGraphic() instanceof ImageView) {
+            ImageView iconView = (ImageView) menuToggleBtn.getGraphic();
+            iconView.setImage(sidebarCollapsed ? closeIcon : menuIcon);
+        }
+        
         Timeline timeline = new Timeline();
         KeyFrame keyFrame;
         
         if (sidebarCollapsed) {
             // Hide button text, show only icons
-            dashboardBtn.setText("📊");
-            thesisGridBtn.setText("📚");
-            studentsBtn.setText("👤");
-            importExportBtn.setText("💾");
-            settingsBtn.setText("⚙️");
+            dashboardBtn.setText("");
+            thesisGridBtn.setText("");
+            studentsBtn.setText("");
+            importExportBtn.setText("");
+            settingsBtn.setText("");
             
             // Hide section titles
             sidebar.getChildren().filtered(node -> node instanceof Label).forEach(node -> {
@@ -91,14 +112,13 @@ public class MainController {
             
             keyFrame = new KeyFrame(Duration.millis(300), 
                 new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_COLLAPSED_WIDTH));
-            menuToggleBtn.setText("☰");
         } else {
             // Show full button text
-            dashboardBtn.setText("📊 Dashboard");
-            thesisGridBtn.setText("📚 Thesis Grid");
-            studentsBtn.setText("👤 Students");
-            importExportBtn.setText("💾 Import/Export");
-            settingsBtn.setText("⚙️ Settings");
+            dashboardBtn.setText(" Dashboard");
+            thesisGridBtn.setText(" Thesis Grid");
+            studentsBtn.setText(" Students");
+            importExportBtn.setText(" Import/Export");
+            settingsBtn.setText(" Settings");
             
             // Show section titles
             sidebar.getChildren().filtered(node -> node instanceof Label).forEach(node -> {
@@ -108,7 +128,6 @@ public class MainController {
             
             keyFrame = new KeyFrame(Duration.millis(300), 
                 new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_EXPANDED_WIDTH));
-            menuToggleBtn.setText("✕");
         }
         
         timeline.getKeyFrames().add(keyFrame);
@@ -116,11 +135,11 @@ public class MainController {
     }
     
     // Navigation methods
-    @FXML private void showDashboard() { switchContent("Dashboard", "📊 Dashboard Overview", true); }
-    @FXML private void showThesisGrid() { switchContent("Thesis Grid", "📚 All thesis records", false); }
-    @FXML private void showStudents() { switchContent("Students", "👤 Student records", false); }
-    @FXML private void showImportExport() { switchContent("Import/Export", "💾 Data import/export", false); }
-    @FXML private void showSettings() { switchContent("Settings", "⚙️ Application settings", false); }
+    @FXML private void showDashboard() { switchContent("Dashboard", "Dashboard Overview", true); }
+    @FXML private void showThesisGrid() { switchContent("Thesis Grid", "All thesis records", false); }
+    @FXML private void showStudents() { switchContent("Students", "Student records", false); }
+    @FXML private void showImportExport() { switchContent("Import/Export", "Data import/export", false); }
+    @FXML private void showSettings() { switchContent("Settings", "Application settings", false); }
     
     private void switchContent(String title, String status, boolean showDashboard) {
         statusLabel.setText(status);
@@ -195,8 +214,8 @@ public class MainController {
     @FXML
     private void handleLogout() {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Logout");
-        confirm.setHeaderText("Confirm Logout");
+        confirm.setTitle("Logout Confirmation");
+        confirm.setHeaderText("Logout Confirmation");
         confirm.setContentText("Are you sure you want to logout?");
         
         confirm.showAndWait().ifPresent(response -> {
@@ -219,7 +238,7 @@ public class MainController {
                     stage.centerOnScreen();
                 } catch (IOException e) {
                     e.printStackTrace();
-                    statusLabel.setText("Error returning to login screen");
+                    statusLabel.setText("An error occurred");
                 }
             }
         });
@@ -230,15 +249,19 @@ public class MainController {
     private void setupScanner() {
         QRScannerService scanner = QRScannerService.getInstance();
         
-        // Bind scanner status to UI
+        // Bind scanner status to UI (ensure updates happen on JavaFX thread)
         scanner.statusProperty().addListener((obs, oldVal, newVal) -> {
-            scannerStatusLabel.setText(newVal);
-            updateScannerStatusStyle(newVal);
+            Platform.runLater(() -> {
+                scannerStatusLabel.setText(newVal);
+                updateScannerStatusStyle(newVal);
+            });
         });
         
-        // Update connect button based on connection state
+        // Update connect button based on connection state (ensure updates happen on JavaFX thread)
         scanner.connectedProperty().addListener((obs, oldVal, newVal) -> {
-            scannerConnectBtn.setText(newVal ? "Disconnect" : "Connect");
+            Platform.runLater(() -> {
+                scannerConnectBtn.setText(newVal ? "Disconnect" : "Connect");
+            });
         });
         
         // Set up callback for scanned data
@@ -270,36 +293,35 @@ public class MainController {
         if (scanner.isConnected()) {
             // Disconnect
             scanner.disconnect();
-            statusLabel.setText("Scanner disconnected");
+            statusLabel.setText("Scanner Disconnected");
         } else {
             // Show port selection dialog
             java.util.List<String> portNames = scanner.getAvailablePorts();
             
             if (portNames.isEmpty()) {
-                Alert alert = new Alert(Alert.AlertType.WARNING);
-                alert.setTitle("No Ports Found");
-                alert.setHeaderText("No Serial Ports Available");
-                alert.setContentText("Please connect the QR scanner and try again.");
-                alert.showAndWait();
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("QR Scanner", "warning", 
+                        "No scanner device found");
                 return;
             }
             
             ChoiceDialog<String> dialog = new ChoiceDialog<>(portNames.get(0), portNames);
             
-            dialog.setTitle("Select Scanner Port");
-            dialog.setHeaderText("QR Scanner Connection");
-            dialog.setContentText("Select the serial port for the QR scanner:");
+            dialog.setTitle("Connect Scanner");
+            dialog.setHeaderText("QR Scanner");
+            dialog.setContentText("Scanner Status:");
             
             dialog.showAndWait().ifPresent(portName -> {
                 boolean connected = scanner.connect(portName);
                 if (connected) {
-                    statusLabel.setText("Scanner connected to " + portName);
+                    statusLabel.setText("Connected - " + portName);
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport("QR Scanner", "success", 
+                            "Connected - " + portName);
                 } else {
-                    Alert alert = new Alert(Alert.AlertType.ERROR);
-                    alert.setTitle("Connection Failed");
-                    alert.setHeaderText("Failed to Connect");
-                    alert.setContentText("Could not connect to port " + portName + ". Please check the scanner.");
-                    alert.showAndWait();
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport("QR Scanner", "failed", 
+                            "Scanner Error - " + portName);
                 }
             });
         }
@@ -309,7 +331,7 @@ public class MainController {
         ScannedDataDialog dialog = new ScannedDataDialog(rawData);
         dialog.showAndWait().ifPresent(savedData -> {
             // User clicked Save - here you can process the data
-            statusLabel.setText("Scanned data saved successfully");
+            statusLabel.setText("Data processed successfully");
             
             // TODO: Save to database when database is enabled
             // For example: create a new thesis based on scanned data

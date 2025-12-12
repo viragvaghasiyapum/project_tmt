@@ -3,6 +3,7 @@ package app.ui.dialogs;
 import app.entities.Student;
 import app.services.StudentService;
 import app.services.ConfigService;
+import app.utils.ValidationUtils;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -227,50 +228,94 @@ public class AddEditStudentDialog extends Dialog<Student> {
     private boolean validateFields() {
         StringBuilder errors = new StringBuilder();
         
-        if (studentIdField.getText().trim().isEmpty()) {
+        // Student ID validation (sanitization only)
+        String studentId = ValidationUtils.sanitize(studentIdField.getText());
+        if (!ValidationUtils.isNotEmpty(studentId)) {
             errors.append("• Student ID is required\n");
         } else {
-            // Check for duplicate student ID
-            String studentId = studentIdField.getText().trim();
-            List<Student> allStudents = studentService.getAll();
-            boolean isDuplicate = allStudents.stream()
-                .filter(s -> !isEditMode || !s.getId().equals(existingStudent.getId()))
-                .anyMatch(s -> studentId.equals(s.getStudentId()));
+            // Check for duplicate student ID - optimized query
+            Student existingWithId = studentService.findByStudentId(studentId);
+            boolean isDuplicate = existingWithId != null && 
+                (!isEditMode || !existingWithId.getId().equals(existingStudent.getId()));
             if (isDuplicate) {
-                errors.append("• Student ID already exists\n");
+                errors.append(String.format(
+                    "• Student ID already exists (ID: %s - %s %s)\n" +
+                    "  This student is already registered in the system.\n",
+                    existingWithId.getStudentId(),
+                    existingWithId.getName(),
+                    existingWithId.getSurname()
+                ));
             }
         }
-        if (nameField.getText().trim().isEmpty()) {
+        
+        // Name validation (sanitization only)
+        String firstName = ValidationUtils.sanitize(nameField.getText());
+        if (!ValidationUtils.isNotEmpty(firstName)) {
             errors.append("• First Name is required\n");
         }
-        if (surnameField.getText().trim().isEmpty()) {
+        
+        // Surname validation (sanitization only)
+        String surname = ValidationUtils.sanitize(surnameField.getText());
+        if (!ValidationUtils.isNotEmpty(surname)) {
             errors.append("• Surname is required\n");
         }
-        if (uniEmailField.getText().trim().isEmpty()) {
+        
+        // University Email validation
+        String uniEmail = ValidationUtils.sanitizeEmail(uniEmailField.getText());
+        if (!ValidationUtils.isNotEmpty(uniEmail)) {
             errors.append("• University Email is required\n");
+        } else if (!ValidationUtils.isValidEmail(uniEmail)) {
+            errors.append("• University Email must be a valid email address\n");
         }
+        
+        // Private Email validation (optional)
+        String privateEmail = ValidationUtils.sanitizeEmail(privateEmailField.getText());
+        if (ValidationUtils.isNotEmpty(privateEmail) && !ValidationUtils.isValidEmail(privateEmail)) {
+            errors.append("• Private Email must be a valid email address\n");
+        }
+        
+        // Phone validation (optional)
+        String phone = ValidationUtils.sanitizePhone(phoneField.getText());
+        if (ValidationUtils.isNotEmpty(phone) && !ValidationUtils.isValidPhone(phone)) {
+            errors.append("• Phone number format is invalid (min 7 digits)\n");
+        }
+        
+        // Postal Address validation (sanitization only, optional)
+        String postalAddress = ValidationUtils.sanitize(postalAddressField.getText());
+        
+        // Date of Birth validation
         if (dobPicker.getValue() == null) {
             errors.append("• Date of Birth is required\n");
+        } else if (!ValidationUtils.isValidPastDate(dobPicker.getValue())) {
+            errors.append("• Date of Birth cannot be in the future\n");
         }
-        if (birthPlaceField.getText().trim().isEmpty()) {
+        
+        // Birth Place validation (sanitization only)
+        String birthPlace = ValidationUtils.sanitize(birthPlaceField.getText());
+        if (!ValidationUtils.isNotEmpty(birthPlace)) {
             errors.append("• Birth Place is required\n");
         }
+        
+        // Degree validation
         if (degreeField.getValue() == null || degreeField.getValue().trim().isEmpty()) {
             errors.append("• Degree is required\n");
         }
+        
+        // Field of Study validation
         if (fieldOfStudyField.getValue() == null || fieldOfStudyField.getValue().trim().isEmpty()) {
             errors.append("• Field of Study is required\n");
         }
-        if (examinationRegulationsField.getText().trim().isEmpty()) {
+        
+        // Examination Regulations validation (sanitization only)
+        String examRegulations = ValidationUtils.sanitize(examinationRegulationsField.getText());
+        if (!ValidationUtils.isNotEmpty(examRegulations)) {
             errors.append("• Examination Regulations is required\n");
         }
         
         if (errors.length() > 0) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Validation Error");
-            alert.setHeaderText("Please correct the following errors:");
-            alert.setContentText(errors.toString());
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Student Validation", "failed", 
+                    "Please correct the following errors:\n" + errors.toString());
             return false;
         }
         
@@ -286,28 +331,39 @@ public class AddEditStudentDialog extends Dialog<Student> {
             student = new Student();
         }
         
-        // Set Student ID
-        student.setStudentId(studentIdField.getText().trim());
+        // Set sanitized values
+        student.setStudentId(ValidationUtils.sanitize(studentIdField.getText()));
+        student.setName(ValidationUtils.sanitize(nameField.getText()));
+        student.setSurname(ValidationUtils.sanitize(surnameField.getText()));
+        student.setUniEmail(ValidationUtils.sanitizeEmail(uniEmailField.getText()));
         
-        student.setName(nameField.getText().trim());
-        student.setSurname(surnameField.getText().trim());
-        student.setUniEmail(uniEmailField.getText().trim());
+        // Optional fields - only set if not empty after sanitization
+        String privateEmail = ValidationUtils.sanitizeEmail(privateEmailField.getText());
+        if (!privateEmail.isEmpty()) {
+            student.setPrivateEmail(privateEmail);
+        } else {
+            student.setPrivateEmail(null);
+        }
         
-        if (!privateEmailField.getText().trim().isEmpty()) {
-            student.setPrivateEmail(privateEmailField.getText().trim());
+        String phone = ValidationUtils.sanitizePhone(phoneField.getText());
+        if (!phone.isEmpty()) {
+            student.setPhone(phone);
+        } else {
+            student.setPhone(null);
         }
-        if (!phoneField.getText().trim().isEmpty()) {
-            student.setPhone(phoneField.getText().trim());
-        }
-        if (!postalAddressField.getText().trim().isEmpty()) {
-            student.setPostalAddress(postalAddressField.getText().trim());
+        
+        String postalAddress = ValidationUtils.sanitize(postalAddressField.getText());
+        if (!postalAddress.isEmpty()) {
+            student.setPostalAddress(postalAddress);
+        } else {
+            student.setPostalAddress(null);
         }
         
         student.setDob(dobPicker.getValue());
-        student.setBirthPlace(birthPlaceField.getText().trim());
-        student.setDegree(degreeField.getValue().trim());
-        student.setFieldOfStudy(fieldOfStudyField.getValue().trim());
-        student.setExaminationRegulations(examinationRegulationsField.getText().trim());
+        student.setBirthPlace(ValidationUtils.sanitize(birthPlaceField.getText()));
+        student.setDegree(ValidationUtils.sanitize(degreeField.getValue()));
+        student.setFieldOfStudy(ValidationUtils.sanitize(fieldOfStudyField.getValue()));
+        student.setExaminationRegulations(ValidationUtils.sanitize(examinationRegulationsField.getText()));
         
         return student;
     }

@@ -200,11 +200,8 @@ public class ScannedDataDialog extends Dialog<Boolean> {
         content.putString(sb.toString());
         clipboard.setContent(content);
         
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Copied");
-        alert.setHeaderText(null);
-        alert.setContentText("Data copied to clipboard!");
-        alert.showAndWait();
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport("Copy Data", "success", "Data copied to clipboard!");
     }
     
     /**

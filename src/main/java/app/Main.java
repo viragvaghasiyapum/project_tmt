@@ -15,6 +15,9 @@ public class Main extends Application {
 
     @Override
     public void start(Stage primaryStage) throws Exception {
+        // Ensure UTF-8 encoding for European character support
+        System.setProperty("file.encoding", "UTF-8");
+        
         // Initialize database with sample data if empty
         initializeDatabase();
         

@@ -4,6 +4,8 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.Node;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -16,6 +18,7 @@ import javafx.collections.ObservableList;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.stage.FileChooser;
+import app.utils.ValidationUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,6 +55,12 @@ public class ThesisGridController {
     @FXML private MenuButton bulkActionsMenu;
     @FXML private MenuItem deleteSelectedMenuItem;
     @FXML private MenuItem exportSelectedMenuItem;
+    @FXML private MenuItem markRegistrationEmailSentMenuItem;
+    @FXML private MenuItem markSubmissionEmailSentMenuItem;
+    @FXML private MenuItem markDeadlineEmailSentMenuItem;
+    @FXML private MenuItem markRegistrationEmailNotSentMenuItem;
+    @FXML private MenuItem markSubmissionEmailNotSentMenuItem;
+    @FXML private MenuItem markDeadlineEmailNotSentMenuItem;
     
     // Active Filters
     @FXML private HBox activeFiltersContainer;
@@ -286,7 +295,7 @@ public class ThesisGridController {
         
         // Date columns (editable)
         colStartDate.setCellValueFactory(new PropertyValueFactory<>("startDate"));
-        setupEditableDateColumn(colStartDate, (thesis, newValue) -> {
+        setupEditableDateColumnWithValidation(colStartDate, (thesis, newValue) -> {
             LocalDate oldValue = thesis.getStartDate();
             FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
                 thesis, "Start Date", oldValue, newValue,
@@ -294,10 +303,18 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
+        }, (thesis, newValue) -> {
+            if (newValue != null && !ValidationUtils.isValidPastDate(newValue)) {
+                return "Start date cannot be in the future";
+            }
+            if (newValue != null && thesis.getEndDate() != null && !ValidationUtils.isValidDateRange(newValue, thesis.getEndDate())) {
+                return "Start date must be before end date";
+            }
+            return null;
         });
         
         colEndDate.setCellValueFactory(new PropertyValueFactory<>("endDate"));
-        setupEditableDateColumn(colEndDate, (thesis, newValue) -> {
+        setupEditableDateColumnWithValidation(colEndDate, (thesis, newValue) -> {
             LocalDate oldValue = thesis.getEndDate();
             FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
                 thesis, "End Date", oldValue, newValue,
@@ -305,10 +322,18 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
+        }, (thesis, newValue) -> {
+            if (newValue != null && !ValidationUtils.isValidPastDate(newValue)) {
+                return "End date cannot be in the future";
+            }
+            if (newValue != null && thesis.getStartDate() != null && !ValidationUtils.isValidDateRange(thesis.getStartDate(), newValue)) {
+                return "End date must be after start date";
+            }
+            return null;
         });
         
         colSubmittedDate.setCellValueFactory(new PropertyValueFactory<>("submittedDate"));
-        setupEditableDateColumn(colSubmittedDate, (thesis, newValue) -> {
+        setupEditableDateColumnWithValidation(colSubmittedDate, (thesis, newValue) -> {
             LocalDate oldValue = thesis.getSubmittedDate();
             FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
                 thesis, "Submitted Date", oldValue, newValue,
@@ -316,6 +341,14 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
+        }, (thesis, newValue) -> {
+            if (newValue != null && !ValidationUtils.isValidPastDate(newValue)) {
+                return "Submitted date cannot be in the future";
+            }
+            if (newValue != null && thesis.getStartDate() != null && newValue.isBefore(thesis.getStartDate())) {
+                return "Submitted date cannot be before start date";
+            }
+            return null;
         });
         
         // Email sent status columns (read-only checkboxes)
@@ -421,6 +454,11 @@ public class ThesisGridController {
         void update(Thesis thesis, T newValue);
     }
     
+    @FunctionalInterface
+    private interface DateValidator {
+        String validate(Thesis thesis, LocalDate value); // Returns error message or null if valid
+    }
+    
     private void setupEditableTextColumn(TableColumn<Thesis, String> column, CellUpdateHandler<String> updateHandler) {
         column.setEditable(false); // Disable default editing behavior
         column.setCellFactory(col -> new TableCell<Thesis, String>() {
@@ -513,7 +551,7 @@ public class ThesisGridController {
                 if (editingThesis == null) {
                     return;
                 }
-                String newValue = textField.getText();
+                String newValue = ValidationUtils.sanitize(textField.getText());
                 updateHandler.update(editingThesis, newValue);
                 commitEdit(newValue);
                 getTableView().refresh();
@@ -524,6 +562,10 @@ public class ThesisGridController {
     }
     
     private void setupEditableDateColumn(TableColumn<Thesis, LocalDate> column, CellUpdateHandler<LocalDate> updateHandler) {
+        setupEditableDateColumnWithValidation(column, updateHandler, null);
+    }
+    
+    private void setupEditableDateColumnWithValidation(TableColumn<Thesis, LocalDate> column, CellUpdateHandler<LocalDate> updateHandler, DateValidator validator) {
         column.setEditable(false); // Disable default editing behavior
         column.setCellFactory(col -> new TableCell<Thesis, LocalDate>() {
             private DatePicker datePicker;
@@ -617,6 +659,19 @@ public class ThesisGridController {
                     return;
                 }
                 LocalDate newValue = datePicker.getValue();
+                
+                // Validate if validator is provided
+                if (validator != null) {
+                    String errorMessage = validator.validate(editingThesis, newValue);
+                    if (errorMessage != null) {
+                        // Show error notification and keep editing
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyImportExport("Validation Error", "failed", errorMessage);
+                        datePicker.requestFocus();
+                        return; // Don't commit invalid value
+                    }
+                }
+                
                 updateHandler.update(editingThesis, newValue);
                 commitEdit(newValue);
                 getTableView().refresh();
@@ -775,7 +830,7 @@ public class ThesisGridController {
             
             {
                 checkBox.getStyleClass().add("grid-checkbox");
-                checkBox.setSelected(false); // Initialize as unselected
+                // Always initialize as unselected
                 
                 checkBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
                     if (!isEmpty() && recordId != null) {
@@ -797,11 +852,14 @@ public class ThesisGridController {
                 if (empty) {
                     setGraphic(null);
                     recordId = null;
+                    checkBox.setSelected(false); // Ensure checkbox is deselected when cell is empty
                 } else {
                     Thesis thesis = getTableView().getItems().get(getIndex());
                     recordId = thesis.getId();
                     checkBox.setUserData(recordId); // Store ID as user data
-                    checkBox.setSelected(rowCheckBoxes.containsKey(thesis));
+                    // Only select if this thesis is in the rowCheckBoxes map
+                    boolean shouldBeSelected = rowCheckBoxes.containsKey(thesis);
+                    checkBox.setSelected(shouldBeSelected);
                     setGraphic(checkBox);
                 }
             }
@@ -832,12 +890,37 @@ public class ThesisGridController {
     
     private void setupActionsColumn() {
         colActions.setCellFactory(column -> new TableCell<Thesis, Void>() {
-            private final Button editBtn = new Button("✏️");
-            private final Button emailBtn = new Button("✉️");
-            private final Button deleteBtn = new Button("🗑️");
+            private final Button editBtn = new Button();
+            private final Button emailBtn = new Button();
+            private final Button deleteBtn = new Button();
             private final HBox buttons = new HBox(5, editBtn, emailBtn, deleteBtn);
             
             {
+                // Set icons
+                try {
+                    ImageView editIcon = new ImageView(new Image(getClass().getResourceAsStream("/icons/edit-thesis.png")));
+                    editIcon.setFitHeight(14);
+                    editIcon.setFitWidth(14);
+                    editIcon.setPreserveRatio(true);
+                    editBtn.setGraphic(editIcon);
+                    
+                    ImageView emailIcon = new ImageView(new Image(getClass().getResourceAsStream("/icons/send-email.png")));
+                    emailIcon.setFitHeight(14);
+                    emailIcon.setFitWidth(14);
+                    emailIcon.setPreserveRatio(true);
+                    emailBtn.setGraphic(emailIcon);
+                    
+                    ImageView deleteIcon = new ImageView(new Image(getClass().getResourceAsStream("/icons/delete.png")));
+                    deleteIcon.setFitHeight(14);
+                    deleteIcon.setFitWidth(14);
+                    deleteIcon.setPreserveRatio(true);
+                    deleteBtn.setGraphic(deleteIcon);
+                } catch (Exception e) {
+                    editBtn.setText("✏");
+                    emailBtn.setText("✉");
+                    deleteBtn.setText("🗑");
+                }
+                
                 editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 emailBtn.setStyle("-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 deleteBtn.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
@@ -992,6 +1075,15 @@ public class ThesisGridController {
      */
     public void refreshData() {
         rowCheckBoxes.clear();
+        loadData();
+        updateDisplay();
+    }
+    
+    /**
+     * Refresh data from the database without clearing selections
+     * Used by external controllers like StudentGridController
+     */
+    public void refreshDataWithoutClearingSelection() {
         loadData();
         updateDisplay();
     }
@@ -2126,11 +2218,8 @@ public class ThesisGridController {
         List<Thesis> selectedItems = getSelectedItems();
         
         if (selectedItems.isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("No Selection");
-            alert.setHeaderText("No records selected");
-            alert.setContentText("Please select at least one thesis record to export.");
-            alert.showAndWait();
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport("Export Warning", "warning", "Please select at least one thesis record to export.");
             return;
         }
         
@@ -2149,20 +2238,14 @@ public class ThesisGridController {
                 CsvImportExportService exportService = new CsvImportExportService();
                 exportService.exportSelectedToCSV(file, selectedItems);
                 
-                // Show success message
-                Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                alert.setTitle("Export Successful");
-                alert.setHeaderText("Export completed");
-                alert.setContentText("Successfully exported " + selectedItems.size() + 
-                                   " thesis record(s) to:\n" + file.getAbsolutePath());
-                alert.showAndWait();
+                // Show success notification
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Export", "success", 
+                        "Successfully exported " + selectedItems.size() + " thesis record(s) to: " + file.getName());
                 
             } catch (IOException e) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Export Failed");
-                alert.setHeaderText("Failed to export records");
-                alert.setContentText("Error: " + e.getMessage());
-                alert.showAndWait();
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Export", "failed", "Failed to export records: " + e.getMessage());
             }
         }
     }
@@ -2172,6 +2255,85 @@ public class ThesisGridController {
             .filter(entry -> entry.getValue().isSelected())
             .map(Map.Entry::getKey)
             .collect(Collectors.toList());
+    }
+    
+    @FXML private void markRegistrationEmailSent() {
+        bulkUpdateEmailStatus("registration", true);
+    }
+    
+    @FXML private void markRegistrationEmailNotSent() {
+        bulkUpdateEmailStatus("registration", false);
+    }
+    
+    @FXML private void markSubmissionEmailSent() {
+        bulkUpdateEmailStatus("submission", true);
+    }
+    
+    @FXML private void markSubmissionEmailNotSent() {
+        bulkUpdateEmailStatus("submission", false);
+    }
+    
+    @FXML private void markDeadlineEmailSent() {
+        bulkUpdateEmailStatus("deadline", true);
+    }
+    
+    @FXML private void markDeadlineEmailNotSent() {
+        bulkUpdateEmailStatus("deadline", false);
+    }
+    
+    private void bulkUpdateEmailStatus(String emailType, boolean sent) {
+        List<Thesis> selectedItems = getSelectedItems();
+        
+        if (selectedItems.isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("No Selection");
+            alert.setHeaderText("No thesis records selected");
+            alert.setContentText("Please select at least one thesis record to update.");
+            alert.showAndWait();
+            return;
+        }
+        
+        // Confirmation dialog
+        String action = sent ? "sent" : "not sent";
+        String emailTypeName = emailType.substring(0, 1).toUpperCase() + emailType.substring(1);
+        
+        Alert confirmAlert = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmAlert.setTitle("Bulk Update Email Status");
+        confirmAlert.setHeaderText("Mark " + emailTypeName + " Email as " + action.toUpperCase());
+        confirmAlert.setContentText("Update " + selectedItems.size() + " thesis record(s) to mark " + 
+                                    emailTypeName.toLowerCase() + " email as " + action + "?");
+        
+        confirmAlert.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                // Update email status based on type
+                switch (emailType) {
+                    case "registration":
+                        thesisService.bulkUpdateRegistrationEmailSent(selectedItems, sent);
+                        // Update local objects
+                        selectedItems.forEach(thesis -> thesis.setRegistrationEmailSent(sent));
+                        break;
+                    case "submission":
+                        thesisService.bulkUpdateSubmissionEmailSent(selectedItems, sent);
+                        // Update local objects
+                        selectedItems.forEach(thesis -> thesis.setSubmissionEmailSent(sent));
+                        break;
+                    case "deadline":
+                        thesisService.bulkUpdateDeadlineEmailSent(selectedItems, sent);
+                        // Update local objects
+                        selectedItems.forEach(thesis -> thesis.setDeadlineEmailSent(sent));
+                        break;
+                }
+                
+                // Refresh table view
+                tableView.refresh();
+                
+                // Show success notification
+                app.services.DesktopNotificationService.getInstance()
+                    .notify("Bulk Update Complete", "success", 
+                        "Successfully updated " + selectedItems.size() + " thesis record(s): " + 
+                        emailTypeName + " email marked as " + action);
+            }
+        });
     }
     
     private void editThesis(Thesis thesis) {
@@ -2250,6 +2412,12 @@ public class ThesisGridController {
                 thesis.getEndDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) : "N/A";
             
             emailService.sendDeadlineReminderDirect(studentEmail, studentName, thesisTitle, deadline);
+            
+            // Update database field on successful send
+            thesis.setDeadlineEmailSent(true);
+            thesisService.save(thesis);
+            tableView.refresh();
+            
             notifyService.notifyEmailActivity(1, 0, "Deadline Reminder (Manual)");
             
             showAlert(Alert.AlertType.INFORMATION, "Email Sent", 
@@ -2265,6 +2433,8 @@ public class ThesisGridController {
         try {
             boolean success = emailService.sendThesisRegistrationConfirmationDirect(thesis);
             if (success) {
+                // Refresh table to show updated email status
+                tableView.refresh();
                 notifyService.notifyEmailActivity(1, 0, "Registration Confirmation (Manual)");
                 showAlert(Alert.AlertType.INFORMATION, "Email Sent", 
                     "Registration confirmation email sent successfully to " + thesis.getStudent().getUniEmail());
@@ -2284,6 +2454,8 @@ public class ThesisGridController {
         try {
             boolean success = emailService.sendThesisSubmissionConfirmationDirect(thesis);
             if (success) {
+                // Refresh table to show updated email status
+                tableView.refresh();
                 notifyService.notifyEmailActivity(1, 0, "Submission Received (Manual)");
                 showAlert(Alert.AlertType.INFORMATION, "Email Sent", 
                     "Submission received email sent successfully to " + thesis.getStudent().getUniEmail());
@@ -2299,10 +2471,9 @@ public class ThesisGridController {
     }
     
     private void showAlert(Alert.AlertType type, String title, String message) {
-        Alert alert = new Alert(type);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        String status = type == Alert.AlertType.INFORMATION ? "success" : 
+                       type == Alert.AlertType.WARNING ? "warning" : "failed";
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport(title, status, message);
     }
 }

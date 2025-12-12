@@ -61,14 +61,16 @@ public class ImportExportController {
             LocalDate toDate = toDatePicker.getValue();
             
             if (fromDate == null || toDate == null) {
-                showAlert(Alert.AlertType.WARNING, "Date Range Required", 
-                         "Please select both start and end dates for the date range export.");
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Export", "warning", 
+                        "Please select both start and end dates for the date range export.");
                 return;
             }
             
             if (fromDate.isAfter(toDate)) {
-                showAlert(Alert.AlertType.WARNING, "Invalid Date Range", 
-                         "Start date must be before or equal to end date.");
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport("Export", "warning", 
+                        "Start date must be before or equal to end date.");
                 return;
             }
         }
@@ -174,6 +176,16 @@ public class ImportExportController {
                         String status = result.hasErrors() ? "exception" : "successful";
                         app.services.DesktopNotificationService.getInstance().notifyImportExport(
                             "Import", status, details);
+                        
+                        // Refresh both grids to show imported data
+                        StudentGridController studentController = StudentGridController.getInstance();
+                        if (studentController != null) {
+                            studentController.refreshData();
+                        }
+                        ThesisGridController thesisController = ThesisGridController.getInstance();
+                        if (thesisController != null) {
+                            thesisController.refreshData();
+                        }
                     });
                 } catch (IOException e) {
                     Platform.runLater(() -> {
@@ -192,13 +204,5 @@ public class ImportExportController {
     private void handleClearLog() {
         logArea.setText("");
         statusLabel.setText("Log cleared");
-    }
-    
-    private void showAlert(Alert.AlertType alertType, String title, String message) {
-        Alert alert = new Alert(alertType);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
     }
 }

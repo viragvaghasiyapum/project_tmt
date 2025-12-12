@@ -9,6 +9,7 @@ import javafx.scene.layout.VBox;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import app.services.ConfigService;
+import app.utils.ValidationUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -70,24 +71,28 @@ public class ManageDropdownDialog {
         
         // Add button action
         addBtn.setOnAction(e -> {
-            String value = newValueField.getText().trim();
+            String value = ValidationUtils.sanitize(newValueField.getText());
             if (!value.isEmpty()) {
                 configService.addDropdownValue(category, value);
                 loadValues(listView, category);
                 newValueField.clear();
                 showSuccess("Value added successfully");
+            } else {
+                showError("Value cannot be empty");
             }
         });
         
         // Edit button action
         editBtn.setOnAction(e -> {
             String selectedValue = listView.getSelectionModel().getSelectedItem();
-            String newValue = newValueField.getText().trim();
+            String newValue = ValidationUtils.sanitize(newValueField.getText());
             if (selectedValue != null && !newValue.isEmpty()) {
                 configService.updateDropdownValue(category, selectedValue, newValue);
                 loadValues(listView, category);
                 newValueField.clear();
                 showSuccess("Value updated successfully");
+            } else {
+                showError("Value cannot be empty");
             }
         });
         
@@ -133,10 +138,12 @@ public class ManageDropdownDialog {
     }
     
     private static void showSuccess(String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Success");
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport("Dropdown Management", "success", message);
+    }
+    
+    private static void showError(String message) {
+        app.services.DesktopNotificationService.getInstance()
+            .notifyImportExport("Dropdown Management", "failed", message);
     }
 }

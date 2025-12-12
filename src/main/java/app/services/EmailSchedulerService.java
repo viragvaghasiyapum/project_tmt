@@ -142,12 +142,12 @@ public class EmailSchedulerService {
     
     /**
      * Check for all pending emails and send them
+     * OPTIMIZED: Uses filtered queries instead of loading all theses
      */
     private void checkAndSendEmails() {
         try {
             LogManager.logSystemInfo("Starting email check...");
             
-            List<Thesis> allTheses = thesisService.getAll();
             int deadlinesSent = 0, deadlinesFailed = 0;
             int registrationsSent = 0, registrationsFailed = 0;
             int submissionsSent = 0, submissionsFailed = 0;
@@ -156,32 +156,35 @@ public class EmailSchedulerService {
             int reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
             LocalDate checkDate = LocalDate.now().plusDays(reminderDays);
             
-            for (Thesis thesis : allTheses) {
-                // 1. Check deadline reminders (for unsubmitted theses, email not sent yet)
-                if (thesis.getSubmittedDate() == null && thesis.getEndDate() != null && 
-                    thesis.getEndDate().isEqual(checkDate) && !thesis.getDeadlineEmailSent()) {
-                    boolean success = sendDeadlineReminder(thesis);
-                    if (success) deadlinesSent++; else deadlinesFailed++;
+            // 1. Process deadline reminders - only fetch theses needing reminders
+            List<Thesis> deadlineTheses = thesisService.getThesesNeedingDeadlineEmail(checkDate);
+            LogManager.logSystemInfo("Found " + deadlineTheses.size() + " theses needing deadline reminders");
+            for (Thesis thesis : deadlineTheses) {
+                boolean success = sendDeadlineReminder(thesis);
+                if (success) deadlinesSent++; else deadlinesFailed++;
+            }
+            
+            // 2. Process registration confirmations - only fetch theses needing registration emails
+            List<Thesis> registrationTheses = thesisService.getThesesNeedingRegistrationEmail();
+            LogManager.logSystemInfo("Found " + registrationTheses.size() + " theses needing registration emails");
+            for (Thesis thesis : registrationTheses) {
+                boolean success = emailService.sendThesisRegistrationConfirmation(thesis);
+                if (success) {
+                    registrationsSent++;
+                } else {
+                    registrationsFailed++;
                 }
-                
-                // 2. Check registration confirmation (thesis exists but email not sent yet)
-                if (!thesis.getRegistrationEmailSent()) {
-                    boolean success = emailService.sendThesisRegistrationConfirmation(thesis);
-                    if (success) {
-                        registrationsSent++;
-                    } else {
-                        registrationsFailed++;
-                    }
-                }
-                
-                // 3. Check submission confirmation (thesis submitted but email not sent yet)
-                if (thesis.getSubmittedDate() != null && !thesis.getSubmissionEmailSent()) {
-                    boolean success = emailService.sendThesisSubmissionConfirmation(thesis);
-                    if (success) {
-                        submissionsSent++;
-                    } else {
-                        submissionsFailed++;
-                    }
+            }
+            
+            // 3. Process submission confirmations - only fetch theses needing submission emails
+            List<Thesis> submissionTheses = thesisService.getThesesNeedingSubmissionEmail();
+            LogManager.logSystemInfo("Found " + submissionTheses.size() + " theses needing submission emails");
+            for (Thesis thesis : submissionTheses) {
+                boolean success = emailService.sendThesisSubmissionConfirmation(thesis);
+                if (success) {
+                    submissionsSent++;
+                } else {
+                    submissionsFailed++;
                 }
             }
             

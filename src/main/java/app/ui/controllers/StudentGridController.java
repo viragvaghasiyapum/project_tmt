@@ -3,6 +3,8 @@ package app.ui.controllers;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.input.KeyCode;
@@ -11,6 +13,7 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import app.utils.ValidationUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -271,7 +274,7 @@ public class StudentGridController {
         });
         
         colUniEmail.setCellValueFactory(new PropertyValueFactory<>("uniEmail"));
-        setupEditableTextColumn(colUniEmail, (student, newValue) -> {
+        setupEditableTextColumnWithValidation(colUniEmail, (student, newValue) -> {
             String oldValue = student.getUniEmail();
             FieldEditCommand<Student, String> command = new FieldEditCommand<>(
                 student, "University Email", oldValue, newValue,
@@ -282,10 +285,18 @@ public class StudentGridController {
                 }
             );
             executeCommandWithHistoryUpdate(command);
+        }, value -> {
+            if (value == null || value.trim().isEmpty()) {
+                return null; // Allow empty
+            }
+            if (!ValidationUtils.isValidEmail(value)) {
+                return "Invalid email format";
+            }
+            return null;
         });
         
         colPrivateEmail.setCellValueFactory(new PropertyValueFactory<>("privateEmail"));
-        setupEditableTextColumn(colPrivateEmail, (student, newValue) -> {
+        setupEditableTextColumnWithValidation(colPrivateEmail, (student, newValue) -> {
             String oldValue = student.getPrivateEmail();
             FieldEditCommand<Student, String> command = new FieldEditCommand<>(
                 student, "Private Email", oldValue, newValue,
@@ -296,10 +307,18 @@ public class StudentGridController {
                 }
             );
             executeCommandWithHistoryUpdate(command);
+        }, value -> {
+            if (value == null || value.trim().isEmpty()) {
+                return null; // Allow empty
+            }
+            if (!ValidationUtils.isValidEmail(value)) {
+                return "Invalid email format";
+            }
+            return null;
         });
         
         colPhone.setCellValueFactory(new PropertyValueFactory<>("phone"));
-        setupEditableTextColumn(colPhone, (student, newValue) -> {
+        setupEditableTextColumnWithValidation(colPhone, (student, newValue) -> {
             String oldValue = student.getPhone();
             FieldEditCommand<Student, String> command = new FieldEditCommand<>(
                 student, "Phone", oldValue, newValue,
@@ -310,6 +329,14 @@ public class StudentGridController {
                 }
             );
             executeCommandWithHistoryUpdate(command);
+        }, value -> {
+            if (value == null || value.trim().isEmpty()) {
+                return null; // Allow empty
+            }
+            if (!ValidationUtils.isValidPhone(value)) {
+                return "Invalid phone format (use + and digits only)";
+            }
+            return null;
         });
         
         colPostalAddress.setCellValueFactory(new PropertyValueFactory<>("postalAddress"));
@@ -418,7 +445,16 @@ public class StudentGridController {
         void update(Student student, T newValue);
     }
     
+    @FunctionalInterface
+    private interface CellValidator {
+        String validate(String value); // Returns error message or null if valid
+    }
+    
     private void setupEditableTextColumn(TableColumn<Student, String> column, CellUpdateHandler<String> updateHandler) {
+        setupEditableTextColumnWithValidation(column, updateHandler, null);
+    }
+    
+    private void setupEditableTextColumnWithValidation(TableColumn<Student, String> column, CellUpdateHandler<String> updateHandler, CellValidator validator) {
         column.setEditable(false); // Disable default editing behavior
         column.setCellFactory(col -> new TableCell<Student, String>() {
             private TextField textField;
@@ -510,7 +546,21 @@ public class StudentGridController {
                 if (editingStudent == null) {
                     return;
                 }
-                String newValue = textField.getText();
+                String newValue = ValidationUtils.sanitize(textField.getText());
+                
+                // Validate if validator is provided
+                if (validator != null) {
+                    String errorMessage = validator.validate(newValue);
+                    if (errorMessage != null) {
+                        // Show error notification and keep editing
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyImportExport("Validation Error", "failed", errorMessage);
+                        textField.requestFocus();
+                        textField.selectAll();
+                        return; // Don't commit invalid value
+                    }
+                }
+                
                 updateHandler.update(editingStudent, newValue);
                 commitEdit(newValue);
                 getTableView().refresh();
@@ -755,9 +805,20 @@ public class StudentGridController {
     
     private void setupActionsColumn() {
         colActions.setCellFactory(column -> new TableCell<Student, Void>() {
-            private final Button editBtn = new Button("✏️");
+            private final Button editBtn = new Button();
             
             {
+                // Set edit icon
+                try {
+                    ImageView editIcon = new ImageView(new Image(getClass().getResourceAsStream("/icons/edit-student.png")));
+                    editIcon.setFitHeight(14);
+                    editIcon.setFitWidth(14);
+                    editIcon.setPreserveRatio(true);
+                    editBtn.setGraphic(editIcon);
+                } catch (Exception e) {
+                    editBtn.setText("✏");
+                }
+                
                 editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 
                 editBtn.setOnAction(e -> {

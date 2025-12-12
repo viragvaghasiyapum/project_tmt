@@ -101,6 +101,35 @@ public class DesktopNotificationService {
     }
     
     /**
+     * Generic notification method for any operation
+     * @param title Notification title
+     * @param status Status level: "success", "error", "warning", or "info"
+     * @param message Notification message
+     */
+    public void notify(String title, String status, String message) {
+        if (!isDesktopNotificationsEnabled()) {
+            return;
+        }
+        
+        switch (status.toLowerCase()) {
+            case "success":
+            case "successful":
+                showSuccessNotification(title, message);
+                break;
+            case "error":
+            case "failed":
+                showErrorNotification(title, message);
+                break;
+            case "warning":
+                showWarningNotification(title, message);
+                break;
+            case "info":
+            default:
+                showInfoNotification(title, message);
+        }
+    }
+    
+    /**
      * Show success notification (green)
      */
     private void showSuccessNotification(String title, String message) {
