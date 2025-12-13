@@ -4,6 +4,8 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.Text?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 
 <StackPane xmlns="http://javafx.com/javafx"
            xmlns:fx="http://javafx.com/fxml"
@@ -17,6 +19,11 @@
         
         <!-- Logo/Title Section -->
         <VBox alignment="CENTER" spacing="10" styleClass="login-header">
+            <ImageView fitHeight="80" preserveRatio="true">
+                <image>
+                    <javafx.scene.image.Image url="@/icons/philipps-blue.png" />
+                </image>
+            </ImageView>
             <Text text="TMT" styleClass="app-logo"/>
             <Text text="Thesis Management Tool" styleClass="app-subtitle"/>
             <Separator prefWidth="300"/>

@@ -5,6 +5,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
+import app.ui.FontSizeManager;
 
 import java.util.Map;
 import java.util.LinkedHashMap;
@@ -36,6 +37,9 @@ public class ScannedDataDialog extends Dialog<Boolean> {
         VBox content = createContent();
         scrollPane.setContent(content);
         dialogPane.setContent(scrollPane);
+        
+        // Apply font sizes
+        FontSizeManager.getInstance().applyFontSizes(content);
         
         // Handle button actions
         Button copyButton = (Button) dialogPane.lookupButton(dialogPane.getButtonTypes().get(1));

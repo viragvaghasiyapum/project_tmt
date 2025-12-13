@@ -138,6 +138,7 @@
                   <Image url="@/icons/filters.png" />
                </ImageView>
             </graphic>
+            <tooltip><Tooltip text="Open filter dialog" /></tooltip>
          </Button>
          
          <!-- View Button -->
@@ -148,6 +149,7 @@
                   <Image url="@/icons/view.png" />
                </ImageView>
             </graphic>
+            <tooltip><Tooltip text="Toggle column visibility" /></tooltip>
          </Button>
          
          <!-- Add New Button -->
@@ -158,18 +160,26 @@
                   <Image url="@/icons/add-thesis.png" />
                </ImageView>
             </graphic>
+            <tooltip><Tooltip text="Add new thesis record" /></tooltip>
          </Button>
       </HBox>
    </HBox>
    
    <!-- Active Filters Display -->
-   <HBox fx:id="activeFiltersContainer" spacing="5.0" visible="false" managed="false">
-      <Label styleClass="active-filters-label" text="Active Filters:" />
-      <ScrollPane fx:id="activeFiltersScroll" fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER">
-         <HBox fx:id="activeFiltersBox" spacing="5.0" />
-      </ScrollPane>
+   <HBox fx:id="activeFiltersContainer" spacing="10.0" visible="false" managed="false" 
+         style="-fx-background-color: #ecf0f1; -fx-padding: 12 15; -fx-background-radius: 8; -fx-border-color: #bdc3c7; -fx-border-width: 1; -fx-border-radius: 8;"
+         alignment="CENTER_LEFT">
       <Button fx:id="clearAllFiltersBtn" mnemonicParsing="false" onAction="#clearAllFilters" 
-              styleClass="clear-filters-btn" text="Clear All" />
+              text="✖ Clear All" 
+              style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 16; -fx-background-radius: 15; -fx-cursor: hand; -fx-font-size: 12px;"
+              minWidth="-Infinity" />
+      <Label text="Filters:" style="-fx-font-weight: bold; -fx-text-fill: #34495e; -fx-font-size: 12px; -fx-padding: 6 0;" 
+             minWidth="-Infinity" />
+      <ScrollPane fx:id="activeFiltersScroll" fitToHeight="false" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" 
+                  style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0 0 0 0;" 
+                  HBox.hgrow="ALWAYS" prefHeight="50.0" minHeight="50.0" maxHeight="50.0">
+         <HBox fx:id="activeFiltersBox" spacing="8.0" style="-fx-alignment: center-left; -fx-padding: 0;" />
+      </ScrollPane>
    </HBox>
    
    <!-- Main Table with ScrollPane for sticky column -->
@@ -243,16 +253,24 @@
       <!-- Pagination Buttons -->
       <HBox spacing="5.0" alignment="CENTER">
          <Button fx:id="firstPageBtn" mnemonicParsing="false" onAction="#goToFirstPage" 
-                 styleClass="pagination-btn" text="⏮️" />
+                 styleClass="pagination-btn" text="⏮️">
+            <tooltip><Tooltip text="First page" /></tooltip>
+         </Button>
          <Button fx:id="prevPageBtn" mnemonicParsing="false" onAction="#goToPreviousPage" 
-                 styleClass="pagination-btn" text="◀️" />
+                 styleClass="pagination-btn" text="◀️">
+            <tooltip><Tooltip text="Previous page" /></tooltip>
+         </Button>
          
          <HBox fx:id="pageNumbersContainer" spacing="2.0" alignment="CENTER" />
          
          <Button fx:id="nextPageBtn" mnemonicParsing="false" onAction="#goToNextPage" 
-                 styleClass="pagination-btn" text="▶️" />
+                 styleClass="pagination-btn" text="▶️">
+            <tooltip><Tooltip text="Next page" /></tooltip>
+         </Button>
          <Button fx:id="lastPageBtn" mnemonicParsing="false" onAction="#goToLastPage" 
-                 styleClass="pagination-btn" text="⏭️" />
+                 styleClass="pagination-btn" text="⏭️">
+            <tooltip><Tooltip text="Last page" /></tooltip>
+         </Button>
       </HBox>
       
       <!-- Selected Items Info -->

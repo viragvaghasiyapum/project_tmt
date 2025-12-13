@@ -1,6 +1,7 @@
 package app.ui.controllers;
 
 import app.services.CsvImportExportService;
+import app.ui.FontSizeManager;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -44,6 +45,16 @@ public class ImportExportController {
                 dateRangeBox.setDisable(false);
             } else {
                 dateRangeBox.setDisable(true);
+            }
+        });
+        
+        // Apply font sizes
+        Platform.runLater(() -> {
+            try {
+                javafx.scene.Parent root = logArea.getScene().getRoot();
+                FontSizeManager.getInstance().applyFontSizes(root);
+            } catch (Exception e) {
+                // Scene might not be ready yet, ignore
             }
         });
         

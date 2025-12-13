@@ -50,6 +50,16 @@
     -fx-border-width: 0 1 0 0;
 }
 
+.logo-section {
+    -fx-padding: 0 15 0 12;
+}
+
+.logo-label {
+    -fx-text-fill: white;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
 .sidebar-section-title {
     -fx-text-fill: #bdc3c7;
     -fx-font-size: 11px;
@@ -62,7 +72,8 @@
     -fx-background-radius: 8;
     -fx-padding: 12 15 12 15;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
+    -fx-font-weight: 500;
 }
 
 .sidebar-btn:hover {
@@ -71,12 +82,16 @@
 }
 
 .sidebar-btn-active {
-    -fx-background-color: #3498db;
+    -fx-background-color: rgba(52, 152, 219, 0.2);
     -fx-text-fill: white;
+    -fx-border-color: #3498db;
+    -fx-border-width: 0 0 0 3;
 }
 
-.sidebar-btn-active:hover {
-    -fx-background-color: #2980b9;
+.sidebar-btn.sidebar-btn-active:hover {
+    -fx-background-color: rgba(52, 152, 219, 0.2);
+    -fx-border-color: #3498db;
+    -fx-border-width: 0 0 0 3;
 }
 
 .sidebar-btn-secondary {
@@ -242,6 +257,16 @@
 }
 
 /* Dashboard Styles */
+.dashboard-greeting {
+    -fx-text-fill: #2c3e50;
+    -fx-font-weight: bold;
+}
+
+.greeting-subtitle {
+    -fx-text-fill: #7f8c8d;
+    -fx-font-style: normal;
+}
+
 .dashboard-tile {
     -fx-background-color: white;
     -fx-background-radius: 12;
@@ -270,6 +295,18 @@
 
 .tile-deadline {
     -fx-border-color: #dc3545;
+}
+
+.tile-overdue {
+    -fx-border-color: #e74c3c;
+}
+
+.tile-scheduler {
+    -fx-border-color: #3498db;
+}
+
+.tile-actions {
+    -fx-border-color: #16a085;
 }
 
 .tile-students {
@@ -383,6 +420,198 @@
 .deadline-normal {
     -fx-text-fill: #28a745;
     -fx-font-size: 11px;
+}
+
+/* Overdue Items */
+.overdue-item {
+    -fx-background-color: #fff5f5;
+    -fx-background-radius: 6;
+    -fx-border-color: #feb2b2;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-padding: 8;
+}
+
+.overdue-item:hover {
+    -fx-background-color: #fed7d7;
+}
+
+.overdue-id {
+    -fx-text-fill: #c53030;
+    -fx-font-weight: bold;
+    -fx-font-size: 11px;
+}
+
+.overdue-title {
+    -fx-text-fill: #742a2a;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.overdue-date {
+    -fx-text-fill: #c53030;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+/* Scheduler Info */
+.scheduler-info {
+    -fx-text-fill: #2c3e50;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.scheduler-card {
+    -fx-background-color: #f8f9fa;
+    -fx-background-radius: 6;
+    -fx-border-color: #dee2e6;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+}
+
+.scheduler-card-label {
+    -fx-text-fill: #6c757d;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-opacity: 0.9;
+}
+
+.scheduler-time {
+    -fx-text-fill: #2c3e50;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.email-category-title {
+    -fx-text-fill: #495057;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+}
+
+.email-type-label {
+    -fx-text-fill: #6c757d;
+    -fx-font-size: 11px;
+}
+
+.email-count {
+    -fx-text-fill: #3498db;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.email-count-card {
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-border-color: #e9ecef;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.05), 4, 0, 0, 1);
+}
+
+.email-count-card:hover {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 6, 0, 0, 2);
+    -fx-cursor: hand;
+    -fx-border-color: #adb5bd;
+}
+
+.email-card-registration {
+    -fx-border-color: #28a745;
+}
+
+.email-card-registration:hover {
+    -fx-border-color: #218838;
+}
+
+.email-card-submission {
+    -fx-border-color: #ffc107;
+}
+
+.email-card-submission:hover {
+    -fx-border-color: #e0a800;
+}
+
+.email-card-deadline {
+    -fx-border-color: #dc3545;
+}
+
+.email-card-deadline:hover {
+    -fx-border-color: #c82333;
+}
+
+.email-count-number {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+}
+
+.email-card-registration .email-count-number {
+    -fx-text-fill: #28a745;
+}
+
+.email-card-submission .email-count-number {
+    -fx-text-fill: #ffc107;
+}
+
+.email-card-deadline .email-count-number {
+    -fx-text-fill: #dc3545;
+}
+
+.email-count-label {
+    -fx-text-fill: #6c757d;
+    -fx-font-size: 10px;
+    -fx-font-weight: 600;
+}
+
+/* Export Action Buttons */
+.export-action-btn {
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-padding: 14 20 14 20;
+    -fx-cursor: hand;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-border-color: #dee2e6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.05), 4, 0, 0, 1);
+}
+
+.export-action-btn:hover {
+    -fx-background-color: #f8f9fa;
+    -fx-border-color: #adb5bd;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 6, 0, 0, 2);
+}
+
+.export-btn-today {
+    -fx-border-color: #6c757d;
+}
+
+.export-btn-today:hover {
+    -fx-border-color: #495057;
+}
+
+.export-btn-week {
+    -fx-border-color: #6c757d;
+}
+
+.export-btn-week:hover {
+    -fx-border-color: #495057;
+}
+
+.export-btn-month {
+    -fx-border-color: #6c757d;
+}
+
+.export-btn-month:hover {
+    -fx-border-color: #495057;
+}
+
+.export-btn-title {
+    -fx-text-fill: #2c3e50;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.export-btn-subtitle {
+    -fx-text-fill: #6c757d;
+    -fx-font-size: 10px;
 }
 
 /* Meeting Items */
@@ -530,6 +759,8 @@
     -fx-text-fill: white;
     -fx-border-color: #007cba;
     -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-padding: 6px 12px;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
@@ -547,6 +778,8 @@
     -fx-text-fill: white;
     -fx-border-color: #666666;
     -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-padding: 6px 12px;
     -fx-font-size: 13px;
     -fx-font-weight: 600;

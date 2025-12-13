@@ -6,6 +6,7 @@ import app.services.StudentService;
 import app.services.ThesisService;
 import app.services.ConfigService;
 import app.utils.ValidationUtils;
+import app.ui.FontSizeManager;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -85,6 +86,9 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         VBox mainContent = createForm();
         scrollPane.setContent(mainContent);
         dialogPane.setContent(scrollPane);
+        
+        // Apply font sizes
+        FontSizeManager.getInstance().applyFontSizes(mainContent);
         
         // If editing, populate fields
         if (isEditMode) {

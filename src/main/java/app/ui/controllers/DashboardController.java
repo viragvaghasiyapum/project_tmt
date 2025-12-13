@@ -8,10 +8,20 @@ import javafx.scene.layout.HBox;
 import javafx.geometry.Insets;
 import app.entities.Thesis;
 import app.services.ThesisService;
+import app.services.EmailSchedulerService;
+import app.services.CsvImportExportService;
+import app.services.DesktopNotificationService;
+import app.ui.FontSizeManager;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+import java.io.File;
+import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public class DashboardController {
@@ -19,21 +29,44 @@ public class DashboardController {
     @FXML private Label completedCount;
     @FXML private Label inProgressCount;
     @FXML private Label inReviewCount;
-    @FXML private Label bscCount;
-    @FXML private Label mscCount;
     @FXML private VBox deadlinesList;
     @FXML private Button showMoreDeadlinesBtn;
+    @FXML private VBox overdueList;
+    @FXML private Button showMoreOverdueBtn;
+    @FXML private Label nextExecutionLabel;
+    @FXML private Label pendingRegistrationCount;
+    @FXML private Label pendingSubmissionCount;
+    @FXML private Label pendingDeadlineCount;
     
     private List<DeadlineItem> allDeadlines;
+    private List<DeadlineItem> allOverdue;
     private boolean showingAllDeadlines = false;
+    private boolean showingAllOverdue = false;
     private final int MAX_VISIBLE_ITEMS = 5;
     private ThesisService thesisService;
+    private EmailSchedulerService schedulerService;
+    private CsvImportExportService csvService;
     
     public void initialize() {
         thesisService = new ThesisService();
+        schedulerService = EmailSchedulerService.getInstance();
+        csvService = new CsvImportExportService();
         loadDashboardData();
         populateDeadlines();
+        populateOverdue();
+        loadSchedulerInfo();
+        
+        // Apply font sizes
+        javafx.application.Platform.runLater(() -> {
+            try {
+                javafx.scene.Parent root = completedCount.getScene().getRoot();
+                FontSizeManager.getInstance().applyFontSizes(root);
+            } catch (Exception e) {
+                // Scene might not be ready yet, ignore
+            }
+        });
     }
+    
     
     private void loadDashboardData() {
         // Get statistics using optimized query (no full entity loading)
@@ -46,11 +79,6 @@ public class DashboardController {
         completedCount.setText(String.valueOf(completed));
         inProgressCount.setText(String.valueOf(inProgress));
         inReviewCount.setText(String.valueOf(inReview));
-        
-        // Calculate total for BSc/MSc approximation
-        long total = completed + inProgress + inReview;
-        bscCount.setText(String.valueOf(total / 2));
-        mscCount.setText(String.valueOf(total - (total / 2)));
     }
     
     private void populateDeadlines() {
@@ -133,6 +161,8 @@ public class DashboardController {
     private void refreshDashboard() {
         loadDashboardData();
         populateDeadlines();
+        populateOverdue();
+        loadSchedulerInfo();
     }
     
     @FXML
@@ -142,8 +172,158 @@ public class DashboardController {
     }
     
     @FXML
-    private void quickAddThesis() {
-        // TODO: Open quick add thesis dialog
+    private void showMoreOverdue() {
+        showingAllOverdue = !showingAllOverdue;
+        updateOverdueDisplay();
+    }
+    
+    private void populateOverdue() {
+        // Get overdue theses
+        List<Thesis> overdueTheses = thesisService.getOverdueTheses();
+        
+        allOverdue = overdueTheses.stream()
+            .map(t -> new DeadlineItem(
+                "TH" + String.format("%03d", t.getId()),
+                t.getTitle(),
+                t.getEndDate()
+            ))
+            .collect(Collectors.toList());
+        
+        updateOverdueDisplay();
+    }
+    
+    private void updateOverdueDisplay() {
+        overdueList.getChildren().clear();
+        
+        if (allOverdue.isEmpty()) {
+            // Show empty state message
+            Label emptyLabel = new Label("No overdue theses 🎉");
+            emptyLabel.setStyle("-fx-text-fill: #27ae60; -fx-font-style: italic; -fx-padding: 20px;");
+            overdueList.getChildren().add(emptyLabel);
+            showMoreOverdueBtn.setVisible(false);
+            return;
+        }
+        
+        int itemsToShow = showingAllOverdue ? allOverdue.size() : Math.min(MAX_VISIBLE_ITEMS, allOverdue.size());
+        
+        for (int i = 0; i < itemsToShow; i++) {
+            overdueList.getChildren().add(createOverdueItem(allOverdue.get(i)));
+        }
+        
+        // Show/hide the "Show more" button
+        showMoreOverdueBtn.setVisible(allOverdue.size() > MAX_VISIBLE_ITEMS);
+        showMoreOverdueBtn.setText(showingAllOverdue ? "Show less..." : "Show more...");
+    }
+    
+    private HBox createOverdueItem(DeadlineItem item) {
+        HBox row = new HBox(10);
+        row.getStyleClass().add("overdue-item");
+        row.setPadding(new Insets(8, 0, 8, 0));
+        
+        Label thesisId = new Label(item.getThesisId());
+        thesisId.getStyleClass().add("overdue-id");
+        thesisId.setMinWidth(50);
+        
+        VBox details = new VBox(2);
+        details.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(details, javafx.scene.layout.Priority.ALWAYS);
+        
+        Label title = new Label(item.getTitle());
+        title.getStyleClass().add("overdue-title");
+        title.setWrapText(true);
+        
+        // Calculate days overdue
+        long daysOverdue = java.time.temporal.ChronoUnit.DAYS.between(item.getDeadline(), LocalDate.now());
+        
+        Label date = new Label(item.getDeadline().format(DateTimeFormatter.ofPattern("MMM dd, yyyy")) + 
+                              " (" + daysOverdue + " days overdue)");
+        date.getStyleClass().add("overdue-date");
+        
+        details.getChildren().addAll(title, date);
+        row.getChildren().addAll(thesisId, details);
+        
+        return row;
+    }
+    
+    private void loadSchedulerInfo() {
+        try {
+            // Get next execution time
+            String nextExecution = schedulerService.getNextExecutionTime();
+            nextExecutionLabel.setText(nextExecution);
+            
+            // Get pending email counts
+            Map<String, Integer> counts = schedulerService.getPendingEmailCounts();
+            pendingRegistrationCount.setText(String.valueOf(counts.get("registration")));
+            pendingSubmissionCount.setText(String.valueOf(counts.get("submission")));
+            pendingDeadlineCount.setText(String.valueOf(counts.get("deadline")));
+        } catch (Exception e) {
+            // Fallback to placeholder if error occurs
+            nextExecutionLabel.setText("Not configured");
+            pendingRegistrationCount.setText("0");
+            pendingSubmissionCount.setText("0");
+            pendingDeadlineCount.setText("0");
+        }
+    }
+    
+    @FXML
+    private void exportToday() {
+        LocalDate today = LocalDate.now();
+        performQuickExport(today, today, "today");
+    }
+    
+    @FXML
+    private void exportThisWeek() {
+        LocalDate today = LocalDate.now();
+        LocalDate weekStart = today.minusDays(6); // Last 7 days including today
+        performQuickExport(weekStart, today, "this_week");
+    }
+    
+    @FXML
+    private void exportThisMonth() {
+        LocalDate today = LocalDate.now();
+        LocalDate monthStart = today.withDayOfMonth(1);
+        performQuickExport(monthStart, today, "this_month");
+    }
+    
+    private void performQuickExport(LocalDate fromDate, LocalDate toDate, String filenameSuffix) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Quick Export to CSV");
+        chooser.getExtensionFilters().add(
+            new FileChooser.ExtensionFilter("CSV Files", "*.csv")
+        );
+        chooser.setInitialFileName("thesis_export_" + filenameSuffix + "_" + 
+                                   LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + ".csv");
+        
+        Stage stage = (Stage) completedCount.getScene().getWindow();
+        File file = chooser.showSaveDialog(stage);
+        
+        if (file != null) {
+            // Show notification that export started
+            DesktopNotificationService.getInstance().notifyImportExport(
+                "Export", "info", "Exporting data...");
+            
+            // Run export in background thread
+            new Thread(() -> {
+                try {
+                    // Convert LocalDate to Instant
+                    Instant fromInstant = fromDate.atStartOfDay(ZoneId.systemDefault()).toInstant();
+                    Instant toInstant = toDate.atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant();
+                    
+                    csvService.exportCombinedToCSV(file, fromInstant, toInstant);
+                    
+                    javafx.application.Platform.runLater(() -> {
+                        DesktopNotificationService.getInstance().notifyImportExport(
+                            "Export", "successful", 
+                            "Data exported (" + fromDate + " to " + toDate + ") to: " + file.getName());
+                    });
+                } catch (IOException e) {
+                    javafx.application.Platform.runLater(() -> {
+                        DesktopNotificationService.getInstance().notifyImportExport(
+                            "Export", "failed", "Export failed: " + e.getMessage());
+                    });
+                }
+            }).start();
+        }
     }
     
     // Helper classes for data

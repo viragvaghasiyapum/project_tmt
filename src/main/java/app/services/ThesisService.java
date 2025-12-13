@@ -13,6 +13,12 @@ import java.util.ArrayList;
 
 public class ThesisService {
     
+    private final ConfigService configService;
+    
+    public ThesisService() {
+        this.configService = new ConfigService();
+    }
+    
     public List<Thesis> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             // Use HQL with proper join fetch to avoid lazy loading issues
@@ -610,19 +616,52 @@ public class ThesisService {
      */
     public List<Thesis> getUpcomingDeadlines() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            // Get deadline reminder days from settings (default 7 days)
+            int reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
+            
+            LocalDate today = LocalDate.now();
+            LocalDate endDate = today.plusDays(reminderDays);
+            
             String hql = """
                 FROM Thesis t 
                 LEFT JOIN FETCH t.student
                 WHERE t.endDate IS NOT NULL 
                   AND t.submittedDate IS NULL
+                  AND t.endDate >= :today
+                  AND t.endDate <= :endDate
                 ORDER BY t.endDate ASC
             """;
             
             return session.createQuery(hql, Thesis.class)
+                    .setParameter("today", today)
+                    .setParameter("endDate", endDate)
                     .setReadOnly(true)
                     .getResultList();
         } catch (Exception e) {
             System.err.println("Error getting upcoming deadlines: " + e.getMessage());
+            return List.of();
+        }
+    }
+    
+    public List<Thesis> getOverdueTheses() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            LocalDate today = LocalDate.now();
+            
+            String hql = """
+                FROM Thesis t 
+                LEFT JOIN FETCH t.student
+                WHERE t.endDate IS NOT NULL 
+                  AND t.submittedDate IS NULL
+                  AND t.endDate < :today
+                ORDER BY t.endDate ASC
+            """;
+            
+            return session.createQuery(hql, Thesis.class)
+                    .setParameter("today", today)
+                    .setReadOnly(true)
+                    .getResultList();
+        } catch (Exception e) {
+            System.err.println("Error getting overdue theses: " + e.getMessage());
             return List.of();
         }
     }

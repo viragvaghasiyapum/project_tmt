@@ -12,6 +12,7 @@ import app.services.DataInitializationService;
 import app.entities.AppUser;
 import app.config.DatabaseIndexManager;
 import app.utils.ValidationUtils;
+import app.ui.FontSizeManager;
 import java.io.File;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -25,7 +26,6 @@ public class SettingsController {
     // General Settings
     @FXML private ComboBox<String> language;
     @FXML private ComboBox<String> ui_font_size;
-    @FXML private ComboBox<String> grid_font_size;
     @FXML private CheckBox notify_email_activity;
     @FXML private CheckBox notify_backup;
     @FXML private CheckBox notify_export_import;
@@ -97,7 +97,6 @@ public class SettingsController {
         // Populate ComboBoxes
         language.getItems().addAll("English", "German", "French", "Spanish");
         ui_font_size.getItems().addAll("Small (11px)", "Medium (13px)", "Large (15px)", "Extra Large (17px)");
-        grid_font_size.getItems().addAll("Small (10px)", "Medium (12px)", "Large (14px)", "Extra Large (16px)");
         backup_frequency.getItems().addAll("Daily", "Weekly", "Monthly");
         scheduler_frequency.getItems().addAll("Once", "Twice", "Thrice");
     }
@@ -106,7 +105,6 @@ public class SettingsController {
         // General Settings - using FXML IDs as config_key
         language.setValue(configService.getValue("general", "language", "English"));
         ui_font_size.setValue(configService.getValue("general", "ui_font_size", "Medium (13px)"));
-        grid_font_size.setValue(configService.getValue("general", "grid_font_size", "Medium (12px)"));
         notify_email_activity.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_email_activity", "true")));
         notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
         notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));
@@ -283,7 +281,6 @@ public class SettingsController {
             // Save General Settings - using FXML IDs as config_key
             configService.saveSettingWithCategory("general", "language", language.getValue());
             configService.saveSettingWithCategory("general", "ui_font_size", ui_font_size.getValue());
-            configService.saveSettingWithCategory("general", "grid_font_size", grid_font_size.getValue());
             configService.saveSettingWithCategory("general", "notify_email_activity", String.valueOf(notify_email_activity.isSelected()));
             configService.saveSettingWithCategory("general", "notify_backup", String.valueOf(notify_backup.isSelected()));
             configService.saveSettingWithCategory("general", "notify_export_import", String.valueOf(notify_export_import.isSelected()));
@@ -325,6 +322,17 @@ public class SettingsController {
             BackupSchedulerService.getInstance().restartScheduler();
             app.services.EmailSchedulerService.getInstance().restartScheduler();
             
+            // Refresh font sizes across the application
+            FontSizeManager.getInstance().refresh();
+            javafx.application.Platform.runLater(() -> {
+                try {
+                    javafx.scene.Parent root = save.getScene().getRoot();
+                    FontSizeManager.getInstance().applyFontSizes(root);
+                } catch (Exception ex) {
+                    System.err.println("Failed to apply font sizes: " + ex.getMessage());
+                }
+            });
+            
             app.services.DesktopNotificationService.getInstance()
                 .notifyImportExport("Settings", "success", "All settings have been saved successfully!");
             
@@ -341,6 +349,7 @@ public class SettingsController {
         confirm.setTitle("Reset Settings");
         confirm.setHeaderText("Reset to Default Settings");
         confirm.setContentText("Are you sure you want to reset all settings to their default values?");
+        FontSizeManager.getInstance().applyToAlert(confirm);
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
@@ -354,6 +363,17 @@ public class SettingsController {
                 
                 // Reload the UI with new defaults
                 loadSettings();
+                
+                // Refresh font sizes with defaults
+                FontSizeManager.getInstance().refresh();
+                javafx.application.Platform.runLater(() -> {
+                    try {
+                        javafx.scene.Parent root = reset.getScene().getRoot();
+                        FontSizeManager.getInstance().applyFontSizes(root);
+                    } catch (Exception ex) {
+                        System.err.println("Failed to apply font sizes: " + ex.getMessage());
+                    }
+                });
                 
                 app.services.DesktopNotificationService.getInstance()
                     .notifyImportExport("Settings", "success", "All settings have been reset to defaults.");
@@ -401,6 +421,7 @@ public class SettingsController {
         confirm.setTitle("Optimize Database");
         confirm.setHeaderText("Database Optimization");
         confirm.setContentText("This will rebuild indexes and update statistics. Continue?");
+        FontSizeManager.getInstance().applyToAlert(confirm);
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {

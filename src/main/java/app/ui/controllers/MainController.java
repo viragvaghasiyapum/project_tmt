@@ -19,12 +19,15 @@ import java.io.IOException;
 import app.services.QRScannerService;
 import app.config.SessionManager;
 import app.ui.dialogs.ScannedDataDialog;
+import app.ui.FontSizeManager;
 
 public class MainController {
 
     // Sidebar components
     @FXML private VBox sidebar;
     @FXML private Button menuToggleBtn;
+    @FXML private javafx.scene.layout.HBox logoSection;
+    @FXML private Label logoLabel;
     
     // Navigation buttons
     @FXML private Button dashboardBtn;
@@ -70,15 +73,20 @@ public class MainController {
         
         updateUserDisplay();
         setupScanner();
+        
+        // Apply font sizes to all UI elements
+        Platform.runLater(() -> {
+            FontSizeManager.getInstance().applyFontSizes(contentArea.getScene().getRoot());
+        });
     }
     
     private void updateUserDisplay() {
         if (SessionManager.getInstance().isLoggedIn()) {
             String username = SessionManager.getInstance().getCurrentUsername();
             String role = SessionManager.getInstance().getCurrentUserRole();
-            currentUserLabel.setText("User: " + username + " (" + role + ")");
+            currentUserLabel.setText(username + " (" + role + ")");
         } else {
-            currentUserLabel.setText("User: Guest");
+            currentUserLabel.setText("Guest");
         }
     }
     
@@ -87,10 +95,10 @@ public class MainController {
     private void toggleSidebar() {
         sidebarCollapsed = !sidebarCollapsed;
         
-        // Update menu toggle icon
+        // Update menu toggle icon (fixed: reversed logic)
         if (menuToggleBtn.getGraphic() instanceof ImageView) {
             ImageView iconView = (ImageView) menuToggleBtn.getGraphic();
-            iconView.setImage(sidebarCollapsed ? closeIcon : menuIcon);
+            iconView.setImage(sidebarCollapsed ? menuIcon : closeIcon);
         }
         
         Timeline timeline = new Timeline();
@@ -104,11 +112,11 @@ public class MainController {
             importExportBtn.setText("");
             settingsBtn.setText("");
             
-            // Hide section titles
-            sidebar.getChildren().filtered(node -> node instanceof Label).forEach(node -> {
-                node.setVisible(false);
-                node.setManaged(false);
-            });
+            // Hide logo label
+            if (logoLabel != null) {
+                logoLabel.setVisible(false);
+                logoLabel.setManaged(false);
+            }
             
             keyFrame = new KeyFrame(Duration.millis(300), 
                 new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_COLLAPSED_WIDTH));
@@ -120,11 +128,11 @@ public class MainController {
             importExportBtn.setText(" Import/Export");
             settingsBtn.setText(" Settings");
             
-            // Show section titles
-            sidebar.getChildren().filtered(node -> node instanceof Label).forEach(node -> {
-                node.setVisible(true);
-                node.setManaged(true);
-            });
+            // Show logo label
+            if (logoLabel != null) {
+                logoLabel.setVisible(true);
+                logoLabel.setManaged(true);
+            }
             
             keyFrame = new KeyFrame(Duration.millis(300), 
                 new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_EXPANDED_WIDTH));
@@ -217,6 +225,7 @@ public class MainController {
         confirm.setTitle("Logout Confirmation");
         confirm.setHeaderText("Logout Confirmation");
         confirm.setContentText("Are you sure you want to logout?");
+        FontSizeManager.getInstance().applyToAlert(confirm);
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {

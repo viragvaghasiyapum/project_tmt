@@ -28,6 +28,7 @@ import app.services.ConfigService;
 import app.ui.dialogs.AddEditStudentDialog;
 import app.ui.history.EditHistoryManager;
 import app.ui.history.FieldEditCommand;
+import app.ui.FontSizeManager;
 
 public class StudentGridController {
 
@@ -117,6 +118,11 @@ public class StudentGridController {
         setupKeyboardShortcuts();
         setupHistoryPane();
         loadData();
+        
+        // Apply font sizes
+        javafx.application.Platform.runLater(() -> {
+            FontSizeManager.getInstance().applyToTableView(tableView);
+        });
     }
     
     private void initializeData() {
@@ -214,6 +220,7 @@ public class StudentGridController {
         confirm.setTitle("Clear History");
         confirm.setHeaderText("Clear Edit History");
         confirm.setContentText("Are you sure you want to clear all edit history? This cannot be undone.");
+        FontSizeManager.getInstance().applyToAlert(confirm);
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
@@ -821,6 +828,9 @@ public class StudentGridController {
                 
                 editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 
+                // Add tooltip
+                editBtn.setTooltip(new Tooltip("Edit student"));
+                
                 editBtn.setOnAction(e -> {
                     Student student = getTableView().getItems().get(getIndex());
                     editStudent(student);
@@ -941,6 +951,7 @@ public class StudentGridController {
         confirmDialog.setTitle("Delete Student");
         confirmDialog.setHeaderText("Delete " + student.getFullName() + "?");
         confirmDialog.setContentText("This action cannot be undone. Are you sure?");
+        FontSizeManager.getInstance().applyToAlert(confirmDialog);
         
         Optional<ButtonType> result = confirmDialog.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {

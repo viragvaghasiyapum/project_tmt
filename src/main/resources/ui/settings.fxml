@@ -62,17 +62,10 @@
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="UI Font Size:" minWidth="200"/>
+                                <Label text="Font Size:" minWidth="200"/>
                                 <ComboBox fx:id="ui_font_size" prefWidth="200">
                                 </ComboBox>
-                                <Label text="(buttons, labels, menus)" styleClass="help-text"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Grid Font Size:" minWidth="200"/>
-                                <ComboBox fx:id="grid_font_size" prefWidth="200">
-                                </ComboBox>
-                                <Label text="(table content)" styleClass="help-text"/>
+                                <Label text="(applies to all UI elements)" styleClass="help-text"/>
                             </HBox>
                         </VBox>
                         

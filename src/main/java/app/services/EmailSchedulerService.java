@@ -246,6 +246,59 @@ public class EmailSchedulerService {
     }
     
     /**
+     * Get the next scheduled execution time
+     */
+    public String getNextExecutionTime() {
+        try {
+            String startTime = configService.getValue("scheduler", "scheduler_start_time", "09:00");
+            String[] parts = startTime.split(":");
+            int hour = Integer.parseInt(parts[0]);
+            int minute = Integer.parseInt(parts[1]);
+            
+            LocalTime scheduledTime = LocalTime.of(hour, minute);
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime nextRun = now.with(scheduledTime);
+            
+            if (nextRun.isBefore(now)) {
+                nextRun = nextRun.plusDays(1);
+            }
+            
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
+            return nextRun.format(formatter);
+        } catch (Exception e) {
+            return "Not configured";
+        }
+    }
+    
+    /**
+     * Get pending email counts by category
+     */
+    public Map<String, Integer> getPendingEmailCounts() {
+        Map<String, Integer> counts = new HashMap<>();
+        
+        try {
+            // Get reminder settings
+            int reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
+            LocalDate checkDate = LocalDate.now().plusDays(reminderDays);
+            
+            // Count pending emails for each category
+            int deadlineCount = thesisService.getThesesNeedingDeadlineEmail(checkDate).size();
+            int registrationCount = thesisService.getThesesNeedingRegistrationEmail().size();
+            int submissionCount = thesisService.getThesesNeedingSubmissionEmail().size();
+            
+            counts.put("deadline", deadlineCount);
+            counts.put("registration", registrationCount);
+            counts.put("submission", submissionCount);
+        } catch (Exception e) {
+            counts.put("deadline", 0);
+            counts.put("registration", 0);
+            counts.put("submission", 0);
+        }
+        
+        return counts;
+    }
+    
+    /**
      * Shutdown the scheduler
      */
     public void shutdown() {

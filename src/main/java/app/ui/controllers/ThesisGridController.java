@@ -4,6 +4,9 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.Node;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
@@ -40,6 +43,7 @@ import app.services.EmailService;
 import app.ui.dialogs.AddEditThesisDialog;
 import app.ui.history.EditHistoryManager;
 import app.ui.history.FieldEditCommand;
+import app.ui.FontSizeManager;
 
 public class ThesisGridController {
 
@@ -164,6 +168,11 @@ public class ThesisGridController {
         setupKeyboardShortcuts();
         loadData();
         updateDisplay();
+        
+        // Apply font sizes
+        javafx.application.Platform.runLater(() -> {
+            FontSizeManager.getInstance().applyToTableView(tableView);
+        });
     }
     
     private void initializeData() {
@@ -925,6 +934,11 @@ public class ThesisGridController {
                 emailBtn.setStyle("-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 deleteBtn.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
                 
+                // Add tooltips
+                editBtn.setTooltip(new Tooltip("Edit thesis"));
+                emailBtn.setTooltip(new Tooltip("Send email"));
+                deleteBtn.setTooltip(new Tooltip("Delete thesis"));
+                
                 editBtn.setOnAction(e -> {
                     Thesis thesis = getTableView().getItems().get(getIndex());
                     editThesis(thesis);
@@ -1218,20 +1232,22 @@ public class ThesisGridController {
             
             activeFiltersBox.getChildren().clear();
             
-            // Add search tag
+            // Add search tag with modern styling
             if (hasSearch) {
-                Label searchTag = new Label("🔍 Search: " + truncateText(currentSearchKeyword, 30));
-                searchTag.getStyleClass().add("filter-tag");
-                searchTag.setStyle("-fx-background-color: #007bff; -fx-text-fill: white;");
+                Label searchTag = new Label("🔍 " + truncateText(currentSearchKeyword, 30));
+                searchTag.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 12px; -fx-font-weight: 500;");
+                searchTag.setTooltip(new javafx.scene.control.Tooltip("Search: " + currentSearchKeyword));
                 
                 Button removeBtn = new Button("✕");
-                removeBtn.getStyleClass().add("filter-remove-btn");
+                removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;");
+                removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10;"));
+                removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;"));
                 removeBtn.setOnAction(e -> {
                     searchField.clear();
                 });
                 
-                HBox filterItem = new HBox(5, searchTag, removeBtn);
-                filterItem.getStyleClass().add("filter-item");
+                HBox filterItem = new HBox(8, searchTag, removeBtn);
+                filterItem.setStyle("-fx-background-color: #3498db; -fx-background-radius: 15; -fx-padding: 2 4 2 2; -fx-alignment: center-left;");
                 activeFiltersBox.getChildren().add(filterItem);
             }
             
@@ -1251,70 +1267,78 @@ public class ThesisGridController {
     private void addFilterTags() {
         if (currentFilters == null) return;
         
-        String neutralColor = "#6c757d"; // Neutral gray color
+        // Modern color palette
+        String studentColor = "#9b59b6"; // Purple for student filters
+        String thesisColor = "#16a085";  // Teal for thesis filters
+        String dateColor = "#e67e22";    // Orange for date filters
+        String statusColor = "#34495e";  // Dark gray for status filters
         
         // Student filters
         if (currentFilters.getStudentIdFrom() != null && !currentFilters.getStudentIdFrom().trim().isEmpty()) {
-            addFilterTag("Student ID From: " + currentFilters.getStudentIdFrom(), neutralColor, "studentIdFrom");
+            addFilterTag("👤 ID From: " + currentFilters.getStudentIdFrom(), studentColor, "studentIdFrom");
         }
         if (currentFilters.getStudentIdTo() != null && !currentFilters.getStudentIdTo().trim().isEmpty()) {
-            addFilterTag("Student ID To: " + currentFilters.getStudentIdTo(), neutralColor, "studentIdTo");
+            addFilterTag("👤 ID To: " + currentFilters.getStudentIdTo(), studentColor, "studentIdTo");
         }
         if (currentFilters.getStudentName() != null && !currentFilters.getStudentName().trim().isEmpty()) {
-            addFilterTag("Student Name: " + truncateText(currentFilters.getStudentName(), 20), neutralColor, "studentName");
+            addFilterTag("👤 " + truncateText(currentFilters.getStudentName(), 20), studentColor, "studentName");
         }
         if (currentFilters.getStudentEmail() != null && !currentFilters.getStudentEmail().trim().isEmpty()) {
-            addFilterTag("Student Email: " + truncateText(currentFilters.getStudentEmail(), 20), neutralColor, "studentEmail");
+            addFilterTag("✉ " + truncateText(currentFilters.getStudentEmail(), 20), studentColor, "studentEmail");
         }
         if (currentFilters.getDegree() != null && !currentFilters.getDegree().trim().isEmpty()) {
-            addFilterTag("Degree: " + truncateText(currentFilters.getDegree(), 20), neutralColor, "degree");
+            addFilterTag("🎓 " + truncateText(currentFilters.getDegree(), 20), studentColor, "degree");
         }
         if (currentFilters.getFieldOfStudy() != null && !currentFilters.getFieldOfStudy().trim().isEmpty()) {
-            addFilterTag("Field: " + truncateText(currentFilters.getFieldOfStudy(), 20), neutralColor, "fieldOfStudy");
+            addFilterTag("📚 " + truncateText(currentFilters.getFieldOfStudy(), 20), studentColor, "fieldOfStudy");
         }
         if (currentFilters.getExamRegulations() != null && !currentFilters.getExamRegulations().trim().isEmpty()) {
-            addFilterTag("Exam Reg: " + truncateText(currentFilters.getExamRegulations(), 20), neutralColor, "examRegulations");
+            addFilterTag("📋 " + truncateText(currentFilters.getExamRegulations(), 20), studentColor, "examRegulations");
         }
         
         // Thesis filters
         if (currentFilters.getTitle() != null && !currentFilters.getTitle().trim().isEmpty()) {
-            addFilterTag("Title: " + truncateText(currentFilters.getTitle(), 25), neutralColor, "title");
+            addFilterTag("📄 " + truncateText(currentFilters.getTitle(), 25), thesisColor, "title");
         }
         if (currentFilters.getExaminer() != null && !currentFilters.getExaminer().trim().isEmpty()) {
-            addFilterTag("Examiner: " + truncateText(currentFilters.getExaminer(), 20), neutralColor, "examiner");
+            addFilterTag("👨‍🏫 " + truncateText(currentFilters.getExaminer(), 20), thesisColor, "examiner");
         }
         if (currentFilters.getReviewer() != null && !currentFilters.getReviewer().trim().isEmpty()) {
-            addFilterTag("Reviewer: " + truncateText(currentFilters.getReviewer(), 20), neutralColor, "reviewer");
-        }
-        if (currentFilters.getStartDateFrom() != null) {
-            addFilterTag("Start From: " + currentFilters.getStartDateFrom(), neutralColor, "startDateFrom");
-        }
-        if (currentFilters.getStartDateTo() != null) {
-            addFilterTag("Start To: " + currentFilters.getStartDateTo(), neutralColor, "startDateTo");
-        }
-        if (currentFilters.getEndDateFrom() != null) {
-            addFilterTag("End From: " + currentFilters.getEndDateFrom(), neutralColor, "endDateFrom");
-        }
-        if (currentFilters.getEndDateTo() != null) {
-            addFilterTag("End To: " + currentFilters.getEndDateTo(), neutralColor, "endDateTo");
-        }
-        if (currentFilters.getSubmittedDateFrom() != null) {
-            addFilterTag("Submitted From: " + currentFilters.getSubmittedDateFrom(), neutralColor, "submittedDateFrom");
-        }
-        if (currentFilters.getSubmittedDateTo() != null) {
-            addFilterTag("Submitted To: " + currentFilters.getSubmittedDateTo(), neutralColor, "submittedDateTo");
+            addFilterTag("👩‍🏫 " + truncateText(currentFilters.getReviewer(), 20), thesisColor, "reviewer");
         }
         if (currentFilters.getPreferredLang() != null && !currentFilters.getPreferredLang().trim().isEmpty()) {
-            addFilterTag("Language: " + currentFilters.getPreferredLang(), neutralColor, "preferredLang");
+            addFilterTag("🌐 " + currentFilters.getPreferredLang(), thesisColor, "preferredLang");
         }
         if (currentFilters.getComment() != null && !currentFilters.getComment().trim().isEmpty()) {
-            addFilterTag("Comment: " + truncateText(currentFilters.getComment(), 20), neutralColor, "comment");
+            addFilterTag("💬 " + truncateText(currentFilters.getComment(), 20), thesisColor, "comment");
         }
+        
+        // Date filters
+        if (currentFilters.getStartDateFrom() != null) {
+            addFilterTag("📅 Start ≥ " + currentFilters.getStartDateFrom(), dateColor, "startDateFrom");
+        }
+        if (currentFilters.getStartDateTo() != null) {
+            addFilterTag("📅 Start ≤ " + currentFilters.getStartDateTo(), dateColor, "startDateTo");
+        }
+        if (currentFilters.getEndDateFrom() != null) {
+            addFilterTag("📅 End ≥ " + currentFilters.getEndDateFrom(), dateColor, "endDateFrom");
+        }
+        if (currentFilters.getEndDateTo() != null) {
+            addFilterTag("📅 End ≤ " + currentFilters.getEndDateTo(), dateColor, "endDateTo");
+        }
+        if (currentFilters.getSubmittedDateFrom() != null) {
+            addFilterTag("📅 Submitted ≥ " + currentFilters.getSubmittedDateFrom(), dateColor, "submittedDateFrom");
+        }
+        if (currentFilters.getSubmittedDateTo() != null) {
+            addFilterTag("📅 Submitted ≤ " + currentFilters.getSubmittedDateTo(), dateColor, "submittedDateTo");
+        }
+        
+        // Status filters
         if (currentFilters.getAlumniParticipation() != null) {
-            addFilterTag("Alumni: " + (currentFilters.getAlumniParticipation() ? "Yes" : "No"), neutralColor, "alumniParticipation");
+            addFilterTag("🎯 Alumni: " + (currentFilters.getAlumniParticipation() ? "Yes" : "No"), statusColor, "alumniParticipation");
         }
         if (currentFilters.getRequirementMet() != null) {
-            addFilterTag("Requirement: " + (currentFilters.getRequirementMet() ? "Yes" : "No"), neutralColor, "requirementMet");
+            addFilterTag("✓ Requirement: " + (currentFilters.getRequirementMet() ? "Met" : "Not Met"), statusColor, "requirementMet");
         }
     }
     
@@ -1323,20 +1347,20 @@ public class ThesisGridController {
      */
     private void addFilterTag(String text, String color, String filterField) {
         Label tag = new Label(text);
-        tag.getStyleClass().add("filter-tag");
-        tag.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-padding: 4 8; -fx-background-radius: 3; -fx-font-size: 11px;");
+        tag.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 12px; -fx-font-weight: 500;");
         tag.setTooltip(new javafx.scene.control.Tooltip(text)); // Full text on hover
         
         Button removeBtn = new Button("✕");
-        removeBtn.getStyleClass().add("filter-remove-btn");
-        removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 2 5; -fx-font-weight: bold;");
+        removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;");
+        removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10;"));
+        removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;"));
         removeBtn.setOnAction(e -> {
             // Remove this specific filter
             removeFilter(filterField);
         });
         
-        HBox filterItem = new HBox(3, tag, removeBtn);
-        filterItem.setStyle("-fx-background-color: " + color + "; -fx-background-radius: 3; -fx-padding: 2;");
+        HBox filterItem = new HBox(8, tag, removeBtn);
+        filterItem.setStyle("-fx-background-color: " + color + "; -fx-background-radius: 15; -fx-padding: 2 4 2 2; -fx-alignment: center-left;");
         activeFiltersBox.getChildren().add(filterItem);
     }
     
@@ -1425,287 +1449,364 @@ public class ThesisGridController {
         // Create dialog
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle("Filter Thesis Records");
-        dialog.setHeaderText("Apply filters to narrow down thesis records");
+        dialog.setHeaderText(null); // Remove header for cleaner look
         
         // Store current filter values for pre-filling
         Map<String, Object> currentFilterValues = extractCurrentFilterValues();
         
-        // Create two-column layout
-        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
-        grid.setHgap(20);
-        grid.setVgap(0);
-        grid.setPadding(new Insets(20));
-        grid.setStyle("-fx-pref-width: 900px;");
+        // Create TabPane for organized filter sections
+        TabPane tabPane = new TabPane();
+        tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabPane.setStyle("-fx-pref-width: 750px; -fx-pref-height: 550px;");
         
-        // LEFT COLUMN - STUDENT FIELDS
-        VBox leftColumn = new VBox(12);
-        leftColumn.setStyle("-fx-border-color: #ddd; -fx-border-width: 1; -fx-padding: 15; -fx-background-color: #f9f9f9;");
-        
-        Label studentHeader = new Label("STUDENT FILTERS");
-        studentHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #007bff;");
+        // ========== TAB 1: STUDENT FILTERS ==========
+        Tab studentTab = new Tab("  Student Info  ");
+        VBox studentContent = new VBox(15);
+        studentContent.setPadding(new Insets(20));
+        studentContent.setStyle("-fx-background-color: #fafafa;");
         
         // Student ID Range
-        VBox studentIdBox = new VBox(5);
-        Label studentIdLabel = new Label("Student ID:");
-        studentIdLabel.setStyle("-fx-font-weight: bold;");
+        VBox studentIdBox = new VBox(8);
+        Label studentIdLabel = new Label("Student ID Range");
+        studentIdLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         HBox studentIdRangeBox = new HBox(10);
         TextField studentIdFromText = new TextField();
-        studentIdFromText.setPromptText("From");
-        studentIdFromText.setPrefWidth(120);
+        studentIdFromText.setPromptText("From ID");
+        studentIdFromText.setPrefWidth(150);
+        studentIdFromText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
         if (currentFilterValues.containsKey("studentIdFrom")) {
             studentIdFromText.setText((String) currentFilterValues.get("studentIdFrom"));
         }
         TextField studentIdToText = new TextField();
-        studentIdToText.setPromptText("To");
-        studentIdToText.setPrefWidth(120);
+        studentIdToText.setPromptText("To ID");
+        studentIdToText.setPrefWidth(150);
+        studentIdToText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
         if (currentFilterValues.containsKey("studentIdTo")) {
             studentIdToText.setText((String) currentFilterValues.get("studentIdTo"));
         }
-        studentIdRangeBox.getChildren().addAll(new Label("From:"), studentIdFromText, new Label("To:"), studentIdToText);
+        studentIdRangeBox.getChildren().addAll(studentIdFromText, new Label("—"), studentIdToText);
         studentIdBox.getChildren().addAll(studentIdLabel, studentIdRangeBox);
         
-        // Student Name (LIKE search)
-        VBox studentNameBox = new VBox(5);
-        Label studentNameLabel = new Label("Student Name:");
-        studentNameLabel.setStyle("-fx-font-weight: bold;");
+        // Student Name
+        VBox studentNameBox = new VBox(8);
+        Label studentNameLabel = new Label("Student Name");
+        studentNameLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         TextField studentNameText = new TextField();
         studentNameText.setPromptText("Search by name (partial match)");
+        studentNameText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
         if (currentFilterValues.containsKey("studentName")) {
             studentNameText.setText((String) currentFilterValues.get("studentName"));
         }
         studentNameBox.getChildren().addAll(studentNameLabel, studentNameText);
         
-        // Student Email (LIKE search)
-        VBox studentEmailBox = new VBox(5);
-        Label studentEmailLabel = new Label("Student Email:");
-        studentEmailLabel.setStyle("-fx-font-weight: bold;");
+        // Student Email
+        VBox studentEmailBox = new VBox(8);
+        Label studentEmailLabel = new Label("Student Email");
+        studentEmailLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         TextField studentEmailText = new TextField();
         studentEmailText.setPromptText("Search by email (partial match)");
+        studentEmailText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
         if (currentFilterValues.containsKey("studentEmail")) {
             studentEmailText.setText((String) currentFilterValues.get("studentEmail"));
         }
         studentEmailBox.getChildren().addAll(studentEmailLabel, studentEmailText);
         
-        // Degree (ComboBox with dynamic values)
-        VBox degreeBox = new VBox(5);
-        Label degreeLabel = new Label("Degree:");
-        degreeLabel.setStyle("-fx-font-weight: bold;");
+        // Degree
+        VBox degreeBox = new VBox(8);
+        Label degreeLabel = new Label("Degree Program");
+        degreeLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> degreeText = new ComboBox<>();
         degreeText.setEditable(true);
-        degreeText.setPromptText("Select or search degree");
-        degreeText.getItems().add(""); // Empty option for "Any"
+        degreeText.setPromptText("Select or type degree");
+        degreeText.setPrefWidth(350);
+        degreeText.setStyle("-fx-background-radius: 5;");
+        degreeText.getItems().add("");
         degreeText.getItems().addAll(configService.getDropdownValues("degree"));
         if (currentFilterValues.containsKey("degree")) {
             degreeText.setValue((String) currentFilterValues.get("degree"));
         }
         degreeBox.getChildren().addAll(degreeLabel, degreeText);
         
-        // Field of Study (ComboBox with dynamic values)
-        VBox fieldBox = new VBox(5);
-        Label fieldLabel = new Label("Field of Study:");
-        fieldLabel.setStyle("-fx-font-weight: bold;");
+        // Field of Study
+        VBox fieldBox = new VBox(8);
+        Label fieldLabel = new Label("Field of Study");
+        fieldLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> fieldText = new ComboBox<>();
         fieldText.setEditable(true);
-        fieldText.setPromptText("Select or search field");
-        fieldText.getItems().add(""); // Empty option for "Any"
+        fieldText.setPromptText("Select or type field");
+        fieldText.setPrefWidth(350);
+        fieldText.setStyle("-fx-background-radius: 5;");
+        fieldText.getItems().add("");
         fieldText.getItems().addAll(configService.getDropdownValues("field_of_study"));
         if (currentFilterValues.containsKey("field")) {
             fieldText.setValue((String) currentFilterValues.get("field"));
         }
         fieldBox.getChildren().addAll(fieldLabel, fieldText);
         
-        // Exam Regulations (LIKE search)
-        VBox examRegBox = new VBox(5);
-        Label examRegLabel = new Label("Exam Regulations:");
-        examRegLabel.setStyle("-fx-font-weight: bold;");
+        // Exam Regulations
+        VBox examRegBox = new VBox(8);
+        Label examRegLabel = new Label("Exam Regulations");
+        examRegLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         TextField examRegText = new TextField();
         examRegText.setPromptText("Search exam regulations (partial match)");
+        examRegText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
         if (currentFilterValues.containsKey("examRegulations")) {
             examRegText.setText((String) currentFilterValues.get("examRegulations"));
         }
         examRegBox.getChildren().addAll(examRegLabel, examRegText);
         
-        leftColumn.getChildren().addAll(
-            studentHeader,
-            new Separator(),
+        studentContent.getChildren().addAll(
             studentIdBox,
+            new Separator(),
             studentNameBox,
             studentEmailBox,
+            new Separator(),
             degreeBox,
             fieldBox,
             examRegBox
         );
         
-        // RIGHT COLUMN - THESIS FIELDS
-        VBox rightColumn = new VBox(12);
-        rightColumn.setStyle("-fx-border-color: #ddd; -fx-border-width: 1; -fx-padding: 15; -fx-background-color: #f9f9f9;");
+        ScrollPane studentScroll = new ScrollPane(studentContent);
+        studentScroll.setFitToWidth(true);
+        studentScroll.setStyle("-fx-background: #fafafa; -fx-background-color: transparent;");
+        studentTab.setContent(studentScroll);
         
-        Label thesisHeader = new Label("THESIS FILTERS");
-        thesisHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #28a745;");
+        // ========== TAB 2: THESIS DETAILS ==========
+        Tab thesisTab = new Tab("  Thesis Details  ");
+        VBox thesisContent = new VBox(15);
+        thesisContent.setPadding(new Insets(20));
+        thesisContent.setStyle("-fx-background-color: #fafafa;");
         
-        // Title (LIKE search)
-        VBox titleBox = new VBox(5);
-        Label titleLabel = new Label("Thesis Title:");
-        titleLabel.setStyle("-fx-font-weight: bold;");
+        // Title
+        VBox titleBox = new VBox(8);
+        Label titleLabel = new Label("Thesis Title");
+        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         TextField titleText = new TextField();
         titleText.setPromptText("Search title (partial match)");
+        titleText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
         if (currentFilterValues.containsKey("title")) {
             titleText.setText((String) currentFilterValues.get("title"));
         }
         titleBox.getChildren().addAll(titleLabel, titleText);
         
-        // Examiner (ComboBox with dynamic values)
-        VBox examinerBox = new VBox(5);
-        Label examinerLabel = new Label("Examiner:");
-        examinerLabel.setStyle("-fx-font-weight: bold;");
+        // Examiner
+        VBox examinerBox = new VBox(8);
+        Label examinerLabel = new Label("Examiner");
+        examinerLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> examinerText = new ComboBox<>();
         examinerText.setEditable(true);
-        examinerText.setPromptText("Select or search examiner");
-        examinerText.getItems().add(""); // Empty option for "Any"
+        examinerText.setPromptText("Select or type examiner");
+        examinerText.setPrefWidth(350);
+        examinerText.setStyle("-fx-background-radius: 5;");
+        examinerText.getItems().add("");
         examinerText.getItems().addAll(configService.getDropdownValues("examiner"));
         if (currentFilterValues.containsKey("examiner")) {
             examinerText.setValue((String) currentFilterValues.get("examiner"));
         }
         examinerBox.getChildren().addAll(examinerLabel, examinerText);
         
-        // Reviewer (ComboBox with dynamic values)
-        VBox reviewerBox = new VBox(5);
-        Label reviewerLabel = new Label("Reviewer:");
-        reviewerLabel.setStyle("-fx-font-weight: bold;");
+        // Reviewer
+        VBox reviewerBox = new VBox(8);
+        Label reviewerLabel = new Label("Reviewer");
+        reviewerLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> reviewerText = new ComboBox<>();
         reviewerText.setEditable(true);
-        reviewerText.setPromptText("Select or search reviewer");
-        reviewerText.getItems().add(""); // Empty option for "Any"
+        reviewerText.setPromptText("Select or type reviewer");
+        reviewerText.setPrefWidth(350);
+        reviewerText.setStyle("-fx-background-radius: 5;");
+        reviewerText.getItems().add("");
         reviewerText.getItems().addAll(configService.getDropdownValues("reviewer"));
         if (currentFilterValues.containsKey("reviewer")) {
             reviewerText.setValue((String) currentFilterValues.get("reviewer"));
         }
         reviewerBox.getChildren().addAll(reviewerLabel, reviewerText);
         
-        // Start Date Range
-        VBox startDateBox = new VBox(5);
-        Label startDateLabel = new Label("Start Date Range:");
-        startDateLabel.setStyle("-fx-font-weight: bold;");
-        HBox startDateRangeBox = new HBox(10);
-        DatePicker startDateFrom = new DatePicker();
-        startDateFrom.setPromptText("From");
-        if (currentFilterValues.containsKey("startDateFrom")) {
-            startDateFrom.setValue((LocalDate) currentFilterValues.get("startDateFrom"));
-        }
-        DatePicker startDateTo = new DatePicker();
-        startDateTo.setPromptText("To");
-        if (currentFilterValues.containsKey("startDateTo")) {
-            startDateTo.setValue((LocalDate) currentFilterValues.get("startDateTo"));
-        }
-        startDateRangeBox.getChildren().addAll(new Label("From:"), startDateFrom, new Label("To:"), startDateTo);
-        startDateBox.getChildren().addAll(startDateLabel, startDateRangeBox);
-        
-        // End Date Range
-        VBox endDateBox = new VBox(5);
-        Label endDateLabel = new Label("End Date Range:");
-        endDateLabel.setStyle("-fx-font-weight: bold;");
-        HBox endDateRangeBox = new HBox(10);
-        DatePicker endDateFrom = new DatePicker();
-        endDateFrom.setPromptText("From");
-        if (currentFilterValues.containsKey("endDateFrom")) {
-            endDateFrom.setValue((LocalDate) currentFilterValues.get("endDateFrom"));
-        }
-        DatePicker endDateTo = new DatePicker();
-        endDateTo.setPromptText("To");
-        if (currentFilterValues.containsKey("endDateTo")) {
-            endDateTo.setValue((LocalDate) currentFilterValues.get("endDateTo"));
-        }
-        endDateRangeBox.getChildren().addAll(new Label("From:"), endDateFrom, new Label("To:"), endDateTo);
-        endDateBox.getChildren().addAll(endDateLabel, endDateRangeBox);
-        
-        // Submitted Date Range
-        VBox submittedDateBox = new VBox(5);
-        Label submittedDateLabel = new Label("Submitted Date Range:");
-        submittedDateLabel.setStyle("-fx-font-weight: bold;");
-        HBox submittedDateRangeBox = new HBox(10);
-        DatePicker submittedDateFrom = new DatePicker();
-        submittedDateFrom.setPromptText("From");
-        if (currentFilterValues.containsKey("submittedDateFrom")) {
-            submittedDateFrom.setValue((LocalDate) currentFilterValues.get("submittedDateFrom"));
-        }
-        DatePicker submittedDateTo = new DatePicker();
-        submittedDateTo.setPromptText("To");
-        if (currentFilterValues.containsKey("submittedDateTo")) {
-            submittedDateTo.setValue((LocalDate) currentFilterValues.get("submittedDateTo"));
-        }
-        submittedDateRangeBox.getChildren().addAll(new Label("From:"), submittedDateFrom, new Label("To:"), submittedDateTo);
-        submittedDateBox.getChildren().addAll(submittedDateLabel, submittedDateRangeBox);
-        
-        // Created At Date Range
-        VBox createdAtBox = new VBox(5);
-        Label createdAtLabel = new Label("Created At Range:");
-        createdAtLabel.setStyle("-fx-font-weight: bold;");
-        HBox createdAtRangeBox = new HBox(10);
-        DatePicker createdAtFrom = new DatePicker();
-        createdAtFrom.setPromptText("From");
-        if (currentFilterValues.containsKey("createdAtFrom")) {
-            createdAtFrom.setValue((LocalDate) currentFilterValues.get("createdAtFrom"));
-        }
-        DatePicker createdAtTo = new DatePicker();
-        createdAtTo.setPromptText("To");
-        if (currentFilterValues.containsKey("createdAtTo")) {
-            createdAtTo.setValue((LocalDate) currentFilterValues.get("createdAtTo"));
-        }
-        createdAtRangeBox.getChildren().addAll(new Label("From:"), createdAtFrom, new Label("To:"), createdAtTo);
-        createdAtBox.getChildren().addAll(createdAtLabel, createdAtRangeBox);
-        
-        // Updated At Date Range
-        VBox updatedAtBox = new VBox(5);
-        Label updatedAtLabel = new Label("Updated At Range:");
-        updatedAtLabel.setStyle("-fx-font-weight: bold;");
-        HBox updatedAtRangeBox = new HBox(10);
-        DatePicker updatedAtFrom = new DatePicker();
-        updatedAtFrom.setPromptText("From");
-        if (currentFilterValues.containsKey("updatedAtFrom")) {
-            updatedAtFrom.setValue((LocalDate) currentFilterValues.get("updatedAtFrom"));
-        }
-        DatePicker updatedAtTo = new DatePicker();
-        updatedAtTo.setPromptText("To");
-        if (currentFilterValues.containsKey("updatedAtTo")) {
-            updatedAtTo.setValue((LocalDate) currentFilterValues.get("updatedAtTo"));
-        }
-        updatedAtRangeBox.getChildren().addAll(new Label("From:"), updatedAtFrom, new Label("To:"), updatedAtTo);
-        updatedAtBox.getChildren().addAll(updatedAtLabel, updatedAtRangeBox);
-        
-        // Preferred Language (ComboBox with dynamic values)
-        VBox langBox = new VBox(5);
-        Label langLabel = new Label("Preferred Language:");
-        langLabel.setStyle("-fx-font-weight: bold;");
+        // Language
+        VBox langBox = new VBox(8);
+        Label langLabel = new Label("Preferred Language");
+        langLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> langText = new ComboBox<>();
         langText.setEditable(true);
-        langText.setPromptText("Select or search language");
-        langText.getItems().add(""); // Empty option for "Any"
+        langText.setPromptText("Select or type language");
+        langText.setPrefWidth(350);
+        langText.setStyle("-fx-background-radius: 5;");
+        langText.getItems().add("");
         langText.getItems().addAll(configService.getDropdownValues("language"));
         if (currentFilterValues.containsKey("language")) {
             langText.setValue((String) currentFilterValues.get("language"));
         }
         langBox.getChildren().addAll(langLabel, langText);
         
-        // Comment (LIKE search)
-        VBox commentBox = new VBox(5);
-        Label commentLabel = new Label("Comment:");
-        commentLabel.setStyle("-fx-font-weight: bold;");
+        // Comment
+        VBox commentBox = new VBox(8);
+        Label commentLabel = new Label("Comment");
+        commentLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         TextField commentText = new TextField();
         commentText.setPromptText("Search comment (partial match)");
+        commentText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
         if (currentFilterValues.containsKey("comment")) {
             commentText.setText((String) currentFilterValues.get("comment"));
         }
         commentBox.getChildren().addAll(commentLabel, commentText);
         
-        // Boolean Filters
-        VBox booleanBox = new VBox(5);
-        Label booleanLabel = new Label("Additional Filters:");
-        booleanLabel.setStyle("-fx-font-weight: bold;");
+        thesisContent.getChildren().addAll(
+            titleBox,
+            new Separator(),
+            examinerBox,
+            reviewerBox,
+            new Separator(),
+            langBox,
+            commentBox
+        );
         
-        // Alumni Participation dropdown
-        HBox alumniBox = new HBox(10);
-        Label alumniLabel = new Label("Alumni Participation:");
+        ScrollPane thesisScroll = new ScrollPane(thesisContent);
+        thesisScroll.setFitToWidth(true);
+        thesisScroll.setStyle("-fx-background: #fafafa; -fx-background-color: transparent;");
+        thesisTab.setContent(thesisScroll);
+        
+        // ========== TAB 3: DATE RANGES ==========
+        Tab datesTab = new Tab("  Date Ranges  ");
+        VBox datesContent = new VBox(15);
+        datesContent.setPadding(new Insets(20));
+        datesContent.setStyle("-fx-background-color: #fafafa;");
+        
+        // Start Date
+        VBox startDateBox = new VBox(8);
+        Label startDateLabel = new Label("Start Date");
+        startDateLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        HBox startDateRangeBox = new HBox(10);
+        DatePicker startDateFrom = new DatePicker();
+        startDateFrom.setPromptText("From");
+        startDateFrom.setPrefWidth(170);
+        startDateFrom.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("startDateFrom")) {
+            startDateFrom.setValue((LocalDate) currentFilterValues.get("startDateFrom"));
+        }
+        DatePicker startDateTo = new DatePicker();
+        startDateTo.setPromptText("To");
+        startDateTo.setPrefWidth(170);
+        startDateTo.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("startDateTo")) {
+            startDateTo.setValue((LocalDate) currentFilterValues.get("startDateTo"));
+        }
+        startDateRangeBox.getChildren().addAll(startDateFrom, new Label("—"), startDateTo);
+        startDateBox.getChildren().addAll(startDateLabel, startDateRangeBox);
+        
+        // End Date
+        VBox endDateBox = new VBox(8);
+        Label endDateLabel = new Label("End Date");
+        endDateLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        HBox endDateRangeBox = new HBox(10);
+        DatePicker endDateFrom = new DatePicker();
+        endDateFrom.setPromptText("From");
+        endDateFrom.setPrefWidth(170);
+        endDateFrom.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("endDateFrom")) {
+            endDateFrom.setValue((LocalDate) currentFilterValues.get("endDateFrom"));
+        }
+        DatePicker endDateTo = new DatePicker();
+        endDateTo.setPromptText("To");
+        endDateTo.setPrefWidth(170);
+        endDateTo.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("endDateTo")) {
+            endDateTo.setValue((LocalDate) currentFilterValues.get("endDateTo"));
+        }
+        endDateRangeBox.getChildren().addAll(endDateFrom, new Label("—"), endDateTo);
+        endDateBox.getChildren().addAll(endDateLabel, endDateRangeBox);
+        
+        // Submitted Date
+        VBox submittedDateBox = new VBox(8);
+        Label submittedDateLabel = new Label("Submitted Date");
+        submittedDateLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        HBox submittedDateRangeBox = new HBox(10);
+        DatePicker submittedDateFrom = new DatePicker();
+        submittedDateFrom.setPromptText("From");
+        submittedDateFrom.setPrefWidth(170);
+        submittedDateFrom.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("submittedDateFrom")) {
+            submittedDateFrom.setValue((LocalDate) currentFilterValues.get("submittedDateFrom"));
+        }
+        DatePicker submittedDateTo = new DatePicker();
+        submittedDateTo.setPromptText("To");
+        submittedDateTo.setPrefWidth(170);
+        submittedDateTo.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("submittedDateTo")) {
+            submittedDateTo.setValue((LocalDate) currentFilterValues.get("submittedDateTo"));
+        }
+        submittedDateRangeBox.getChildren().addAll(submittedDateFrom, new Label("—"), submittedDateTo);
+        submittedDateBox.getChildren().addAll(submittedDateLabel, submittedDateRangeBox);
+        
+        // Created At
+        VBox createdAtBox = new VBox(8);
+        Label createdAtLabel = new Label("Created At");
+        createdAtLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        HBox createdAtRangeBox = new HBox(10);
+        DatePicker createdAtFrom = new DatePicker();
+        createdAtFrom.setPromptText("From");
+        createdAtFrom.setPrefWidth(170);
+        createdAtFrom.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("createdAtFrom")) {
+            createdAtFrom.setValue((LocalDate) currentFilterValues.get("createdAtFrom"));
+        }
+        DatePicker createdAtTo = new DatePicker();
+        createdAtTo.setPromptText("To");
+        createdAtTo.setPrefWidth(170);
+        createdAtTo.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("createdAtTo")) {
+            createdAtTo.setValue((LocalDate) currentFilterValues.get("createdAtTo"));
+        }
+        createdAtRangeBox.getChildren().addAll(createdAtFrom, new Label("—"), createdAtTo);
+        createdAtBox.getChildren().addAll(createdAtLabel, createdAtRangeBox);
+        
+        // Updated At
+        VBox updatedAtBox = new VBox(8);
+        Label updatedAtLabel = new Label("Updated At");
+        updatedAtLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        HBox updatedAtRangeBox = new HBox(10);
+        DatePicker updatedAtFrom = new DatePicker();
+        updatedAtFrom.setPromptText("From");
+        updatedAtFrom.setPrefWidth(170);
+        updatedAtFrom.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("updatedAtFrom")) {
+            updatedAtFrom.setValue((LocalDate) currentFilterValues.get("updatedAtFrom"));
+        }
+        DatePicker updatedAtTo = new DatePicker();
+        updatedAtTo.setPromptText("To");
+        updatedAtTo.setPrefWidth(170);
+        updatedAtTo.setStyle("-fx-background-radius: 5;");
+        if (currentFilterValues.containsKey("updatedAtTo")) {
+            updatedAtTo.setValue((LocalDate) currentFilterValues.get("updatedAtTo"));
+        }
+        updatedAtRangeBox.getChildren().addAll(updatedAtFrom, new Label("—"), updatedAtTo);
+        updatedAtBox.getChildren().addAll(updatedAtLabel, updatedAtRangeBox);
+        
+        datesContent.getChildren().addAll(
+            startDateBox,
+            endDateBox,
+            submittedDateBox,
+            new Separator(),
+            createdAtBox,
+            updatedAtBox
+        );
+        
+        ScrollPane datesScroll = new ScrollPane(datesContent);
+        datesScroll.setFitToWidth(true);
+        datesScroll.setStyle("-fx-background: #fafafa; -fx-background-color: transparent;");
+        datesTab.setContent(datesScroll);
+        
+        // ========== TAB 4: STATUS FLAGS ==========
+        Tab statusTab = new Tab("  Status Flags  ");
+        VBox statusContent = new VBox(15);
+        statusContent.setPadding(new Insets(20));
+        statusContent.setStyle("-fx-background-color: #fafafa;");
+        
+        // Alumni Participation
+        VBox alumniBox = new VBox(8);
+        Label alumniLabel = new Label("Alumni Participation");
+        alumniLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> alumniCombo = new ComboBox<>();
+        alumniCombo.setPrefWidth(200);
+        alumniCombo.setStyle("-fx-background-radius: 5;");
         alumniCombo.getItems().addAll("Any", "Yes", "No");
         alumniCombo.setValue("Any");
         if (currentFilterValues.containsKey("alumni")) {
@@ -1714,10 +1815,13 @@ public class ThesisGridController {
         }
         alumniBox.getChildren().addAll(alumniLabel, alumniCombo);
         
-        // Requirement Met dropdown
-        HBox requirementBox = new HBox(10);
-        Label requirementLabel = new Label("Requirement Met:");
+        // Requirement Met
+        VBox requirementBox = new VBox(8);
+        Label requirementLabel = new Label("Requirement Met");
+        requirementLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> requirementCombo = new ComboBox<>();
+        requirementCombo.setPrefWidth(200);
+        requirementCombo.setStyle("-fx-background-radius: 5;");
         requirementCombo.getItems().addAll("Any", "Yes", "No");
         requirementCombo.setValue("Any");
         if (currentFilterValues.containsKey("requirement")) {
@@ -1726,10 +1830,17 @@ public class ThesisGridController {
         }
         requirementBox.getChildren().addAll(requirementLabel, requirementCombo);
         
-        // Registration Email Sent dropdown
-        HBox regEmailBox = new HBox(10);
-        Label regEmailLabel = new Label("Registration Email Sent:");
+        // Email Status Filters Section
+        Label emailHeader = new Label("Email Status");
+        emailHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #34495e;");
+        
+        // Registration Email Sent
+        VBox regEmailBox = new VBox(8);
+        Label regEmailLabel = new Label("Registration Email Sent");
+        regEmailLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> regEmailCombo = new ComboBox<>();
+        regEmailCombo.setPrefWidth(200);
+        regEmailCombo.setStyle("-fx-background-radius: 5;");
         regEmailCombo.getItems().addAll("Any", "Yes", "No");
         regEmailCombo.setValue("Any");
         if (currentFilterValues.containsKey("registrationEmailSent")) {
@@ -1738,10 +1849,13 @@ public class ThesisGridController {
         }
         regEmailBox.getChildren().addAll(regEmailLabel, regEmailCombo);
         
-        // Submission Email Sent dropdown
-        HBox subEmailBox = new HBox(10);
-        Label subEmailLabel = new Label("Submission Email Sent:");
+        // Submission Email Sent
+        VBox subEmailBox = new VBox(8);
+        Label subEmailLabel = new Label("Submission Email Sent");
+        subEmailLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> subEmailCombo = new ComboBox<>();
+        subEmailCombo.setPrefWidth(200);
+        subEmailCombo.setStyle("-fx-background-radius: 5;");
         subEmailCombo.getItems().addAll("Any", "Yes", "No");
         subEmailCombo.setValue("Any");
         if (currentFilterValues.containsKey("submissionEmailSent")) {
@@ -1750,10 +1864,13 @@ public class ThesisGridController {
         }
         subEmailBox.getChildren().addAll(subEmailLabel, subEmailCombo);
         
-        // Deadline Email Sent dropdown
-        HBox deadlineEmailBox = new HBox(10);
-        Label deadlineEmailLabel = new Label("Deadline Email Sent:");
+        // Deadline Email Sent
+        VBox deadlineEmailBox = new VBox(8);
+        Label deadlineEmailLabel = new Label("Deadline Email Sent");
+        deadlineEmailLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         ComboBox<String> deadlineEmailCombo = new ComboBox<>();
+        deadlineEmailCombo.setPrefWidth(200);
+        deadlineEmailCombo.setStyle("-fx-background-radius: 5;");
         deadlineEmailCombo.getItems().addAll("Any", "Yes", "No");
         deadlineEmailCombo.setValue("Any");
         if (currentFilterValues.containsKey("deadlineEmailSent")) {
@@ -1762,42 +1879,28 @@ public class ThesisGridController {
         }
         deadlineEmailBox.getChildren().addAll(deadlineEmailLabel, deadlineEmailCombo);
         
-        booleanBox.getChildren().addAll(booleanLabel, alumniBox, requirementBox, regEmailBox, subEmailBox, deadlineEmailBox);
-        
-        rightColumn.getChildren().addAll(
-            thesisHeader,
+        statusContent.getChildren().addAll(
+            alumniBox,
+            requirementBox,
             new Separator(),
-            titleBox,
-            examinerBox,
-            reviewerBox,
-            startDateBox,
-            endDateBox,
-            submittedDateBox,
-            createdAtBox,
-            updatedAtBox,
-            langBox,
-            commentBox,
-            new Separator(),
-            booleanBox
+            emailHeader,
+            regEmailBox,
+            subEmailBox,
+            deadlineEmailBox
         );
         
-        // Add columns to grid
-        grid.add(leftColumn, 0, 0);
-        grid.add(rightColumn, 1, 0);
+        ScrollPane statusScroll = new ScrollPane(statusContent);
+        statusScroll.setFitToWidth(true);
+        statusScroll.setStyle("-fx-background: #fafafa; -fx-background-color: transparent;");
+        statusTab.setContent(statusScroll);
         
-        // Make columns equal width
-        javafx.scene.layout.ColumnConstraints col1 = new javafx.scene.layout.ColumnConstraints();
-        col1.setPercentWidth(50);
-        javafx.scene.layout.ColumnConstraints col2 = new javafx.scene.layout.ColumnConstraints();
-        col2.setPercentWidth(50);
-        grid.getColumnConstraints().addAll(col1, col2);
+        // Add all tabs to TabPane
+        tabPane.getTabs().addAll(studentTab, thesisTab, datesTab, statusTab);
         
-        // Wrap in scrollpane
-        ScrollPane scrollPane = new ScrollPane(grid);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-pref-height: 600px;");
+        dialog.getDialogPane().setContent(tabPane);
         
-        dialog.getDialogPane().setContent(scrollPane);
+        // Apply font size to dialog after content is set
+        FontSizeManager.getInstance().applyToDialog(dialog);
         
         // Add buttons
         ButtonType applyButtonType = new ButtonType("Apply Filters", ButtonBar.ButtonData.OK_DONE);
@@ -2064,7 +2167,7 @@ public class ThesisGridController {
         // Create content
         VBox content = new VBox(10);
         content.setPadding(new Insets(20));
-        content.setStyle("-fx-pref-width: 400px;");
+        content.setStyle("-fx-pref-width: 600px;");
         
         // Add "Select All" / "Deselect All" buttons
         HBox selectButtons = new HBox(10);
@@ -2075,7 +2178,13 @@ public class ThesisGridController {
         
         // Create checkboxes for each column
         Map<String, CheckBox> columnCheckboxes = new HashMap<>();
-        VBox columnsBox = new VBox(8);
+        javafx.scene.layout.GridPane columnsBox = new javafx.scene.layout.GridPane();
+        columnsBox.setHgap(15);
+        columnsBox.setVgap(8);
+        
+        int row = 0;
+        int col = 0;
+        int maxCols = 3;
         
         for (TableColumn<Thesis, ?> column : tableView.getColumns()) {
             // Skip checkbox and actions columns
@@ -2089,7 +2198,13 @@ public class ThesisGridController {
                 cb.setSelected(visibilityProperty.get());
                 columnCheckboxes.put(column.getText(), cb);
             }
-            columnsBox.getChildren().add(cb);
+            columnsBox.add(cb, col, row);
+            
+            col++;
+            if (col >= maxCols) {
+                col = 0;
+                row++;
+            }
         }
         
         // Select/Deselect All button actions
@@ -2105,6 +2220,9 @@ public class ThesisGridController {
         );
         
         dialog.getDialogPane().setContent(content);
+        
+        // Apply font size
+        FontSizeManager.getInstance().applyFontSizes(content);
         
         // Add buttons
         ButtonType applyButtonType = new ButtonType("Apply", ButtonBar.ButtonData.OK_DONE);
@@ -2197,6 +2315,7 @@ public class ThesisGridController {
             alert.setTitle("Delete Selected");
             alert.setHeaderText("Delete " + selectedItems.size() + " thesis record(s)?");
             alert.setContentText("This action cannot be undone.");
+            FontSizeManager.getInstance().applyToAlert(alert);
             
             alert.showAndWait().ifPresent(response -> {
                 if (response == ButtonType.OK) {
@@ -2289,6 +2408,7 @@ public class ThesisGridController {
             alert.setTitle("No Selection");
             alert.setHeaderText("No thesis records selected");
             alert.setContentText("Please select at least one thesis record to update.");
+            FontSizeManager.getInstance().applyToAlert(alert);
             alert.showAndWait();
             return;
         }
@@ -2302,6 +2422,7 @@ public class ThesisGridController {
         confirmAlert.setHeaderText("Mark " + emailTypeName + " Email as " + action.toUpperCase());
         confirmAlert.setContentText("Update " + selectedItems.size() + " thesis record(s) to mark " + 
                                     emailTypeName.toLowerCase() + " email as " + action + "?");
+        FontSizeManager.getInstance().applyToAlert(confirmAlert);
         
         confirmAlert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
@@ -2354,6 +2475,7 @@ public class ThesisGridController {
         alert.setTitle("Delete Thesis");
         alert.setHeaderText("Delete thesis record?");
         alert.setContentText("Are you sure you want to delete '" + thesis.getTitle() + "'?");
+        FontSizeManager.getInstance().applyToAlert(alert);
         
         alert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
@@ -2380,6 +2502,7 @@ public class ThesisGridController {
         ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
         
         dialog.getButtonTypes().setAll(deadlineBtn, registrationBtn, submissionBtn, cancelBtn);
+        FontSizeManager.getInstance().applyToAlert(dialog);
         
         dialog.showAndWait().ifPresent(response -> {
             EmailService emailService = new EmailService();

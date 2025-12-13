@@ -4,6 +4,7 @@ import app.entities.Student;
 import app.services.StudentService;
 import app.services.ConfigService;
 import app.utils.ValidationUtils;
+import app.ui.FontSizeManager;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -55,6 +56,9 @@ public class AddEditStudentDialog extends Dialog<Student> {
         VBox mainContent = createForm();
         scrollPane.setContent(mainContent);
         dialogPane.setContent(scrollPane);
+        
+        // Apply font sizes
+        FontSizeManager.getInstance().applyFontSizes(mainContent);
         
         // Populate fields if editing
         if (isEditMode) {

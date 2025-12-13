@@ -22,6 +22,7 @@
                   <Image url="@/icons/menu.png" />
                </ImageView>
             </graphic>
+            <tooltip><Tooltip text="Toggle Menu" /></tooltip>
          </Button>
          <Label styleClass="app-title" text="Thesis Management Tool">
             <font>
@@ -39,24 +40,19 @@
          
          <Separator orientation="VERTICAL" prefHeight="30.0"/>
          
-         <Label fx:id="currentUserLabel" text="User: Guest" styleClass="user-label">
-            <padding>
-               <Insets right="15.0" />
-            </padding>
-         </Label>
-         <Button mnemonicParsing="false" styleClass="header-btn">
-            <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/settings.png" />
-               </ImageView>
-            </graphic>
-         </Button>
+         <HBox alignment="CENTER" spacing="5.0">
+            <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
+               <Image url="@/icons/account.png" />
+            </ImageView>
+            <Label fx:id="currentUserLabel" text="Guest" styleClass="user-label"/>
+         </HBox>
          <Button mnemonicParsing="false" styleClass="header-btn">
             <graphic>
                <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
                   <Image url="@/icons/help.png" />
                </ImageView>
             </graphic>
+            <tooltip><Tooltip text="Help" /></tooltip>
          </Button>
          <Button fx:id="logoutBtn" mnemonicParsing="false" onAction="#handleLogout" styleClass="logout-btn">
             <graphic>
@@ -64,6 +60,7 @@
                   <Image url="@/icons/logout.png" />
                </ImageView>
             </graphic>
+            <tooltip><Tooltip text="Logout" /></tooltip>
          </Button>
       </HBox>
    </top>
@@ -72,105 +69,83 @@
    <left>
       <VBox fx:id="sidebar" prefWidth="250.0" styleClass="sidebar">
          <padding>
-            <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+            <Insets bottom="10.0" left="10.0" right="10.0" top="0.0" />
          </padding>
          
-         <!-- Navigation Menu -->
-         <Label styleClass="sidebar-section-title" text="NAVIGATION">
-            <padding>
-               <Insets bottom="10.0" left="5.0" top="20.0" />
-            </padding>
-         </Label>
+         <HBox fx:id="logoSection" alignment="CENTER_LEFT" spacing="15.0" styleClass="logo-section">
+            <VBox.margin>
+               <Insets bottom="45.0" left="0.0" right="0.0" top="20.0" />
+            </VBox.margin>
+            <ImageView fitHeight="60" preserveRatio="true">
+               <Image url="@/icons/philipps.png" />
+            </ImageView>
+            <Label fx:id="logoLabel" styleClass="logo-label" text="University&#10;Marburg" />
+         </HBox>
          
-         <Button fx:id="dashboardBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showDashboard" prefHeight="40.0" 
+         <Button fx:id="dashboardBtn" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showDashboard" prefHeight="50.0" 
                  styleClass="sidebar-btn, sidebar-btn-active" text=" Dashboard">
             <graphic>
-               <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
                   <Image url="@/icons/dashboard.png" />
                </ImageView>
             </graphic>
+            <VBox.margin>
+               <Insets bottom="10.0" />
+            </VBox.margin>
          </Button>
          
-         <Button fx:id="thesisGridBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showThesisGrid" prefHeight="40.0" 
+         <Button fx:id="thesisGridBtn" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showThesisGrid" prefHeight="50.0" 
                  styleClass="sidebar-btn" text=" Thesis Grid">
             <graphic>
-               <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
                   <Image url="@/icons/thesis.png" />
                </ImageView>
             </graphic>
+            <VBox.margin>
+               <Insets bottom="10.0" />
+            </VBox.margin>
          </Button>
          
-         <Separator>
-            <VBox.margin>
-               <Insets bottom="10.0" top="10.0" />
-            </VBox.margin>
-         </Separator>
-         
-         <Label styleClass="sidebar-section-title" text="ENTITY MANAGEMENT">
-            <padding>
-               <Insets bottom="10.0" left="5.0" top="10.0" />
-            </padding>
-         </Label>
-         
-         <Button fx:id="studentsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showStudents" prefHeight="40.0" 
+         <Button fx:id="studentsBtn" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showStudents" prefHeight="50.0" 
                  styleClass="sidebar-btn" text=" Students">
             <graphic>
-               <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
                   <Image url="@/icons/student.png" />
                </ImageView>
             </graphic>
+            <VBox.margin>
+               <Insets bottom="10.0" />
+            </VBox.margin>
          </Button>
          
-         <Separator>
-            <VBox.margin>
-               <Insets bottom="10.0" top="10.0" />
-            </VBox.margin>
-         </Separator>
-         
-         <Label styleClass="sidebar-section-title" text="DATA MANAGEMENT">
-            <padding>
-               <Insets bottom="10.0" left="5.0" top="10.0" />
-            </padding>
-         </Label>
-         
-         <Button fx:id="importExportBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showImportExport" prefHeight="40.0" 
+         <Button fx:id="importExportBtn" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showImportExport" prefHeight="50.0" 
                  styleClass="sidebar-btn" text=" Import/Export">
             <graphic>
-               <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
                   <Image url="@/icons/import-export.png" />
                </ImageView>
             </graphic>
+            <VBox.margin>
+               <Insets bottom="10.0" />
+            </VBox.margin>
          </Button>
          
-         <Separator>
-            <VBox.margin>
-               <Insets bottom="10.0" top="10.0" />
-            </VBox.margin>
-         </Separator>
-         
-         <Label styleClass="sidebar-section-title" text="CONFIGURATION">
-            <padding>
-               <Insets bottom="10.0" left="5.0" top="10.0" />
-            </padding>
-         </Label>
-         
-         <Button fx:id="settingsBtn" alignment="BASELINE_LEFT" maxWidth="1.7976931348623157E308" 
-                 mnemonicParsing="false" onAction="#showSettings" prefHeight="40.0" 
+         <Button fx:id="settingsBtn" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" 
+                 mnemonicParsing="false" onAction="#showSettings" prefHeight="50.0" 
                  styleClass="sidebar-btn" text=" Settings">
             <graphic>
-               <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
                   <Image url="@/icons/settings.png" />
                </ImageView>
             </graphic>
+            <VBox.margin>
+               <Insets bottom="8.0" />
+            </VBox.margin>
          </Button>
-         
-         <Region VBox.vgrow="ALWAYS" />
-         
-
       </VBox>
    </left>
    

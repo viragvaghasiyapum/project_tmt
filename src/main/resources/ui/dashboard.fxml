@@ -24,6 +24,7 @@
                <Image url="@/icons/refresh.png" />
             </ImageView>
          </graphic>
+         <tooltip><Tooltip text="Refresh dashboard data" /></tooltip>
       </Button>
    </HBox>
    
@@ -98,55 +99,146 @@
                  styleClass="show-more-btn" text="Show more..." visible="false" />
       </VBox>
       
-      <!-- Students Undertaken Thesis Tile -->
-      <VBox styleClass="dashboard-tile, tile-students" spacing="10.0" HBox.hgrow="ALWAYS">
+      <!-- Overdue Theses Tile -->
+      <VBox styleClass="dashboard-tile, tile-overdue" spacing="10.0" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS">
          <padding>
             <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
          </padding>
          <HBox alignment="CENTER_LEFT" spacing="10.0">
             <ImageView fitHeight="24" fitWidth="24" preserveRatio="true">
-               <Image url="@/icons/degree.png" />
+               <Image url="@/icons/overdue.png" />
             </ImageView>
-            <Label styleClass="tile-title" text="On-going Thesis By Degree" />
+            <Label styleClass="tile-title" text="Overdue Theses" />
+         </HBox>
+         <VBox fx:id="overdueList" spacing="8.0" VBox.vgrow="ALWAYS">
+            <padding>
+               <Insets bottom="5.0" top="5.0" />
+            </padding>
+            <!-- Overdue items will be added programmatically (max 5) -->
+         </VBox>
+         <Button fx:id="showMoreOverdueBtn" mnemonicParsing="false" onAction="#showMoreOverdue" 
+                 styleClass="show-more-btn" text="Show more..." visible="false" />
+      </VBox>
+   </HBox>
+   
+   <!-- Row 3: Email Scheduler and Quick Actions -->
+   <HBox spacing="20.0">
+      <!-- Email Scheduler Info Tile -->
+      <VBox styleClass="dashboard-tile, tile-scheduler" spacing="15.0" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <ImageView fitHeight="24" fitWidth="24" preserveRatio="true">
+               <Image url="@/icons/scheduler.png" />
+            </ImageView>
+            <Label styleClass="tile-title" text="Email Scheduler" />
          </HBox>
          
          <VBox spacing="15.0" VBox.vgrow="ALWAYS">
-            <!-- BSc Students -->
-            <VBox spacing="5.0">
-               <Label styleClass="student-type-title" text="Bachelor (BSc)" />
-               <HBox alignment="CENTER_LEFT" spacing="10.0">
-                  <Label fx:id="bscCount" styleClass="student-count" text="15" />
-                  <Label styleClass="student-label" text="students" />
-               </HBox>
+            <!-- Next Execution Card -->
+            <VBox styleClass="scheduler-card" spacing="8.0">
+               <padding>
+                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+               </padding>
+               <Label text="⏰ Next Execution" styleClass="scheduler-card-label" />
+               <Label fx:id="nextExecutionLabel" styleClass="scheduler-time" text="Not scheduled" />
             </VBox>
             
-            <!-- MSc Students -->
-            <VBox spacing="5.0">
-               <Label styleClass="student-type-title" text="Master (MSc)" />
-               <HBox alignment="CENTER_LEFT" spacing="10.0">
-                  <Label fx:id="mscCount" styleClass="student-count" text="10" />
-                  <Label styleClass="student-label" text="students" />
+            <!-- Pending Emails Section -->
+            <VBox spacing="10.0">
+               <Label styleClass="email-category-title" text="📧 Pending Emails" />
+               <HBox spacing="10.0" alignment="CENTER">
+                  <!-- Registration Card -->
+                  <VBox styleClass="email-count-card, email-card-registration" spacing="5.0" alignment="CENTER" HBox.hgrow="ALWAYS">
+                     <padding>
+                        <Insets bottom="12.0" left="8.0" right="8.0" top="12.0" />
+                     </padding>
+                     <Label fx:id="pendingRegistrationCount" styleClass="email-count-number" text="0" />
+                     <Label text="Registration" styleClass="email-count-label" />
+                  </VBox>
+                  
+                  <!-- Submission Card -->
+                  <VBox styleClass="email-count-card, email-card-submission" spacing="5.0" alignment="CENTER" HBox.hgrow="ALWAYS">
+                     <padding>
+                        <Insets bottom="12.0" left="8.0" right="8.0" top="12.0" />
+                     </padding>
+                     <Label fx:id="pendingSubmissionCount" styleClass="email-count-number" text="0" />
+                     <Label text="Submission" styleClass="email-count-label" />
+                  </VBox>
+                  
+                  <!-- Deadline Card -->
+                  <VBox styleClass="email-count-card, email-card-deadline" spacing="5.0" alignment="CENTER" HBox.hgrow="ALWAYS">
+                     <padding>
+                        <Insets bottom="12.0" left="8.0" right="8.0" top="12.0" />
+                     </padding>
+                     <Label fx:id="pendingDeadlineCount" styleClass="email-count-number" text="0" />
+                     <Label text="Deadline" styleClass="email-count-label" />
+                  </VBox>
                </HBox>
             </VBox>
          </VBox>
       </VBox>
-   </HBox>
-   
-   <!-- Quick Actions -->
-   <HBox alignment="CENTER_LEFT" spacing="15.0">
-      <VBox.margin>
-         <Insets top="10.0" />
-      </VBox.margin>
-      <Label styleClass="section-title" text="Quick Actions" />
-      <Region HBox.hgrow="ALWAYS" />
-      <Button mnemonicParsing="false" onAction="#quickAddThesis" 
-              styleClass="quick-action-btn" text="New Thesis">
-         <graphic>
-            <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-               <Image url="@/icons/add-thesis.png" />
+      
+      <!-- Quick Actions Export Tile -->
+      <VBox styleClass="dashboard-tile, tile-actions" spacing="15.0" HBox.hgrow="ALWAYS">
+         <padding>
+            <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+         </padding>
+         <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <ImageView fitHeight="24" fitWidth="24" preserveRatio="true">
+               <Image url="@/icons/export-selected.png" />
             </ImageView>
-         </graphic>
-      </Button>
+            <Label styleClass="tile-title" text="Quick Export" />
+         </HBox>
+         
+         <VBox spacing="12.0" VBox.vgrow="ALWAYS" alignment="CENTER">
+            <Button mnemonicParsing="false" onAction="#exportToday" 
+                    styleClass="export-action-btn, export-btn-today" maxWidth="Infinity">
+               <graphic>
+                  <HBox spacing="10.0" alignment="CENTER_LEFT">
+                     <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+                        <Image url="@/icons/calendar-today.png" />
+                     </ImageView>
+                     <VBox spacing="2.0">
+                        <Label text="Export Today" styleClass="export-btn-title" />
+                        <Label text="Theses registered today" styleClass="export-btn-subtitle" />
+                     </VBox>
+                  </HBox>
+               </graphic>
+            </Button>
+            
+            <Button mnemonicParsing="false" onAction="#exportThisWeek" 
+                    styleClass="export-action-btn, export-btn-week" maxWidth="Infinity">
+               <graphic>
+                  <HBox spacing="10.0" alignment="CENTER_LEFT">
+                     <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+                        <Image url="@/icons/calendar-week.png" />
+                     </ImageView>
+                     <VBox spacing="2.0">
+                        <Label text="Export This Week" styleClass="export-btn-title" />
+                        <Label text="Last 7 days of activity" styleClass="export-btn-subtitle" />
+                     </VBox>
+                  </HBox>
+               </graphic>
+            </Button>
+            
+            <Button mnemonicParsing="false" onAction="#exportThisMonth" 
+                    styleClass="export-action-btn, export-btn-month" maxWidth="Infinity">
+               <graphic>
+                  <HBox spacing="10.0" alignment="CENTER_LEFT">
+                     <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
+                        <Image url="@/icons/calendar-month.png" />
+                     </ImageView>
+                     <VBox spacing="2.0">
+                        <Label text="Export This Month" styleClass="export-btn-title" />
+                        <Label text="Current month overview" styleClass="export-btn-subtitle" />
+                     </VBox>
+                  </HBox>
+               </graphic>
+            </Button>
+         </VBox>
+      </VBox>
    </HBox>
    
 </VBox>

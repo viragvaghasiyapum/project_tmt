@@ -10,6 +10,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import app.services.ConfigService;
 import app.utils.ValidationUtils;
+import app.ui.FontSizeManager;
 
 import java.util.List;
 import java.util.Optional;
@@ -127,6 +128,9 @@ public class ManageDropdownDialog {
         
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        
+        // Apply font sizes
+        FontSizeManager.getInstance().applyFontSizes(content);
         
         dialog.showAndWait();
     }
