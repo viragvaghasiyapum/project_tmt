@@ -12,6 +12,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.Interpolator;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 import javafx.util.Duration;
@@ -102,43 +103,96 @@ public class MainController {
         }
         
         Timeline timeline = new Timeline();
-        KeyFrame keyFrame;
         
         if (sidebarCollapsed) {
-            // Hide button text, show only icons
-            dashboardBtn.setText("");
-            thesisGridBtn.setText("");
-            studentsBtn.setText("");
-            importExportBtn.setText("");
-            settingsBtn.setText("");
+            // Fade out logo quickly first
+            KeyFrame logoFadeOut = new KeyFrame(Duration.millis(150),
+                new KeyValue(logoLabel != null ? logoLabel.opacityProperty() : dashboardBtn.opacityProperty(), 0.0, Interpolator.EASE_IN));
             
-            // Hide logo label
-            if (logoLabel != null) {
-                logoLabel.setVisible(false);
-                logoLabel.setManaged(false);
-            }
+            // Fade out button text
+            KeyFrame fadeOut = new KeyFrame(Duration.millis(200),
+                new KeyValue(dashboardBtn.opacityProperty(), 0.0, Interpolator.EASE_IN),
+                new KeyValue(thesisGridBtn.opacityProperty(), 0.0, Interpolator.EASE_IN),
+                new KeyValue(studentsBtn.opacityProperty(), 0.0, Interpolator.EASE_IN),
+                new KeyValue(importExportBtn.opacityProperty(), 0.0, Interpolator.EASE_IN),
+                new KeyValue(settingsBtn.opacityProperty(), 0.0, Interpolator.EASE_IN));
             
-            keyFrame = new KeyFrame(Duration.millis(300), 
-                new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_COLLAPSED_WIDTH));
+            // Collapse sidebar width
+            KeyFrame collapse = new KeyFrame(Duration.millis(350), 
+                new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_COLLAPSED_WIDTH, Interpolator.EASE_BOTH));
+            
+            timeline.getKeyFrames().addAll(logoFadeOut, fadeOut, collapse);
+            
+            // Hide logo immediately after its fade
+            Timeline logoHide = new Timeline(new KeyFrame(Duration.millis(150), e -> {
+                if (logoLabel != null) {
+                    logoLabel.setVisible(false);
+                    logoLabel.setManaged(false);
+                }
+            }));
+            logoHide.play();
+            
+            timeline.setOnFinished(e -> {
+                // Hide button text after animation
+                dashboardBtn.setText("");
+                thesisGridBtn.setText("");
+                studentsBtn.setText("");
+                importExportBtn.setText("");
+                settingsBtn.setText("");
+                
+                // Reset opacity for icons
+                dashboardBtn.setOpacity(1.0);
+                thesisGridBtn.setOpacity(1.0);
+                studentsBtn.setOpacity(1.0);
+                importExportBtn.setOpacity(1.0);
+                settingsBtn.setOpacity(1.0);
+            });
         } else {
-            // Show full button text
-            dashboardBtn.setText(" Dashboard");
-            thesisGridBtn.setText(" Thesis Grid");
-            studentsBtn.setText(" Students");
-            importExportBtn.setText(" Import/Export");
-            settingsBtn.setText(" Settings");
+            // Start expansion animation first
+            KeyFrame expand = new KeyFrame(Duration.millis(300), 
+                new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_EXPANDED_WIDTH, Interpolator.EASE_BOTH));
             
-            // Show logo label
-            if (logoLabel != null) {
-                logoLabel.setVisible(true);
-                logoLabel.setManaged(true);
-            }
+            timeline.getKeyFrames().add(expand);
             
-            keyFrame = new KeyFrame(Duration.millis(300), 
-                new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_EXPANDED_WIDTH));
+            // Set text and fade in after sidebar starts expanding
+            Timeline delayedText = new Timeline(new KeyFrame(Duration.millis(100), e -> {
+                // Show text
+                dashboardBtn.setText(" Dashboard");
+                thesisGridBtn.setText(" Thesis Grid");
+                studentsBtn.setText(" Students");
+                importExportBtn.setText(" Import/Export");
+                settingsBtn.setText(" Settings");
+                
+                // Start with 0 opacity
+                dashboardBtn.setOpacity(0.0);
+                thesisGridBtn.setOpacity(0.0);
+                studentsBtn.setOpacity(0.0);
+                importExportBtn.setOpacity(0.0);
+                settingsBtn.setOpacity(0.0);
+                
+                // Show logo label
+                if (logoLabel != null) {
+                    logoLabel.setVisible(true);
+                    logoLabel.setManaged(true);
+                    logoLabel.setOpacity(0.0);
+                }
+                
+                // Fade in text
+                Timeline fadeIn = new Timeline(
+                    new KeyFrame(Duration.millis(300),
+                        new KeyValue(dashboardBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
+                        new KeyValue(thesisGridBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
+                        new KeyValue(studentsBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
+                        new KeyValue(importExportBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
+                        new KeyValue(settingsBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
+                        new KeyValue(logoLabel != null ? logoLabel.opacityProperty() : dashboardBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT))
+                );
+                fadeIn.play();
+            }));
+            delayedText.play();
+
         }
         
-        timeline.getKeyFrames().add(keyFrame);
         timeline.play();
     }
     

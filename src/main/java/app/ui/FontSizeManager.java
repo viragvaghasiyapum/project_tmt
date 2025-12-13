@@ -34,8 +34,16 @@ public class FontSizeManager {
      * Load font sizes from configuration
      */
     public void loadFontSizes() {
-        String sizeSetting = configService.getValue("general", "ui_font_size", "Medium (13px)");
+        String sizeSetting = configService.getValue("general", "ui_font_size", "Off (Use CSS)");
         fontSize = parseFontSize(sizeSetting);
+    }
+    
+    /**
+     * Check if font size override is disabled (user selected "Off")
+     */
+    public boolean isDisabled() {
+        String sizeSetting = configService.getValue("general", "ui_font_size", "Off (Use CSS)");
+        return sizeSetting != null && sizeSetting.startsWith("Off");
     }
     
     /**
@@ -63,6 +71,12 @@ public class FontSizeManager {
      */
     public void applyFontSizes(Parent root) {
         if (root == null) return;
+        
+        // If disabled, clean up any existing inline font-size and return
+        if (isDisabled()) {
+            cleanupInlineFontSizes(root);
+            return;
+        }
         
         // Apply recursively to all children
         applyToNode(root);
@@ -127,6 +141,18 @@ public class FontSizeManager {
     private void setFontSize(Node node, double fontSize) {
         if (node == null) return;
         
+        // Skip dashboard tile elements that have their own CSS font sizes
+        if (node.getStyleClass().contains("tile-number") || 
+            node.getStyleClass().contains("tile-title") || 
+            node.getStyleClass().contains("tile-subtitle") ||
+            node.getStyleClass().contains("tile-icon") ||
+            node.getStyleClass().contains("email-count-number") ||
+            node.getStyleClass().contains("email-count-label") ||
+            node.getStyleClass().contains("scheduler-time") ||
+            node.getStyleClass().contains("scheduler-card-label")) {
+            return;
+        }
+        
         String currentStyle = node.getStyle();
         
         // Remove existing font-size if present
@@ -142,21 +168,54 @@ public class FontSizeManager {
     }
     
     /**
+     * Remove all inline font-size styles to let CSS take over
+     */
+    private void cleanupInlineFontSizes(Parent root) {
+        if (root == null) return;
+        
+        cleanupNode(root);
+        
+        for (Node child : root.getChildrenUnmodifiable()) {
+            if (child instanceof Parent) {
+                cleanupInlineFontSizes((Parent) child);
+            } else {
+                cleanupNode(child);
+            }
+        }
+    }
+    
+    /**
+     * Remove inline font-size from a single node
+     */
+    private void cleanupNode(Node node) {
+        if (node == null) return;
+        
+        String style = node.getStyle();
+        if (style != null && !style.isEmpty()) {
+            String cleaned = style.replaceAll("-fx-font-size:\\s*[^;]+;?", "").trim();
+            if (!cleaned.equals(style)) {
+                node.setStyle(cleaned.isEmpty() ? null : cleaned);
+            }
+        }
+    }
+    
+    /**
      * Apply font size to a TableView
      */
     public void applyToTableView(TableView<?> tableView) {
         if (tableView == null) return;
         
-        // Apply to table itself
-        setFontSize(tableView, fontSize);
+        // If disabled, just return
+        if (isDisabled()) return;
         
         // Apply style to force all cells to use font size
+        // Use CSS that targets all cells including header
         String tableStyle = tableView.getStyle();
         if (tableStyle == null) tableStyle = "";
         tableStyle = tableStyle.replaceAll("-fx-font-size:\\s*[^;]+;?", "");
-        tableView.setStyle(tableStyle + " -fx-font-size: " + fontSize + "px;");
+        tableView.setStyle(tableStyle + " -fx-font-size: " + fontSize + "px; -fx-cell-size: " + (fontSize + 12) + "px;");
         
-        // Apply to all columns
+        // Apply to all columns headers
         for (TableColumn<?, ?> column : tableView.getColumns()) {
             applyToTableColumn(column);
         }
@@ -199,6 +258,7 @@ public class FontSizeManager {
      */
     public void applyToAlert(Alert alert) {
         if (alert == null) return;
+        if (isDisabled()) return;
         DialogPane dialogPane = alert.getDialogPane();
         if (dialogPane != null) {
             // Apply via CSS to entire dialog pane
@@ -217,6 +277,7 @@ public class FontSizeManager {
      */
     public void applyToDialog(Dialog<?> dialog) {
         if (dialog == null) return;
+        if (isDisabled()) return;
         DialogPane dialogPane = dialog.getDialogPane();
         if (dialogPane != null) {
             // Apply via CSS to entire dialog pane
@@ -243,6 +304,7 @@ public class FontSizeManager {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void applyToComboBox(ComboBox<?> comboBox) {
         if (comboBox == null) return;
+        if (isDisabled()) return;
         
         // Apply to ComboBox itself
         setFontSize(comboBox, fontSize);

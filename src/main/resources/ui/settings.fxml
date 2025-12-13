@@ -62,10 +62,10 @@
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="Font Size:" minWidth="200"/>
+                                <Label text="Override Font Size:" minWidth="200"/>
                                 <ComboBox fx:id="ui_font_size" prefWidth="200">
                                 </ComboBox>
-                                <Label text="(applies to all UI elements)" styleClass="help-text"/>
+                                <Label text="(Off uses CSS, others override all elements)" styleClass="help-text"/>
                             </HBox>
                         </VBox>
                         
@@ -142,7 +142,7 @@
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Manual Backup:" minWidth="250"/>
-                                <Button text="Backup Now" onAction="#handleManualBackup" styleClass="primary-button"/>
+                                <Button text="Backup Now" onAction="#handleManualBackup" styleClass="settings-utility-btn"/>
                                 <Label text="(Creates immediate backup)" styleClass="help-text"/>
                             </HBox>
                         </VBox>
@@ -358,7 +358,7 @@
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Region minWidth="200"/>
                                 <Button text="Update Account Information" onAction="#handleUpdateAccount" 
-                                       styleClass="primary-btn" prefWidth="250"/>
+                                       styleClass="settings-action-btn" prefWidth="250"/>
                             </HBox>
                         </VBox>
                         
@@ -388,7 +388,7 @@
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Region minWidth="200"/>
                                 <Button text="Update Password" onAction="#handleChangePassword" 
-                                       styleClass="primary-btn" prefWidth="200"/>
+                                       styleClass="settings-action-btn" prefWidth="200"/>
                             </HBox>
                         </VBox>
                     </VBox>
@@ -413,19 +413,19 @@
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Examiners:" minWidth="200"/>
                                 <Button fx:id="examiners_dropdown" text="Manage Examiners" onAction="#manageExaminers" 
-                                        styleClass="secondary-btn" prefWidth="200"/>
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Reviewers:" minWidth="200"/>
                                 <Button fx:id="reviewers_dropdown" text="Manage Reviewers" onAction="#manageReviewers" 
-                                        styleClass="secondary-btn" prefWidth="200"/>
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Preferred Languages:" minWidth="200"/>
                                 <Button fx:id="languages_dropdown" text="Manage Languages" onAction="#manageLanguages" 
-                                        styleClass="secondary-btn" prefWidth="200"/>
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
                             </HBox>
                         </VBox>
                         
@@ -437,13 +437,13 @@
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Degrees:" minWidth="200"/>
                                 <Button fx:id="degrees_dropdown" text="Manage Degrees" onAction="#manageDegrees" 
-                                        styleClass="secondary-btn" prefWidth="200"/>
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
                             </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="Fields of Study:" minWidth="200"/>
                                 <Button fx:id="fields_of_study_dropdown" text="Manage Fields of Study" onAction="#manageFieldsOfStudy" 
-                                        styleClass="secondary-btn" prefWidth="200"/>
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
                             </HBox>
                         </VBox>
                     </VBox>

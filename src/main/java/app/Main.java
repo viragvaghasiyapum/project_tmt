@@ -34,6 +34,7 @@ public class Main extends Application {
         primaryStage.setTitle("TMT - Login");
         primaryStage.setScene(scene);
         primaryStage.setResizable(false);
+        primaryStage.centerOnScreen();
         primaryStage.show();
         
         // Shutdown backup scheduler on close

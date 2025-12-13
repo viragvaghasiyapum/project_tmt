@@ -96,7 +96,7 @@ public class SettingsController {
         
         // Populate ComboBoxes
         language.getItems().addAll("English", "German", "French", "Spanish");
-        ui_font_size.getItems().addAll("Small (11px)", "Medium (13px)", "Large (15px)", "Extra Large (17px)");
+        ui_font_size.getItems().addAll("Off (Use CSS)", "Small (11px)", "Medium (13px)", "Large (15px)", "Extra Large (17px)");
         backup_frequency.getItems().addAll("Daily", "Weekly", "Monthly");
         scheduler_frequency.getItems().addAll("Once", "Twice", "Thrice");
     }
@@ -104,7 +104,7 @@ public class SettingsController {
     private void loadSettings() {
         // General Settings - using FXML IDs as config_key
         language.setValue(configService.getValue("general", "language", "English"));
-        ui_font_size.setValue(configService.getValue("general", "ui_font_size", "Medium (13px)"));
+        ui_font_size.setValue(configService.getValue("general", "ui_font_size", "Off (Use CSS)"));
         notify_email_activity.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_email_activity", "true")));
         notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
         notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));

@@ -87,7 +87,7 @@ public class DashboardController {
         
         allDeadlines = upcomingTheses.stream()
             .map(t -> new DeadlineItem(
-                "TH" + String.format("%03d", t.getId()),
+                String.valueOf(t.getId()),
                 t.getTitle(),
                 t.getEndDate()
             ))
@@ -102,7 +102,7 @@ public class DashboardController {
         if (allDeadlines.isEmpty()) {
             // Show empty state message
             Label emptyLabel = new Label("No upcoming deadlines");
-            emptyLabel.setStyle("-fx-text-fill: #888; -fx-font-style: italic; -fx-padding: 20px;");
+            emptyLabel.setStyle("-fx-text-fill: #9ca3af; -fx-font-style: italic; -fx-padding: 20px; -fx-background-color: transparent;");
             deadlinesList.getChildren().add(emptyLabel);
             showMoreDeadlinesBtn.setVisible(false);
             return;
@@ -183,7 +183,7 @@ public class DashboardController {
         
         allOverdue = overdueTheses.stream()
             .map(t -> new DeadlineItem(
-                "TH" + String.format("%03d", t.getId()),
+                String.valueOf(t.getId()),
                 t.getTitle(),
                 t.getEndDate()
             ))
@@ -198,7 +198,7 @@ public class DashboardController {
         if (allOverdue.isEmpty()) {
             // Show empty state message
             Label emptyLabel = new Label("No overdue theses 🎉");
-            emptyLabel.setStyle("-fx-text-fill: #27ae60; -fx-font-style: italic; -fx-padding: 20px;");
+            emptyLabel.setStyle("-fx-text-fill: #9ca3af; -fx-font-style: italic; -fx-padding: 20px; -fx-background-color: transparent;");
             overdueList.getChildren().add(emptyLabel);
             showMoreOverdueBtn.setVisible(false);
             return;
