@@ -59,6 +59,7 @@
          </Button>
       </HBox>
       
+      <Region HBox.hgrow="ALWAYS" />
 
    </HBox>
    

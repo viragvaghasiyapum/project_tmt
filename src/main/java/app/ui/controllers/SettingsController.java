@@ -19,6 +19,8 @@ import java.time.format.DateTimeFormatter;
 
 public class SettingsController {
     
+    private static SettingsController instance;
+    
     private ConfigService configService;
     private UserService userService;
     private AppUser currentUser;
@@ -76,6 +78,7 @@ public class SettingsController {
     
     @FXML
     public void initialize() {
+        instance = this;
         configService = new ConfigService();
         userService = new UserService();
         setupSpinners();
@@ -86,6 +89,10 @@ public class SettingsController {
         // Start schedulers
         BackupSchedulerService.getInstance().startScheduler();
         app.services.EmailSchedulerService.getInstance().startScheduler();
+    }
+    
+    public static SettingsController getInstance() {
+        return instance;
     }
     
     private void setupSpinners() {
@@ -146,6 +153,15 @@ public class SettingsController {
         notify_thesis_deadline.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_deadline", "true")));
         notify_thesis_registration.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_registration", "true")));
         notify_thesis_submission_received.setSelected(Boolean.parseBoolean(configService.getValue("email_and_templates", "notify_thesis_submission_received", "true")));
+    }
+    
+    /**
+     * Public method to reload settings from cache
+     * Called when settings page is selected to ensure fresh data
+     */
+    public void reloadSettings() {
+        loadSettings();
+        loadCurrentUserData();
     }
     
     private void loadCurrentUserData() {
@@ -715,12 +731,15 @@ public class SettingsController {
             return;
         }
         
+        // Use verifiedUser which has the ID from database
+        Long userId = verifiedUser.getId();
+        
         boolean success = true;
         StringBuilder message = new StringBuilder("Successfully updated:\n");
         
         // Update username if changed
         if (usernameChanged) {
-            success = userService.updateUsername(currentUser.getId(), newUsername);
+            success = userService.updateUsername(userId, newUsername);
             if (success) {
                 currentUser.setUsername(newUsername);
                 message.append("- Username\n");
@@ -733,7 +752,7 @@ public class SettingsController {
         
         // Update email if changed
         if (emailChanged) {
-            success = userService.updateEmail(currentUser.getId(), newEmail);
+            success = userService.updateEmail(userId, newEmail);
             if (success) {
                 currentUser.setEmail(newEmail);
                 message.append("- Email address\n");

@@ -190,22 +190,8 @@
    
    <!-- Main Table with ScrollPane for sticky column -->
    <VBox VBox.vgrow="ALWAYS" styleClass="table-container">
-      <HBox VBox.vgrow="ALWAYS">
-         <!-- Sticky Checkbox Column -->
-         <VBox styleClass="sticky-column" prefWidth="50.0">
-            <!-- Sticky Header -->
-            <HBox alignment="CENTER" prefHeight="40.0" styleClass="sticky-header">
-               <CheckBox fx:id="selectAllCheckbox" onAction="#toggleSelectAll" />
-            </HBox>
-            
-            <!-- Sticky Column Content -->
-            <ScrollPane fx:id="stickyScrollPane" fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="NEVER">
-               <VBox fx:id="checkboxColumn" spacing="0.0" />
-            </ScrollPane>
-         </VBox>
-         
-         <!-- Main Table -->
-         <TableView fx:id="tableView" VBox.vgrow="ALWAYS" HBox.hgrow="ALWAYS" styleClass="main-table">
+      <!-- Main Table -->
+      <TableView fx:id="tableView" VBox.vgrow="ALWAYS" styleClass="main-table">
             <columns>
                <TableColumn fx:id="colCheckbox" prefWidth="50.0" text="" sortable="false" resizable="false" />
                <TableColumn fx:id="colThesisId" prefWidth="80.0" text="ID" />
@@ -233,7 +219,6 @@
                <TableColumn fx:id="colActions" prefWidth="120.0" text="Actions" />
             </columns>
          </TableView>
-      </HBox>
    </VBox>
    
    <!-- Pagination Controls -->

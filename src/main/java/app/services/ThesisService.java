@@ -624,7 +624,6 @@ public class ThesisService {
             
             String hql = """
                 FROM Thesis t 
-                LEFT JOIN FETCH t.student
                 WHERE t.endDate IS NOT NULL 
                   AND t.submittedDate IS NULL
                   AND t.endDate >= :today
@@ -635,6 +634,7 @@ public class ThesisService {
             return session.createQuery(hql, Thesis.class)
                     .setParameter("today", today)
                     .setParameter("endDate", endDate)
+                    .setMaxResults(4)
                     .setReadOnly(true)
                     .getResultList();
         } catch (Exception e) {
@@ -649,7 +649,6 @@ public class ThesisService {
             
             String hql = """
                 FROM Thesis t 
-                LEFT JOIN FETCH t.student
                 WHERE t.endDate IS NOT NULL 
                   AND t.submittedDate IS NULL
                   AND t.endDate < :today
@@ -658,6 +657,7 @@ public class ThesisService {
             
             return session.createQuery(hql, Thesis.class)
                     .setParameter("today", today)
+                    .setMaxResults(4)
                     .setReadOnly(true)
                     .getResultList();
         } catch (Exception e) {

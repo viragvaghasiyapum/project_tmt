@@ -253,6 +253,10 @@ public class MainController {
             if (settingsContent != null) {
                 settingsContent.setVisible(true);
                 settingsContent.setManaged(true);
+                // Reload settings from cache when settings page is selected
+                if (SettingsController.getInstance() != null) {
+                    SettingsController.getInstance().reloadSettings();
+                }
             }
         }
         

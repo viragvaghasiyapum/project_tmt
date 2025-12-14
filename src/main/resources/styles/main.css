@@ -463,6 +463,61 @@
     -fx-font-weight: 400;
 }
 
+.tile-arrow-icon {
+    -fx-text-fill: #000000;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-background-color: transparent;
+    -fx-border-color: #000000;
+    -fx-border-width: 0.9px;
+    -fx-border-radius: 50%;
+    -fx-background-radius: 50%;
+    -fx-padding: 0;
+    -fx-min-width: 34px;
+    -fx-min-height: 34px;
+    -fx-max-width: 34px;
+    -fx-max-height: 34px;
+    -fx-alignment: center;
+    -fx-content-display: center;
+    -fx-text-alignment: center;
+    -fx-cursor: hand;
+}
+
+.tile-arrow-icon:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.05);
+    -fx-text-fill: #000000;
+    -fx-border-color: #000000;
+}
+
+.tile-arrow-icon-filled {
+    -fx-background-color: #4c57d8 !important;
+    -fx-text-fill: white !important;
+    -fx-border-color: #4c57d8 !important;
+}
+
+.tile-arrow-icon-filled:hover {
+    -fx-background-color: #3d48c9 !important;
+    -fx-border-color: #3d48c9 !important;
+}
+
+/* Filled state for overdue tile when it has data */
+.tile-overdue-filled {
+    -fx-background-color: #4c57d8 !important;
+}
+
+.tile-overdue-filled .tile-title {
+    -fx-text-fill: white !important;
+}
+
+.tile-overdue-filled .tile-arrow-icon {
+    -fx-text-fill: white !important;
+    -fx-border-color: white !important;
+}
+
+.tile-overdue-filled .tile-arrow-icon:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
 .tile-scroll {
     -fx-background-color: transparent;
     -fx-border-color: transparent;

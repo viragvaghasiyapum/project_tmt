@@ -229,8 +229,10 @@ public class UserService {
     
     // Update email
     public boolean updateEmail(Long userId, String newEmail) {
+        Session session = null;
         Transaction transaction = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try {
+            session = HibernateUtil.getSessionFactory().openSession();
             // Check if email already exists for another user
             Long count = session.createQuery(
                 "SELECT COUNT(u) FROM AppUser u WHERE u.email = :email AND u.id != :userId", Long.class)
@@ -254,11 +256,19 @@ public class UserService {
             return false;
         } catch (Exception e) {
             if (transaction != null) {
-                transaction.rollback();
+                try {
+                    transaction.rollback();
+                } catch (Exception rollbackEx) {
+                    System.err.println("Error during rollback: " + rollbackEx.getMessage());
+                }
             }
             System.err.println("Error updating email: " + e.getMessage());
             e.printStackTrace();
             return false;
+        } finally {
+            if (session != null) {
+                session.close();
+            }
         }
     }
     

@@ -233,6 +233,8 @@
                   <Image url="@/icons/deadline.png" />
                </ImageView>
                <Label styleClass="tile-title" text="Deadline" />
+               <Region HBox.hgrow="ALWAYS" />
+               <Label fx:id="deadlineArrowIcon" text="↗" styleClass="tile-arrow-icon" />
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
@@ -243,8 +245,6 @@
                   <!-- Deadline items will be added programmatically -->
                </VBox>
             </ScrollPane>
-            <Button fx:id="showMoreDeadlinesBtn" mnemonicParsing="false" onAction="#showMoreDeadlines" 
-                    styleClass="show-more-btn" text="Show more..." visible="false" VBox.vgrow="NEVER" />
          </VBox>
          
          <!-- RIGHT COLUMN - ROW 2: Overdue Theses -->
@@ -258,6 +258,8 @@
                   <Image url="@/icons/overdue.png" />
                </ImageView>
                <Label styleClass="tile-title" text="Overdue" />
+               <Region HBox.hgrow="ALWAYS" />
+               <Label fx:id="overdueArrowIcon" text="↗" styleClass="tile-arrow-icon" />
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
@@ -268,8 +270,6 @@
                   <!-- Overdue items will be added programmatically -->
                </VBox>
             </ScrollPane>
-            <Button fx:id="showMoreOverdueBtn" mnemonicParsing="false" onAction="#showMoreOverdue" 
-                    styleClass="show-more-btn" text="Show more..." visible="false" VBox.vgrow="NEVER" />
          </VBox>
          
       </VBox>

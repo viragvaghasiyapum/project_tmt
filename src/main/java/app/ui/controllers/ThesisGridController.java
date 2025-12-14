@@ -72,11 +72,6 @@ public class ThesisGridController {
     @FXML private HBox activeFiltersBox;
     @FXML private Button clearAllFiltersBtn;
     
-    // Sticky Column
-    @FXML private VBox checkboxColumn;
-    @FXML private CheckBox selectAllCheckbox;
-    @FXML private ScrollPane stickyScrollPane;
-    
     // Table
     @FXML private TableView<Thesis> tableView;
     @FXML private TableColumn<Thesis, Void> colCheckbox;
@@ -164,8 +159,11 @@ public class ThesisGridController {
         setupSearch();
         setupPagination();
         setupColumnVisibility();
-        setupStickyColumn();
         setupKeyboardShortcuts();
+        // Clear all checkboxes on initial load (ensure map is initialized first)
+        if (rowCheckBoxes != null) {
+            rowCheckBoxes.clear();
+        }
         loadData();
         updateDisplay();
         
@@ -1041,16 +1039,6 @@ public class ThesisGridController {
         return null; // Default (no sort)
     }
     
-    private void setupStickyColumn() {
-        // Hide the old sticky column since we're using table column checkboxes
-        checkboxColumn.setVisible(false);
-        checkboxColumn.setManaged(false);
-        selectAllCheckbox.setVisible(false);
-        selectAllCheckbox.setManaged(false);
-        stickyScrollPane.setVisible(false);
-        stickyScrollPane.setManaged(false);
-    }
-    
     private ScrollBar getTableViewScrollBar(TableView<?> tableView, String orientation) {
         Set<Node> scrollBars = tableView.lookupAll(".scroll-bar");
         for (Node node : scrollBars) {
@@ -1115,7 +1103,6 @@ public class ThesisGridController {
     
     private void updateDisplay() {
         updatePagination();
-        updateStickyColumn();
         updateBulkActionsState();
         updateLabels();
         updateActiveFiltersDisplay();
@@ -1164,23 +1151,6 @@ public class ThesisGridController {
             pageBtn.setOnAction(e -> goToPage(pageIndex));
             pageNumbersContainer.getChildren().add(pageBtn);
         }
-    }
-    
-    private void updateStickyColumn() {
-        checkboxColumn.getChildren().clear();
-        rowCheckBoxes.clear();
-        
-        for (Thesis record : currentPageData) {
-            CheckBox checkBox = new CheckBox();
-            checkBox.getStyleClass().add("grid-checkbox");
-            checkBox.setPadding(new Insets(12, 0, 12, 0));
-            checkBox.setOnAction(e -> updateSelectionState());
-            
-            rowCheckBoxes.put(record, checkBox);
-            checkboxColumn.getChildren().add(checkBox);
-        }
-        
-        updateSelectAllState();
     }
     
     private void updateBulkActionsState() {
@@ -2260,39 +2230,6 @@ public class ThesisGridController {
         });
     }
     
-    @FXML private void toggleSelectAll() {
-        boolean selectAll = selectAllCheckbox.isSelected();
-        rowCheckBoxes.values().forEach(cb -> cb.setSelected(selectAll));
-        updateSelectionState();
-    }
-    
-    private void updateSelectAllState() {
-        if (rowCheckBoxes.isEmpty()) {
-            selectAllCheckbox.setSelected(false);
-            selectAllCheckbox.setIndeterminate(false);
-            return;
-        }
-        
-        long selectedCount = rowCheckBoxes.values().stream().mapToLong(cb -> cb.isSelected() ? 1 : 0).sum();
-        
-        if (selectedCount == 0) {
-            selectAllCheckbox.setSelected(false);
-            selectAllCheckbox.setIndeterminate(false);
-        } else if (selectedCount == rowCheckBoxes.size()) {
-            selectAllCheckbox.setSelected(true);
-            selectAllCheckbox.setIndeterminate(false);
-        } else {
-            selectAllCheckbox.setSelected(false);
-            selectAllCheckbox.setIndeterminate(true);
-        }
-    }
-    
-    private void updateSelectionState() {
-        updateSelectAllState();
-        updateBulkActionsState();
-        updateLabels();
-    }
-    
     // Pagination Events
     @FXML private void goToFirstPage() { goToPage(0); }
     @FXML private void goToPreviousPage() { goToPage(Math.max(0, currentPage - 1)); }
@@ -2325,7 +2262,6 @@ public class ThesisGridController {
                     
                     // Reload current page
                     rowCheckBoxes.clear();
-                    selectAllCheckbox.setSelected(false);
                     loadData();
                     updateDisplay();
                 }

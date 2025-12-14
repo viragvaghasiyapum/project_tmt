@@ -30,9 +30,9 @@ public class DashboardController {
     @FXML private Label inProgressCount;
     @FXML private Label inReviewCount;
     @FXML private VBox deadlinesList;
-    @FXML private Button showMoreDeadlinesBtn;
+    @FXML private Label deadlineArrowIcon;
     @FXML private VBox overdueList;
-    @FXML private Button showMoreOverdueBtn;
+    @FXML private Label overdueArrowIcon;
     @FXML private Label nextExecutionLabel;
     @FXML private Label pendingRegistrationCount;
     @FXML private Label pendingSubmissionCount;
@@ -40,9 +40,7 @@ public class DashboardController {
     
     private List<DeadlineItem> allDeadlines;
     private List<DeadlineItem> allOverdue;
-    private boolean showingAllDeadlines = false;
-    private boolean showingAllOverdue = false;
-    private final int MAX_VISIBLE_ITEMS = 5;
+    private final int MAX_VISIBLE_ITEMS = 3;
     private ThesisService thesisService;
     private EmailSchedulerService schedulerService;
     private CsvImportExportService csvService;
@@ -104,19 +102,27 @@ public class DashboardController {
             Label emptyLabel = new Label("No upcoming deadlines");
             emptyLabel.setStyle("-fx-text-fill: #9ca3af; -fx-font-style: italic; -fx-padding: 20px; -fx-background-color: transparent;");
             deadlinesList.getChildren().add(emptyLabel);
-            showMoreDeadlinesBtn.setVisible(false);
+            // Remove filled class from arrow when empty
+            if (deadlineArrowIcon != null) {
+                deadlineArrowIcon.getStyleClass().remove("tile-arrow-icon-filled");
+            }
             return;
         }
         
-        int itemsToShow = showingAllDeadlines ? allDeadlines.size() : Math.min(MAX_VISIBLE_ITEMS, allDeadlines.size());
-        
-        for (int i = 0; i < itemsToShow; i++) {
-            deadlinesList.getChildren().add(createDeadlineItem(allDeadlines.get(i)));
+        // Add filled class to arrow only when there's overflow (more items than MAX_VISIBLE_ITEMS)
+        boolean hasOverflow = allDeadlines.size() > MAX_VISIBLE_ITEMS;
+        if (deadlineArrowIcon != null) {
+            if (hasOverflow && !deadlineArrowIcon.getStyleClass().contains("tile-arrow-icon-filled")) {
+                deadlineArrowIcon.getStyleClass().add("tile-arrow-icon-filled");
+            } else if (!hasOverflow) {
+                deadlineArrowIcon.getStyleClass().remove("tile-arrow-icon-filled");
+            }
         }
         
-        // Show/hide the "Show more" button
-        showMoreDeadlinesBtn.setVisible(allDeadlines.size() > MAX_VISIBLE_ITEMS);
-        showMoreDeadlinesBtn.setText(showingAllDeadlines ? "Show less..." : "Show more...");
+        // Show all deadline items
+        for (DeadlineItem deadline : allDeadlines) {
+            deadlinesList.getChildren().add(createDeadlineItem(deadline));
+        }
     }
     
     private HBox createDeadlineItem(DeadlineItem deadline) {
@@ -165,18 +171,6 @@ public class DashboardController {
         loadSchedulerInfo();
     }
     
-    @FXML
-    private void showMoreDeadlines() {
-        showingAllDeadlines = !showingAllDeadlines;
-        updateDeadlinesDisplay();
-    }
-    
-    @FXML
-    private void showMoreOverdue() {
-        showingAllOverdue = !showingAllOverdue;
-        updateOverdueDisplay();
-    }
-    
     private void populateOverdue() {
         // Get overdue theses
         List<Thesis> overdueTheses = thesisService.getOverdueTheses();
@@ -200,19 +194,27 @@ public class DashboardController {
             Label emptyLabel = new Label("No overdue theses 🎉");
             emptyLabel.setStyle("-fx-text-fill: #9ca3af; -fx-font-style: italic; -fx-padding: 20px; -fx-background-color: transparent;");
             overdueList.getChildren().add(emptyLabel);
-            showMoreOverdueBtn.setVisible(false);
+            // Remove filled class from arrow when empty
+            if (overdueArrowIcon != null) {
+                overdueArrowIcon.getStyleClass().remove("tile-arrow-icon-filled");
+            }
             return;
         }
         
-        int itemsToShow = showingAllOverdue ? allOverdue.size() : Math.min(MAX_VISIBLE_ITEMS, allOverdue.size());
-        
-        for (int i = 0; i < itemsToShow; i++) {
-            overdueList.getChildren().add(createOverdueItem(allOverdue.get(i)));
+        // Add filled class to arrow only when there's overflow (more items than MAX_VISIBLE_ITEMS)
+        boolean hasOverflow = allOverdue.size() > MAX_VISIBLE_ITEMS;
+        if (overdueArrowIcon != null) {
+            if (hasOverflow && !overdueArrowIcon.getStyleClass().contains("tile-arrow-icon-filled")) {
+                overdueArrowIcon.getStyleClass().add("tile-arrow-icon-filled");
+            } else if (!hasOverflow) {
+                overdueArrowIcon.getStyleClass().remove("tile-arrow-icon-filled");
+            }
         }
         
-        // Show/hide the "Show more" button
-        showMoreOverdueBtn.setVisible(allOverdue.size() > MAX_VISIBLE_ITEMS);
-        showMoreOverdueBtn.setText(showingAllOverdue ? "Show less..." : "Show more...");
+        // Show all overdue items
+        for (DeadlineItem item : allOverdue) {
+            overdueList.getChildren().add(createOverdueItem(item));
+        }
     }
     
     private HBox createOverdueItem(DeadlineItem item) {
