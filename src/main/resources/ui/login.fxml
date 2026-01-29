@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.Text?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+
+<StackPane xmlns="http://javafx.com/javafx"
+           xmlns:fx="http://javafx.com/fxml"
+           fx:controller="app.ui.controllers.LoginController"
+           styleClass="login-root">
+    
+    <VBox alignment="CENTER" spacing="30" styleClass="login-container">
+        <padding>
+            <Insets top="50" bottom="50" left="50" right="50"/>
+        </padding>
+        
+        <!-- Logo/Title Section -->
+        <VBox alignment="CENTER" spacing="10" styleClass="login-header">
+            <ImageView fitHeight="80" preserveRatio="true">
+                <image>
+                    <javafx.scene.image.Image url="@/icons/philipps-blue.png" />
+                </image>
+            </ImageView>
+            <Text text="TMT" styleClass="app-logo"/>
+            <Text text="Thesis Management Tool" styleClass="app-subtitle"/>
+            <Separator prefWidth="300"/>
+        </VBox>
+        
+        <!-- Login Form -->
+        <VBox spacing="20" styleClass="login-form">
+            <VBox spacing="8">
+                <Label text="Username" styleClass="form-label"/>
+                <TextField fx:id="usernameField" 
+                          promptText="Enter your username"
+                          styleClass="form-input"
+                          onAction="#handleLogin"/>
+            </VBox>
+            
+            <VBox spacing="8">
+                <Label text="Password" styleClass="form-label"/>
+                <PasswordField fx:id="passwordField" 
+                              promptText="Enter your password"
+                              styleClass="form-input"
+                              onAction="#handleLogin"/>
+            </VBox>
+            
+            <!-- Error Message -->
+            <Label fx:id="errorLabel" 
+                   text="" 
+                   styleClass="error-message"
+                   visible="false"
+                   managed="false"/>
+            
+            <!-- Remember Me & Forgot Password -->
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <CheckBox fx:id="rememberMeCheckbox" 
+                         text="Remember me"
+                         styleClass="remember-checkbox"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Hyperlink text="Forgot password?" 
+                          styleClass="forgot-link"
+                          onAction="#handleForgotPassword"/>
+            </HBox>
+            
+            <!-- Login Button -->
+            <Button fx:id="loginButton"
+                    text="Login"
+                    styleClass="login-button"
+                    onAction="#handleLogin"
+                    defaultButton="true"
+                    maxWidth="Infinity"/>
+        </VBox>
+    </VBox>
+    
+    <!-- Loading Indicator (hidden by default) -->
+    <StackPane fx:id="loadingPane" 
+               visible="false" 
+               styleClass="loading-overlay">
+        <VBox alignment="CENTER" spacing="15" styleClass="loading-box">
+            <ProgressIndicator/>
+            <Label text="Logging in..." styleClass="loading-text"/>
+        </VBox>
+    </StackPane>
+</StackPane>
