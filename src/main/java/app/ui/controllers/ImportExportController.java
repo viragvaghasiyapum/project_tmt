@@ -237,25 +237,25 @@ public class ImportExportController {
                         String status;
                         if (result.getTotalReported() > 0 && result.getReportFilePath() != null) {
                             // Report mode - show report file information
-                            details = String.format("Report Generated: %d duplicates found, %d new records imported. Report: %s",
-                                result.getTotalReported(), result.getTotalImported(), 
+                            details = i18n.getString("importexport.notify.import.report",
+                                result.getTotalReported(), result.getTotalImported(),
                                 new File(result.getReportFilePath()).getName());
                             status = result.hasErrors() ? "exception" : "successful";
                         } else if (result.getTotalReported() > 0) {
                             // Report mode without file
-                            details = String.format("Imported: %d, Updated: %d, Skipped: %d, Reported: %d, Errors: %d",
-                                result.getTotalImported(), result.getTotalUpdated(), 
+                            details = i18n.getString("importexport.notify.import.stats.report",
+                                result.getTotalImported(), result.getTotalUpdated(),
                                 result.getTotalSkipped(), result.getTotalReported(), result.getTotalErrors());
                             status = result.hasErrors() ? "exception" : "successful";
                         } else {
                             // Normal import/update mode
-                            details = String.format("Imported: %d, Updated: %d, Skipped: %d, Errors: %d",
-                                result.getTotalImported(), result.getTotalUpdated(), 
+                            details = i18n.getString("importexport.notify.import.stats",
+                                result.getTotalImported(), result.getTotalUpdated(),
                                 result.getTotalSkipped(), result.getTotalErrors());
                             status = result.hasErrors() ? "exception" : "successful";
                         }
                         app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                            "Import", status, details);
+                            i18n.getString("importexport.operation.import"), status, details);
                         
                         // Refresh thesis grid to show imported data (student grid no longer exists)
                         ThesisGridController thesisController = ThesisGridController.getInstance();
@@ -266,11 +266,12 @@ public class ImportExportController {
                 } catch (IOException e) {
                     Platform.runLater(() -> {
                         hideProgressDialog();
-                        logArea.appendText("Import failed: " + e.getMessage() + "\n");
-                        statusLabel.setText("Import failed");
+                        logArea.appendText(i18n.getString("importexport.log.import.failed", e.getMessage()) + "\n");
+                        statusLabel.setText(i18n.getString("importexport.status.import.failed"));
                         progressBar.setVisible(false);
                         app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                            "Import", "failed", "Import failed: " + e.getMessage());
+                            i18n.getString("importexport.operation.import"), "failed",
+                            i18n.getString("importexport.log.import.failed", e.getMessage()));
                     });
                 }
             }).start();

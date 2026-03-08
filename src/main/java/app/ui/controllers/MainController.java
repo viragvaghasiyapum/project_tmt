@@ -511,12 +511,13 @@ public class MainController {
             LogManager.logSystemError("Unexpected error", e);
             
             Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Save Error");
-            alert.setHeaderText("Failed to Save Thesis");
-            alert.setContentText("Error: " + e.getMessage());
+            alert.setTitle(i18n.getString("main.scan.save.error.title"));
+            alert.setHeaderText(i18n.getString("main.scan.save.error.header"));
+            alert.setContentText(i18n.getString("main.scan.save.error.content", e.getMessage()));
+            alert.setResizable(true);
             alert.showAndWait();
             
-            statusLabel.setText("Error saving thesis");
+            statusLabel.setText(i18n.getString("main.scan.save.error.status"));
         }
     }
     
@@ -569,9 +570,10 @@ public class MainController {
         
         if (errors.length() > 0) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Validation Error");
-            alert.setHeaderText("Missing Required Fields");
-            alert.setContentText("The following fields are required:\n\n" + errors.toString());
+            alert.setTitle(i18n.getString("dialog.scan.validation.title"));
+            alert.setHeaderText(i18n.getString("main.scan.validation.header"));
+            alert.setContentText(i18n.getString("main.scan.validation.content", errors.toString()));
+            alert.setResizable(true);
             alert.showAndWait();
             return false;
         }

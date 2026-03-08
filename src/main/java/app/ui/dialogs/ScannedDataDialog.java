@@ -506,6 +506,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
                 alert.setTitle(i18n.getString("dialog.scan.validation.title"));
                 alert.setHeaderText(i18n.getString("dialog.scan.validation.header"));
                 alert.setContentText(i18n.getString("dialog.scan.validation.message") + "\n\n" + validationError);
+                alert.setResizable(true);
                 alert.showAndWait();
                 return null;
             }
