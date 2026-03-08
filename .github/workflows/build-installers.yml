@@ -116,14 +116,19 @@ jobs:
             Move-Item $extracted.FullName "build-tools\javafx-jmods-windows"
           }
 
-      - name: Install WiX Toolset (needed by jpackage for .exe)
+      - name: Ensure WiX Toolset is on PATH (needed by jpackage for .exe)
         shell: pwsh
         run: |
-          choco install wixtoolset --version=3.14.1 -y
-          # Make WiX binaries available on PATH for this step's duration
-          $wixPath = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
-          if (Test-Path $wixPath) {
-            echo "$wixPath" | Out-File -Append -FilePath $env:GITHUB_PATH
+          # The GitHub Windows runner ships WiX pre-installed; just find and expose it.
+          $wixDir = Get-ChildItem "C:\Program Files (x86)" -Filter "WiX Toolset*" -Directory -ErrorAction SilentlyContinue |
+                    Sort-Object Name -Descending | Select-Object -First 1
+          if ($wixDir) {
+            $binPath = Join-Path $wixDir.FullName "bin"
+            echo "Found WiX at: $binPath"
+            echo "$binPath" | Out-File -Append -FilePath $env:GITHUB_PATH
+          } else {
+            # Fallback: install latest available version
+            choco install wixtoolset -y --no-progress
           }
 
       - name: Build fat JAR
