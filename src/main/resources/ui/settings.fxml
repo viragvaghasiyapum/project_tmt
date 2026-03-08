@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="app.ui.controllers.SettingsController"
+            styleClass="settings-container">
+    
+    <!-- Top: Header -->
+    <top>
+        <VBox styleClass="settings-header">
+            <HBox alignment="CENTER_LEFT" spacing="15">
+                <Label text="%settings.title" styleClass="settings-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="save" text="%settings.button.save" styleClass="save-settings-btn" onAction="#handleSave">
+                   <graphic>
+                      <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                         <Image url="@/icons/save.png" />
+                      </ImageView>
+                   </graphic>
+                </Button>
+                <Button fx:id="reset" text="%settings.button.reset" styleClass="reset-settings-btn" onAction="#handleReset">
+                   <graphic>
+                      <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
+                         <Image url="@/icons/restore.png" />
+                      </ImageView>
+                   </graphic>
+                </Button>
+                <padding>
+                    <Insets top="20" bottom="20" left="20" right="20"/>
+                </padding>
+            </HBox>
+            <Separator/>
+        </VBox>
+    </top>
+    
+    <!-- Center: Tab Pane -->
+    <center>
+        <TabPane fx:id="settings_tabs" tabClosingPolicy="UNAVAILABLE" styleClass="settings-tab-pane">
+            
+            <!-- General Settings Tab -->
+            <Tab fx:id="general" text="%settings.tab.general" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Application Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.section.appsettings" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.general.language.label" minWidth="200"/>
+                                <ComboBox fx:id="language" prefWidth="200">
+                                </ComboBox>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.general.fontsize.label" minWidth="200"/>
+                                <ComboBox fx:id="ui_font_size" prefWidth="200">
+                                </ComboBox>
+                                <Label text="%settings.general.fontsize.help" styleClass="help-text"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Notifications -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.section.notifications" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notify_backup" text="%settings.general.notify.backup"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="notify_export_import" text="%settings.general.notify.importexport"/>
+                            </HBox>
+                        </VBox>
+
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.section.reminders" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.general.reminder.label" minWidth="250"/>
+                                <Spinner fx:id="deadline_reminder_days" prefWidth="150" editable="true"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- Backup Settings Tab -->
+            <Tab fx:id="backup" text="%settings.tab.backup" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Backup Settings -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.backup.section.automated" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="auto_backup" text="%settings.backup.auto.enable"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.backup.frequency.label" minWidth="250"/>
+                                <ComboBox fx:id="backup_frequency" prefWidth="200">
+                                </ComboBox>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.backup.time.label" minWidth="250"/>
+                                <TextField fx:id="backup_time" promptText="%settings.backup.time.prompt" prefWidth="150"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.backup.location.label" minWidth="250"/>
+                                <TextField fx:id="backup_location" prefWidth="300"/>
+                                <Button text="%settings.backup.browse" onAction="#handleBrowseBackupLocation"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.backup.retention.label" minWidth="250"/>
+                                <Spinner fx:id="backup_retention" prefWidth="150" editable="true"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.backup.manual.label" minWidth="250"/>
+                                <Button text="%settings.backup.manual.button" onAction="#handleManualBackup" styleClass="settings-utility-btn"/>
+                                <Label text="%settings.backup.manual.help" styleClass="help-text"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- Templates & Notifications Tab -->
+            <Tab fx:id="email_and_templates" text="%settings.tab.email" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Variable Reference -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.email.variables.title" styleClass="section-title"/>
+                            <Separator/>
+                            <Label text="%settings.email.variables.description" styleClass="help-text"/>
+                            <VBox spacing="5" styleClass="variables-list">
+                                <Label text="%settings.email.variable.studentname" styleClass="variable-item"/>
+                                <Label text="%settings.email.variable.studentid" styleClass="variable-item"/>
+                                <Label text="%settings.email.variable.thesistitle" styleClass="variable-item"/>
+                                <Label text="%settings.email.variable.supervisorname" styleClass="variable-item"/>
+                                <Label text="%settings.email.variable.deadline" styleClass="variable-item"/>
+                            </VBox>
+                        </VBox>
+                        
+                        <!-- Email Message Templates -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.email.templates.title" styleClass="section-title"/>
+                            <Separator/>
+                            <Label text="%settings.email.templates.description" styleClass="help-text"/>
+                            
+                            <VBox spacing="10">
+                                <Label text="%settings.email.template.reminder" styleClass="subsection-label"/>
+                                <TextArea fx:id="thesis_reminder_template" prefRowCount="4" wrapText="true" 
+                                         promptText="%settings.email.template.reminder.prompt"/>
+                            </VBox>
+
+                             <VBox spacing="5" styleClass="setting-row">
+                                <Label text="%settings.email.template.registration" styleClass="template-label"/>
+                                <TextArea fx:id="registration_confirmation_template" prefRowCount="6" wrapText="true" 
+                                         promptText="%settings.email.template.registration.prompt"/>
+                            </VBox>
+                            
+                            <VBox spacing="5" styleClass="setting-row">
+                                <Label text="%settings.email.template.submission" styleClass="template-label"/>
+                                <TextArea fx:id="submission_received_template" prefRowCount="6" wrapText="true" 
+                                         promptText="%settings.email.template.submission.prompt"/>
+                            </VBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- User Account Tab -->
+            <Tab fx:id="user_account" text="%settings.tab.account" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <!-- Account Information -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.account.section.info" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.account.username" minWidth="200"/>
+                                <TextField fx:id="username" prefWidth="300" 
+                                          promptText="%settings.account.username.prompt"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.account.email" minWidth="200"/>
+                                <TextField fx:id="email" prefWidth="300" 
+                                          promptText="%settings.account.email.prompt"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.account.confirm.password" minWidth="200"/>
+                                <PasswordField fx:id="account_update_password" prefWidth="300" 
+                                              promptText="%settings.account.confirm.password.prompt"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Region minWidth="200"/>
+                                <Button text="%settings.account.button.update" onAction="#handleUpdateAccount" 
+                                       styleClass="settings-action-btn" prefWidth="250"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Change Password -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.account.section.password" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.account.password.current" minWidth="200"/>
+                                <PasswordField fx:id="current_password" prefWidth="300" 
+                                              promptText="%settings.account.password.current.prompt"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.account.password.new" minWidth="200"/>
+                                <PasswordField fx:id="new_password" prefWidth="300" 
+                                              promptText="%settings.account.password.new.prompt"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.account.password.confirm" minWidth="200"/>
+                                <PasswordField fx:id="confirm_new_password" prefWidth="300" 
+                                              promptText="%settings.account.password.confirm.prompt"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Region minWidth="200"/>
+                                <Button text="%settings.account.button.updatepwd" onAction="#handleChangePassword" 
+                                       styleClass="settings-action-btn" prefWidth="200"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+            <!-- Dropdown Values Tab -->
+            <Tab fx:id="form_dropdown_values" text="%settings.tab.dropdowns" styleClass="settings-tab">
+                <ScrollPane fitToWidth="true" styleClass="settings-scroll-pane">
+                    <VBox spacing="20" styleClass="settings-content">
+                        <padding>
+                            <Insets top="20" bottom="20" left="20" right="20"/>
+                        </padding>
+                        
+                        <Label text="%settings.dropdown.description" styleClass="section-description"/>
+                        
+                        <!-- Thesis Dropdowns -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.dropdown.section.thesis" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.dropdown.examiners.label" minWidth="200"/>
+                                <Button fx:id="examiners_dropdown" text="%settings.dropdown.button.examiners" onAction="#manageExaminers" 
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.dropdown.reviewers.label" minWidth="200"/>
+                                <Button fx:id="reviewers_dropdown" text="%settings.dropdown.button.reviewers" onAction="#manageReviewers" 
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.dropdown.languages.label" minWidth="200"/>
+                                <Button fx:id="languages_dropdown" text="%settings.dropdown.button.languages" onAction="#manageLanguages" 
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
+                            </HBox>
+                        </VBox>
+                        
+                        <!-- Student Dropdowns -->
+                        <VBox spacing="10" styleClass="settings-section">
+                            <Label text="%settings.dropdown.section.student" styleClass="section-title"/>
+                            <Separator/>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.dropdown.degrees.label" minWidth="200"/>
+                                <Button fx:id="degrees_dropdown" text="%settings.dropdown.button.degrees" onAction="#manageDegrees" 
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
+                            </HBox>
+                            
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.dropdown.fieldsOfStudy.label" minWidth="200"/>
+                                <Button fx:id="fields_of_study_dropdown" text="%settings.dropdown.button.fieldsOfStudy" onAction="#manageFieldsOfStudy" 
+                                        styleClass="settings-manage-btn" prefWidth="200"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            
+        </TabPane>
+    </center>
+    
+</BorderPane>

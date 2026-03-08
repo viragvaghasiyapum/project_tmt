@@ -1,0 +1,192 @@
+name: Build Installers
+
+on:
+  push:
+    tags:
+      - 'v*'          # trigger on version tags like v1.0, v1.2.3
+  workflow_dispatch:  # allow manual trigger from GitHub UI
+
+jobs:
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Linux .deb  (built on ubuntu runner)
+  # ────────────────────────────────────────────────────────────────────────────
+  build-deb:
+    name: Build .deb (Linux)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Install fakeroot & dpkg-dev
+        run: sudo apt-get install -y fakeroot dpkg-dev
+
+      - name: Cache JavaFX JMODs (Linux)
+        uses: actions/cache@v4
+        with:
+          path: build-tools/javafx-jmods-linux
+          key: javafx-jmods-linux-21.0.1
+
+      - name: Download JavaFX JMODs (Linux)
+        run: |
+          if [ ! -d "build-tools/javafx-jmods-linux" ]; then
+            mkdir -p build-tools
+            curl -L -o /tmp/jmods-linux.zip \
+              "https://download2.gluonhq.com/openjfx/21.0.1/openjfx-21.0.1_linux-x64_bin-jmods.zip"
+            unzip -q /tmp/jmods-linux.zip -d /tmp/fx-jmods-extract
+            mv /tmp/fx-jmods-extract/$(ls /tmp/fx-jmods-extract) build-tools/javafx-jmods-linux
+          fi
+
+      - name: Build fat JAR
+        run: mvn clean package -Pfat-jar -DskipTests -q
+
+      - name: Run jpackage → .deb
+        run: |
+          mkdir -p build-tools/jpackage-input dist
+          cp target/thesis-management-tool-1.0-fat.jar build-tools/jpackage-input/app.jar
+
+          jpackage \
+            --type deb \
+            --name ThesisManagementTool \
+            --app-version 1.0 \
+            --description "Thesis Management Tool – Universität Marburg" \
+            --vendor "Uni Marburg" \
+            --input build-tools/jpackage-input \
+            --main-jar app.jar \
+            --main-class app.Main \
+            --module-path build-tools/javafx-jmods-linux \
+            --add-modules "javafx.controls,javafx.fxml,javafx.base,javafx.graphics,javafx.media,javafx.web,jdk.unsupported,java.sql,java.naming,java.management,java.desktop,java.net.http,java.xml,jdk.localedata,jdk.charsets,jdk.crypto.ec,jdk.zipfs" \
+            --java-options "--add-modules javafx.controls,javafx.fxml,javafx.base,javafx.graphics,javafx.media,javafx.web" \
+            --java-options "--add-opens java.base/java.lang=ALL-UNNAMED" \
+            --java-options "--add-opens java.base/java.util=ALL-UNNAMED" \
+            --java-options "--add-opens java.base/java.io=ALL-UNNAMED" \
+            --java-options "--add-opens java.base/java.math=ALL-UNNAMED" \
+            --java-options "--add-opens java.base/java.time=ALL-UNNAMED" \
+            --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" \
+            --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" \
+            --icon src/main/resources/icons/philipps-blue.png \
+            --linux-package-name thesis-management-tool \
+            --linux-app-category Education \
+            --linux-shortcut \
+            --dest dist
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux-deb
+          path: dist/*.deb
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Windows .exe  (built on windows runner – the ONLY way to get a real .exe)
+  # ────────────────────────────────────────────────────────────────────────────
+  build-exe:
+    name: Build .exe (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Cache JavaFX JMODs (Windows)
+        uses: actions/cache@v4
+        with:
+          path: build-tools/javafx-jmods-windows
+          key: javafx-jmods-windows-21.0.1
+
+      - name: Download JavaFX JMODs (Windows)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "build-tools\javafx-jmods-windows")) {
+            New-Item -ItemType Directory -Force build-tools | Out-Null
+            Invoke-WebRequest -Uri "https://download2.gluonhq.com/openjfx/21.0.1/openjfx-21.0.1_windows-x64_bin-jmods.zip" `
+              -OutFile "$env:TEMP\jmods-win.zip"
+            Expand-Archive "$env:TEMP\jmods-win.zip" -DestinationPath "$env:TEMP\fx-jmods-extract"
+            $extracted = Get-ChildItem "$env:TEMP\fx-jmods-extract" -Directory | Select-Object -First 1
+            Move-Item $extracted.FullName "build-tools\javafx-jmods-windows"
+          }
+
+      - name: Install WiX Toolset (needed by jpackage for .exe)
+        shell: pwsh
+        run: |
+          choco install wixtoolset --version=3.14.1 -y
+          # Make WiX binaries available on PATH for this step's duration
+          $wixPath = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
+          if (Test-Path $wixPath) {
+            echo "$wixPath" | Out-File -Append -FilePath $env:GITHUB_PATH
+          }
+
+      - name: Build fat JAR
+        run: mvn clean package -Pfat-jar -DskipTests -q
+
+      - name: Run jpackage → .exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build-tools\jpackage-input, dist | Out-Null
+          Copy-Item "target\thesis-management-tool-1.0-fat.jar" "build-tools\jpackage-input\app.jar"
+
+          & jpackage `
+            --type exe `
+            --name ThesisManagementTool `
+            --app-version 1.0 `
+            --description "Thesis Management Tool - Universitaet Marburg" `
+            --vendor "Uni Marburg" `
+            --input "build-tools\jpackage-input" `
+            --main-jar app.jar `
+            --main-class app.Main `
+            --module-path "build-tools\javafx-jmods-windows" `
+            --add-modules "javafx.controls,javafx.fxml,javafx.base,javafx.graphics,javafx.media,javafx.web,jdk.unsupported,java.sql,java.naming,java.management,java.desktop,java.net.http,java.xml,jdk.localedata,jdk.charsets,jdk.crypto.ec,jdk.zipfs" `
+            --java-options "--add-modules javafx.controls,javafx.fxml,javafx.base,javafx.graphics,javafx.media,javafx.web" `
+            --java-options "--add-opens java.base/java.lang=ALL-UNNAMED" `
+            --java-options "--add-opens java.base/java.util=ALL-UNNAMED" `
+            --java-options "--add-opens java.base/java.io=ALL-UNNAMED" `
+            --java-options "--add-opens java.base/java.math=ALL-UNNAMED" `
+            --java-options "--add-opens java.base/java.time=ALL-UNNAMED" `
+            --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" `
+            --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" `
+            --icon "src\main\resources\icons\philipps-blue.png" `
+            --win-dir-chooser `
+            --win-menu `
+            --win-shortcut `
+            --dest dist
+
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows-exe
+          path: dist/*.exe
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Create GitHub Release with both installers attached (only on version tags)
+  # ────────────────────────────────────────────────────────────────────────────
+  release:
+    name: Create GitHub Release
+    needs: [build-deb, build-exe]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/installer-linux-deb/*.deb
+            artifacts/installer-windows-exe/*.exe
+          generate_release_notes: true

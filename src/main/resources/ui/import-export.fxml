@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="app.ui.controllers.ImportExportController"
+            fitToWidth="true" styleClass="import-export-scroll">
+
+<VBox spacing="15" styleClass="import-export-container">
+    
+    <padding>
+        <Insets top="20" bottom="20" left="20" right="20"/>
+    </padding>
+    
+    <!-- Header -->
+    <HBox alignment="CENTER_LEFT" spacing="15" styleClass="page-header">
+        <Label text="%importexport.title" styleClass="page-title"/>
+    </HBox>
+    
+    <Separator/>
+    
+    <!-- Main Content - Export/Import Cards -->
+    <HBox spacing="20" styleClass="import-export-grid" alignment="TOP_CENTER" fillHeight="true">
+        
+        <!-- Export Section -->
+        <VBox spacing="15" styleClass="section-box" HBox.hgrow="ALWAYS" prefWidth="700" minWidth="420" maxWidth="Infinity">
+            <Label text="%importexport.export.title" styleClass="section-title"/>
+            <Separator/>
+            
+            <Label text="%importexport.export.description" styleClass="help-text" wrapText="true"/>
+            
+            <VBox spacing="10" styleClass="export-settings">
+                <Label text="%importexport.export.range" styleClass="section-subtitle"/>
+                
+                <RadioButton fx:id="exportAllRadio" text="%importexport.export.all" selected="true" wrapText="true">
+                    <toggleGroup>
+                        <ToggleGroup fx:id="exportRangeGroup"/>
+                    </toggleGroup>
+                </RadioButton>
+                
+                <RadioButton fx:id="exportDateRangeRadio" text="%importexport.export.daterange" toggleGroup="$exportRangeGroup" wrapText="true"/>
+                
+                <VBox spacing="8" fx:id="dateRangeBox" disable="true">
+                    <Label text="%importexport.export.daterange.label" styleClass="help-text"/>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="%importexport.export.from" minWidth="45"/>
+                        <DatePicker fx:id="fromDatePicker" promptText="%importexport.export.from.prompt" prefWidth="220" HBox.hgrow="ALWAYS"/>
+                        <Label text="%importexport.export.to" minWidth="30"/>
+                        <DatePicker fx:id="toDatePicker" promptText="%importexport.export.to.prompt" prefWidth="220" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                </VBox>
+            </VBox>
+            
+            <Label text="%importexport.export.info" 
+                   styleClass="help-text" wrapText="true"/>
+            
+            <Region VBox.vgrow="ALWAYS" minHeight="5"/>
+            
+            <Button text="%importexport.export.button" onAction="#handleExport" 
+                    styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
+               <graphic>
+                  <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
+                     <Image url="@/icons/export.png" />
+                  </ImageView>
+               </graphic>
+            </Button>
+        </VBox>
+        
+        <!-- Import Section -->
+        <VBox spacing="15" styleClass="section-box" HBox.hgrow="ALWAYS" prefWidth="700" minWidth="420" maxWidth="Infinity">
+            <Label text="%importexport.import.title" styleClass="section-title"/>
+            <Separator/>
+            
+            <Label text="%importexport.import.description" 
+                   styleClass="help-text" wrapText="true"/>
+            
+            <VBox spacing="8" styleClass="import-settings">
+                <Label text="%importexport.import.duplicates" styleClass="section-subtitle"/>
+                
+                <RadioButton fx:id="generateReportRadio" text="%importexport.import.duplicates.report" selected="true" wrapText="true">
+                    <toggleGroup>
+                        <ToggleGroup fx:id="duplicateHandlingGroup"/>
+                    </toggleGroup>
+                </RadioButton>
+                
+                <RadioButton fx:id="skipDuplicatesRadio" text="%importexport.import.duplicates.skip" toggleGroup="$duplicateHandlingGroup" wrapText="true"/>
+                
+                <RadioButton fx:id="updateExistingRadio" text="%importexport.import.duplicates.update" toggleGroup="$duplicateHandlingGroup" wrapText="true"/>
+            </VBox>
+            
+            <Region VBox.vgrow="ALWAYS" minHeight="20"/>
+            
+            <Button text="%importexport.import.button" onAction="#handleImport" 
+                    styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
+               <graphic>
+                  <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
+                     <Image url="@/icons/import.png" />
+                  </ImageView>
+               </graphic>
+            </Button>
+        </VBox>
+        
+    </HBox>
+    
+    <!-- Important Warning about Database Backup -->
+    <VBox spacing="5" styleClass="warning-box" style="-fx-background-color: #fff3cd; -fx-border-color: #ffc107; -fx-border-width: 2; -fx-padding: 10; -fx-background-radius: 5; -fx-border-radius: 5;">
+        <Label text="%importexport.import.warning.title" styleClass="warning-title" style="-fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #856404;"/>
+        <Label text="%importexport.import.warning.message" 
+               wrapText="true" styleClass="warning-text" style="-fx-font-size: 12px; -fx-text-fill: #856404;"/>
+    </VBox>
+    
+    <!-- CSV Format Info -->
+    <VBox spacing="10" styleClass="info-box">
+        <Label text="%importexport.csvformat.title" styleClass="info-title"/>
+        <Separator/>
+        
+        <VBox spacing="5">
+            <Label text="%importexport.csvformat.label" styleClass="format-label"/>
+            <Label text="student_id, name, surname, uni_email, private_email, phone, postal_address, dob, birth_place, degree, field_of_study, examination_regulations, title, examiner, reviewer, start_date, end_date, submitted_date, preferred_lang, alumni_participation, requirement_met, comment, research_group, extension_1, extension_2, first_review_deadline, first_review_received_date, defense_date, degree_completion_date, certificate_issued, certificate_issue_date, form_version, is_external_thesis" 
+                   wrapText="true" styleClass="format-detail"/>
+            <Label text="%importexport.csvformat.note1" 
+                   styleClass="help-text" wrapText="true" style="-fx-font-style: italic; -fx-font-size: 11px;"/>
+        </VBox>
+        
+        <Label text="%importexport.csvformat.note2" 
+               styleClass="note-text" wrapText="true"/>
+    </VBox>
+    
+    <!-- Progress Bar -->
+    <ProgressBar fx:id="progressBar" prefWidth="Infinity" visible="false"/>
+    
+    <!-- Log Area -->
+    <VBox spacing="10" VBox.vgrow="ALWAYS" styleClass="log-section">
+        <HBox alignment="CENTER_LEFT" spacing="15">
+            <Label text="%importexport.log.title" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="%importexport.log.clear" onAction="#handleClearLog" styleClass="secondary-btn"/>
+        </HBox>
+        <Separator/>
+        
+        <TextArea fx:id="logArea" editable="false" wrapText="true" 
+                  VBox.vgrow="ALWAYS" styleClass="log-area" prefRowCount="10"/>
+        
+        <Label fx:id="statusLabel" styleClass="status-label"/>
+    </VBox>
+    
+</VBox>
+</ScrollPane>
