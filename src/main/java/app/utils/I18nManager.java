@@ -1,5 +1,6 @@
 package app.utils;
 
+import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -56,7 +57,7 @@ public class I18nManager {
     public String getString(String key, Object... params) {
         try {
             String pattern = bundle.getString(key);
-            return String.format(pattern, params);
+            return MessageFormat.format(pattern, params);
         } catch (Exception e) {
             return "???" + key + "???";
         }
