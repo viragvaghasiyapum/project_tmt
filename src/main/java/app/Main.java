@@ -14,6 +14,7 @@ import app.services.FullTextSearchService;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.utils.I18nManager;
+import app.config.HibernateUtil;
 
 public class Main extends Application {
 
@@ -59,7 +60,18 @@ public class Main extends Application {
         // Shutdown backup scheduler on close
         primaryStage.setOnCloseRequest(event -> {
             BackupSchedulerService.getInstance().shutdown();
+            HibernateUtil.shutdown();
+            javafx.application.Platform.exit();
+            System.exit(0);
         });
+    }
+
+    @Override
+    public void stop() throws Exception {
+        // Called by JavaFX on normal exit — ensure full JVM shutdown so H2 releases its lock
+        BackupSchedulerService.getInstance().shutdown();
+        HibernateUtil.shutdown();
+        System.exit(0);
     }
 
     private void applyLocaleFromSettings(I18nManager i18n) {
