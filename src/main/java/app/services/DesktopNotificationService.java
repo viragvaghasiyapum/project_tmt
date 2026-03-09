@@ -60,7 +60,7 @@ public class DesktopNotificationService {
             return;
         }
         
-        String title = operation + " Operation";
+        String title = operation;
         String message = details;
         
         switch (status.toLowerCase()) {

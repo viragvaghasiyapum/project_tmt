@@ -18,11 +18,7 @@
       <VBox.margin>
          <Insets bottom="10.0" />
       </VBox.margin>
-      <Label styleClass="content-title" text="%dashboard.title">
-         <font>
-            <Font name="System Bold" size="24.0" />
-         </font>
-      </Label>
+      <Label styleClass="content-title" text="%dashboard.title" />
       <Region HBox.hgrow="ALWAYS" />
       <Button mnemonicParsing="false" onAction="#refreshDashboard" 
             styleClass="header-btn-secondary" text="%common.refresh">
@@ -126,7 +122,9 @@
                   </padding>
                   <HBox alignment="CENTER_LEFT" spacing="10.0">
                      <Label text="%dashboard.email.view" styleClass="view-records-label" />
-                     <Label text="›" styleClass="view-records-arrow" />
+                     <ImageView fitHeight="26" fitWidth="26" preserveRatio="true" styleClass="view-records-arrow" translateY="1.0">
+                        <Image url="@/icons/chevron-right.png" />
+                     </ImageView>
                   </HBox>
                </VBox>
                
@@ -244,7 +242,9 @@
                </ImageView>
                <Label styleClass="tile-title" text="%dashboard.deadline.title" />
                <Region HBox.hgrow="ALWAYS" />
-               <Label fx:id="deadlineArrowIcon" text="↗" styleClass="tile-arrow-icon" />
+               <ImageView fx:id="deadlineArrowIcon" fitHeight="34" fitWidth="34" preserveRatio="true" styleClass="tile-arrow-icon">
+                  <Image url="@/icons/arrow-top-right-thin-circle-outline.png" />
+               </ImageView>
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
@@ -270,7 +270,9 @@
                </ImageView>
                <Label styleClass="tile-title" text="%dashboard.overdue.title" />
                <Region HBox.hgrow="ALWAYS" />
-               <Label fx:id="overdueArrowIcon" text="↗" styleClass="tile-arrow-icon" />
+               <ImageView fx:id="overdueArrowIcon" fitHeight="34" fitWidth="34" preserveRatio="true" styleClass="tile-arrow-icon">
+                  <Image url="@/icons/arrow-top-right-thin-circle-outline.png" />
+               </ImageView>
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">

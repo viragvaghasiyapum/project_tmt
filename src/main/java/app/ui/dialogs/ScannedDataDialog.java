@@ -9,6 +9,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -131,7 +133,11 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         
         // Status indicator
         HBox statusBox = new HBox(10);
-        Label statusIcon = new Label(isValidJson ? i18n.getString("dialog.scan.status.success") : i18n.getString("dialog.scan.status.warning"));
+        String iconPath = isValidJson ? "/icons/check-circle-outline.png" : "/icons/alert-circle-outline.png";
+        ImageView statusIcon = new ImageView(new Image(getClass().getResourceAsStream(iconPath)));
+        statusIcon.setFitWidth(20);
+        statusIcon.setFitHeight(20);
+        statusIcon.setPreserveRatio(true);
         String statusMessage;
         if (isValidJson) {
             statusMessage = wasCompressed 
@@ -152,9 +158,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         rawDataArea.setEditable(false);
         rawDataArea.setWrapText(true);
         rawDataArea.setPrefRowCount(wasCompressed ? 2 : 4);
-        rawDataArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
-        
-        // Decompressed data section (only shown when data was compressed)
+        rawDataArea.setStyle("-fx-font-family: 'DejaVu Sans Mono', 'Courier New', Consolas, monospace; -fx-font-size: 11px;");
         VBox decompressedSection = new VBox(5);
         if (wasCompressed && decodedData != null) {
             Label decompressedLabel = new Label(i18n.getString("dialog.scan.label.decompressed"));
@@ -164,7 +168,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             decompressedArea.setEditable(false);
             decompressedArea.setWrapText(true);
             decompressedArea.setPrefRowCount(3);
-            decompressedArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+            decompressedArea.setStyle("-fx-font-family: 'DejaVu Sans Mono', 'Courier New', Consolas, monospace; -fx-font-size: 11px;");
             
             decompressedSection.getChildren().addAll(decompressedLabel, decompressedArea);
         }

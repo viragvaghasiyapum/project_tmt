@@ -25,7 +25,7 @@ public class HibernateUtil {
             
             sessionFactory = config.buildSessionFactory();
         } catch (Throwable ex) {
-            System.err.println("❌ Failed to initialize H2 Database: " + ex.getMessage());
+            System.err.println("[ERROR] Failed to initialize H2 Database: " + ex.getMessage());
             LogManager.logSystemError("Hibernate configuration error", ex);
             throw new ExceptionInInitializerError(ex);
         }

@@ -62,7 +62,7 @@ public class MainController {
     @FXML private Button scannerConnectBtn;
     
     private boolean sidebarCollapsed = false;
-    private final double SIDEBAR_EXPANDED_WIDTH = 250.0;
+    private final double SIDEBAR_EXPANDED_WIDTH = 270.0;
     private final double SIDEBAR_COLLAPSED_WIDTH = 60.0;
     
     // Menu toggle icons

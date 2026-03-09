@@ -2,6 +2,7 @@ package app.ui.controllers;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
@@ -32,9 +33,9 @@ public class DashboardController {
     @FXML private Label inProgressCount;
     @FXML private Label inReviewCount;
     @FXML private VBox deadlinesList;
-    @FXML private Label deadlineArrowIcon;
+    @FXML private ImageView deadlineArrowIcon;
     @FXML private VBox overdueList;
-    @FXML private Label overdueArrowIcon;
+    @FXML private ImageView overdueArrowIcon;
     @FXML private Label pendingRegistrationCount;
     @FXML private Label pendingSubmissionCount;
     @FXML private Label pendingDeadlineCount;

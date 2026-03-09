@@ -11,8 +11,6 @@ import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 
 import java.time.LocalDate;
 import java.util.LinkedHashSet;
@@ -169,8 +167,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     
     private Label createSectionHeader(String text) {
         Label header = new Label(text);
-        header.setFont(Font.font("System", FontWeight.BOLD, 14));
-        header.setStyle("-fx-text-fill: #2c3e50;");
+        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #2c3e50;");
         return header;
     }
     

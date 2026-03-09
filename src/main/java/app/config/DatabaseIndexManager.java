@@ -76,7 +76,7 @@ public class DatabaseIndexManager {
                     "CREATE INDEX IF NOT EXISTS idx_student_field_of_study ON students(field_of_study)");
                 
                 tx.commit();
-                System.out.println("✓ Database indexes created successfully");
+                System.out.println("[OK] Database indexes created successfully");
                 
             } catch (Exception e) {
                 tx.rollback();
@@ -96,10 +96,10 @@ public class DatabaseIndexManager {
     private static void executeIndex(Session session, String indexName, String sql) {
         try {
             session.createNativeMutationQuery(sql).executeUpdate();
-            System.out.println("  ✓ " + indexName);
+            System.out.println("  [OK] " + indexName);
         } catch (Exception e) {
             // Index might already exist or SQL might not be supported
-            System.out.println("  ⚠ " + indexName + " (skipped: " + e.getMessage() + ")");
+            System.out.println("  [SKIP] " + indexName + " (skipped: " + e.getMessage() + ")");
         }
     }
     
@@ -142,7 +142,7 @@ public class DatabaseIndexManager {
                 session.createNativeMutationQuery("ANALYZE TABLE students").executeUpdate();
                 
                 tx.commit();
-                System.out.println("✓ Statistics updated");
+                System.out.println("[OK] Statistics updated");
                 
             } catch (Exception e) {
                 tx.rollback();

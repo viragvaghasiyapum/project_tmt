@@ -110,7 +110,7 @@ public class QRScannerService {
             
         } catch (Exception e) {
             updateStatus("Error: " + e.getMessage());
-            System.err.println("❌ QR Scanner connection error: " + e.getMessage());
+            System.err.println("[ERROR] QR Scanner connection error: " + e.getMessage());
             return false;
         }
     }

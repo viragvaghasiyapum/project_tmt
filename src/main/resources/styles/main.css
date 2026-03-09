@@ -1,8 +1,16 @@
 /* Modern Thesis Management Tool Stylesheet */
 
-/* Root styling */
+/* Root styling
+ * Font stack: Inter 18pt static TTFs are loaded at startup via Font.loadFont().
+ * "Inter 18pt" is the family name JavaFX registers them under.
+ * Fallbacks ensure layout stays consistent if fonts are missing:
+ *   Arial            – Windows + macOS (built-in)
+ *   Liberation Sans  – Linux (metrically identical to Arial)
+ *   DejaVu Sans      – Linux fallback
+ *   sans-serif       – JavaFX system default
+ */
 .root {
-    -fx-font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-font-size: 14px;
 }
 
@@ -16,6 +24,7 @@
 .app-title {
     -fx-text-fill: white;
     -fx-font-weight: bold;
+    -fx-font-size: 18px;
 }
 
 .menu-toggle-btn {
@@ -480,40 +489,21 @@
 }
 
 .tile-arrow-icon {
-    -fx-text-fill: #000000;
-    -fx-font-size: 16px;
-    -fx-font-weight: bold;
-    -fx-background-color: transparent;
-    -fx-border-color: #000000;
-    -fx-border-width: 0.9px;
-    -fx-border-radius: 50%;
-    -fx-background-radius: 50%;
-    -fx-padding: 0;
-    -fx-min-width: 34px;
-    -fx-min-height: 34px;
-    -fx-max-width: 34px;
-    -fx-max-height: 34px;
-    -fx-alignment: center;
-    -fx-content-display: center;
-    -fx-text-alignment: center;
     -fx-cursor: hand;
+    -fx-opacity: 0.75;
 }
 
 .tile-arrow-icon:hover {
-    -fx-background-color: rgba(0, 0, 0, 0.05);
-    -fx-text-fill: #000000;
-    -fx-border-color: #000000;
+    -fx-opacity: 1.0;
 }
 
 .tile-arrow-icon-filled {
-    -fx-background-color: #4c57d8 !important;
-    -fx-text-fill: white !important;
-    -fx-border-color: #4c57d8 !important;
+    -fx-opacity: 1.0;
+    -fx-effect: dropshadow(gaussian, #4c57d8, 4, 0.4, 0, 0);
 }
 
 .tile-arrow-icon-filled:hover {
-    -fx-background-color: #3d48c9 !important;
-    -fx-border-color: #3d48c9 !important;
+    -fx-effect: dropshadow(gaussian, #3d48c9, 6, 0.5, 0, 0);
 }
 
 /* Filled state for overdue tile when it has data */
@@ -526,12 +516,11 @@
 }
 
 .tile-overdue-filled .tile-arrow-icon {
-    -fx-text-fill: white !important;
-    -fx-border-color: white !important;
+    -fx-opacity: 1.0;
 }
 
 .tile-overdue-filled .tile-arrow-icon:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.1) !important;
+    -fx-opacity: 0.85;
 }
 
 .tile-scroll {
@@ -704,15 +693,12 @@
 }
 
 .view-records-arrow {
-    -fx-text-fill: #374151;
-    -fx-font-size: 38px;
-    -fx-font-weight: 200;
-    -fx-padding: 0 0 2 4;
     -fx-cursor: hand;
+    -fx-opacity: 0.7;
 }
 
 .view-records-arrow:hover {
-    -fx-text-fill: #3498db;
+    -fx-opacity: 1.0;
 }
 
 .scheduler-time {
@@ -957,7 +943,7 @@
     -fx-border-width: 1px;
     -fx-padding: 6px 8px;
     -fx-font-size: 13px;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-min-width: 250px;
 }
 
@@ -976,7 +962,7 @@
     -fx-padding: 6px 12px;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-cursor: hand;
 }
 
@@ -995,7 +981,7 @@
     -fx-padding: 6px 12px;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-cursor: hand;
 }
 
@@ -1013,7 +999,7 @@
     -fx-cursor: hand;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .bulk-actions-btn:hover {
@@ -1036,7 +1022,7 @@
     -fx-cursor: hand;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .filter-btn:hover {
@@ -1053,7 +1039,7 @@
     -fx-cursor: hand;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .view-btn:hover {
@@ -1066,7 +1052,7 @@
     -fx-font-weight: 600;
     -fx-text-fill: #303030;
     -fx-font-size: 12px;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .filter-item {
@@ -1127,7 +1113,7 @@
     -fx-padding: 8px 10px;
     -fx-font-size: 12px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-text-fill: #303030;
 }
 
@@ -1160,7 +1146,7 @@
     -fx-border-width: 0 1px 0 0;
     -fx-padding: 8px 10px;
     -fx-font-size: 12px;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-text-fill: #303030;
     -fx-alignment: CENTER_LEFT;
 }
@@ -1316,7 +1302,7 @@
     -fx-alignment: center;
     -fx-font-size: 12px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-text-fill: #303030;
 }
 
@@ -1328,7 +1314,7 @@
 
 /* Magento Grid Typography */
 .content-title {
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-font-size: 24px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
@@ -1345,7 +1331,7 @@
 .pagination-label {
     -fx-text-fill: #303030;
     -fx-font-size: 12px;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .records-combo {
@@ -1354,27 +1340,27 @@
     -fx-border-width: 1px;
     -fx-padding: 4px 6px;
     -fx-font-size: 12px;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .page-info {
     -fx-text-fill: #303030;
     -fx-font-size: 12px;
     -fx-font-weight: 400;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .records-info {
     -fx-text-fill: #303030;
     -fx-font-size: 12px;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .selected-info {
     -fx-text-fill: #007cba;
     -fx-font-size: 12px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .pagination-btn {
@@ -1384,7 +1370,7 @@
     -fx-padding: 4px 8px;
     -fx-cursor: hand;
     -fx-font-size: 12px;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
     -fx-text-fill: #303030;
 }
 
@@ -1408,7 +1394,7 @@
     -fx-padding: 4px 8px;
     -fx-font-size: 12px;
     -fx-font-weight: 600;
-    -fx-font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
 }
 
 .pagination-btn-active:hover {
@@ -1997,7 +1983,7 @@
 .variable-item {
     -fx-font-size: 12px;
     -fx-text-fill: #34495e;
-    -fx-font-family: "Courier New", monospace;
+    -fx-font-family: "DejaVu Sans Mono", "Courier New", monospace;
 }
 
 /* Connection Status */
@@ -2359,7 +2345,7 @@
 
 .log-area {
     -fx-control-inner-background: #f8f9fa;
-    -fx-font-family: "Consolas", "Monaco", monospace;
+    -fx-font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
     -fx-font-size: 12px;
     -fx-text-fill: #2c3e50;
     -fx-border-color: #bdc3c7;

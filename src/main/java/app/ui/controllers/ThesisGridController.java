@@ -1483,9 +1483,9 @@ public class ThesisGridController {
                     deleteIcon.setPreserveRatio(true);
                     deleteBtn.setGraphic(deleteIcon);
                 } catch (Exception e) {
-                    editBtn.setText("✏");
-                    emailBtn.setText("✉");
-                    deleteBtn.setText("🗑");
+                    editBtn.setText("Edit");
+                    emailBtn.setText("Mail");
+                    deleteBtn.setText("Del");
                 }
                 
                 editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
@@ -1898,7 +1898,7 @@ public class ThesisGridController {
                 searchTag.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 12px; -fx-font-weight: 500;");
                 searchTag.setTooltip(new javafx.scene.control.Tooltip(i18n.getString("thesisgrid.filter.tag.search") + currentSearchKeyword));
                 
-                Button removeBtn = new Button("✕");
+                Button removeBtn = new Button("x");
                 removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;");
                 removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10;"));
                 removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;"));
@@ -2067,7 +2067,7 @@ public class ThesisGridController {
         tag.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 12px; -fx-font-weight: 500;");
         tag.setTooltip(new javafx.scene.control.Tooltip(text)); // Full text on hover
         
-        Button removeBtn = new Button("✕");
+        Button removeBtn = new Button("x");
         removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;");
         removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10;"));
         removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;"));

@@ -184,12 +184,14 @@ public class SettingsController {
             errors.append("• ").append(i18n.getString("settings.validation.time.format")).append("\n");
         }
         
-        // Validate backup location
-        String backupLocation = ValidationUtils.sanitize(backup_location.getText());
-        if (!backupLocation.isEmpty()) {
-            File backupDir = new File(backupLocation);
-            if (!backupDir.exists() || !backupDir.isDirectory()) {
-                errors.append("• ").append(i18n.getString("settings.validation.location.invalid")).append("\n");
+        // Validate backup location only when automatic backups are enabled.
+        if (auto_backup.isSelected()) {
+            String backupLocation = ValidationUtils.sanitize(backup_location.getText());
+            if (!backupLocation.isEmpty()) {
+                File backupDir = new File(backupLocation);
+                if (!backupDir.exists() || !backupDir.isDirectory()) {
+                    errors.append("• ").append(i18n.getString("settings.validation.location.invalid")).append("\n");
+                }
             }
         }
         

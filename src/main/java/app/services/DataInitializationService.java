@@ -65,7 +65,7 @@ public class DataInitializationService {
             if (transaction != null && transaction.getStatus().canRollback()) {
                 transaction.rollback();
             }
-            LogManager.logSystemError("❌ Error initializing database: ", e);
+            LogManager.logSystemError("[ERROR] Error initializing database: ", e);
         } finally {
             if (session != null && session.isOpen()) {
                 session.close();

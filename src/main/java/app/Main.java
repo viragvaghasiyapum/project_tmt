@@ -5,8 +5,10 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import app.services.DataInitializationService;
@@ -15,6 +17,7 @@ import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.utils.I18nManager;
 import app.config.HibernateUtil;
+import app.config.LogManager;
 
 public class Main extends Application {
 
@@ -22,18 +25,23 @@ public class Main extends Application {
     public void start(Stage primaryStage) throws Exception {
         // Ensure UTF-8 encoding for European character support
         System.setProperty("file.encoding", "UTF-8");
-        
+
+        // Load bundled Inter 18pt fonts for consistent cross-platform rendering.
+        loadBundledFont("/fonts/Inter_18pt-Regular.ttf");
+        loadBundledFont("/fonts/Inter_18pt-Italic.ttf");
+        loadBundledFont("/fonts/Inter_18pt-Medium.ttf");
+        loadBundledFont("/fonts/Inter_18pt-SemiBold.ttf");
+        loadBundledFont("/fonts/Inter_18pt-Bold.ttf");
+
         // Initialize i18n
         I18nManager i18n = I18nManager.getInstance();
-        
-        // Initialize database with sample data if empty
-        initializeDatabase();
+
+        // Run core data initialization before login is shown.
+        // This avoids first-run login races (e.g., admin/settings not yet seeded).
+        initializeCoreData();
 
         // Apply locale from persisted setting (stored as canonical code)
         applyLocaleFromSettings(i18n);
-        
-        // Start automated backup scheduler
-        BackupSchedulerService.getInstance().startScheduler();
         
         // Load login screen first with i18n support
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/ui/login.fxml"));
@@ -48,7 +56,7 @@ public class Main extends Application {
         try {
             primaryStage.getIcons().add(new Image(getClass().getResourceAsStream("/icons/philipps-blue.png")));
         } catch (Exception e) {
-            System.err.println("⚠️ Warning: Could not load application icon - " + e.getMessage());
+            LogManager.logSystemWarning("Could not load application icon - " + e.getMessage());
         }
         
         primaryStage.setTitle("TMT - " + i18n.getString("login.button"));
@@ -56,6 +64,9 @@ public class Main extends Application {
         primaryStage.setResizable(false);
         primaryStage.centerOnScreen();
         primaryStage.show();
+
+        // Defer heavy startup work so login appears immediately.
+        startBackgroundInitialization();
         
         // Shutdown backup scheduler on close
         primaryStage.setOnCloseRequest(event -> {
@@ -81,29 +92,58 @@ public class Main extends Application {
             i18n.setLocale(I18nManager.localeFromLanguageCode(languageValue));
         } catch (Exception e) {
             // Keep default locale if settings are unavailable.
-            System.err.println("⚠️ Warning: Could not apply saved locale - " + e.getMessage());
+            LogManager.logSystemWarning("Could not apply saved locale - " + e.getMessage());
         }
     }
     
-    private void initializeDatabase() {
+    private void initializeCoreData() {
         try {
             DataInitializationService dataInit = new DataInitializationService();
             dataInit.initializeDefaultData();
-            
+        } catch (Exception e) {
+            LogManager.logSystemWarning("Could not initialize core data - " + e.getMessage());
+        }
+    }
+
+    private void initializeDeferredServices() {
+        try {
             // Create search performance indexes
             // DatabaseIndexManager.optimizeDatabase();
-            
+
             // Initialize H2 full-text search
             FullTextSearchService.initializeFullTextIndexes();
-            
+
             // Pre-load dropdown values into cache
             ConfigService configService = new ConfigService();
             configService.warmupCache();
         } catch (Exception e) {
-            System.err.println("⚠️ Warning: Could not initialize database - " + e.getMessage());
+            LogManager.logSystemWarning("Could not initialize deferred services - " + e.getMessage());
         }
     }
+
+    private void startBackgroundInitialization() {
+        Thread initThread = new Thread(() -> {
+            initializeDeferredServices();
+            try {
+                BackupSchedulerService.getInstance().startScheduler();
+            } catch (Exception e) {
+                LogManager.logSystemWarning("Could not start backup scheduler - " + e.getMessage());
+            }
+        }, "tmt-startup-init");
+        initThread.setDaemon(true);
+        initThread.start();
+    }
     
+    private void loadBundledFont(String resourcePath) {
+        try (InputStream is = getClass().getResourceAsStream(resourcePath)) {
+            if (is != null) {
+                Font.loadFont(is, 14);
+            }
+        } catch (Exception e) {
+            // Font file not present – CSS will fall back to Arial/Liberation Sans/DejaVu Sans
+        }
+    }
+
     public static void main(String[] args) {
         // Establish a user-writable data directory before any class that writes files is loaded
         String appHome = Paths.get(System.getProperty("user.home"), ".tmt").toString();
@@ -112,7 +152,7 @@ public class Main extends Application {
             Files.createDirectories(Paths.get(appHome, "data"));
             Files.createDirectories(Paths.get(appHome, "logs"));
         } catch (IOException e) {
-            System.err.println("Warning: Could not create app directories: " + e.getMessage());
+            LogManager.logSystemWarning("Could not create app directories: " + e.getMessage());
         }
         launch(args);
     }

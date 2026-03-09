@@ -20,11 +20,7 @@
       <VBox.margin>
          <Insets bottom="10.0" />
       </VBox.margin>
-      <Label styleClass="content-title" text="%thesisgrid.title">
-         <font>
-            <Font name="System Bold" size="24.0" />
-         </font>
-      </Label>
+      <Label styleClass="content-title" text="%thesisgrid.title" />
       <Region HBox.hgrow="ALWAYS" />
       <Label fx:id="totalRecordsLabel" styleClass="records-info" text="" />
    </HBox>
@@ -281,22 +277,22 @@
       <!-- Pagination Buttons -->
       <HBox spacing="5.0" alignment="CENTER">
          <Button fx:id="firstPageBtn" mnemonicParsing="false" onAction="#goToFirstPage" 
-                 styleClass="pagination-btn" text="⏮️">
+                 styleClass="pagination-btn" text="|&lt;">
             <tooltip><Tooltip text="%thesisgrid.page.first" /></tooltip>
          </Button>
          <Button fx:id="prevPageBtn" mnemonicParsing="false" onAction="#goToPreviousPage" 
-                 styleClass="pagination-btn" text="◀️">
+                 styleClass="pagination-btn" text="&lt;">
             <tooltip><Tooltip text="%thesisgrid.page.prev" /></tooltip>
          </Button>
          
          <HBox fx:id="pageNumbersContainer" spacing="2.0" alignment="CENTER" />
          
          <Button fx:id="nextPageBtn" mnemonicParsing="false" onAction="#goToNextPage" 
-                 styleClass="pagination-btn" text="▶️">
+                 styleClass="pagination-btn" text="&gt;">
             <tooltip><Tooltip text="%thesisgrid.page.next" /></tooltip>
          </Button>
          <Button fx:id="lastPageBtn" mnemonicParsing="false" onAction="#goToLastPage" 
-                 styleClass="pagination-btn" text="⏭️">
+                 styleClass="pagination-btn" text="&gt;|">
             <tooltip><Tooltip text="%thesisgrid.page.last" /></tooltip>
          </Button>
       </HBox>
