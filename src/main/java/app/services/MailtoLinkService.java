@@ -210,10 +210,10 @@ public class MailtoLinkService {
      * Core method to open mailto link
      */
     private void openMailtoLink(String to, String subject, String body) throws Exception {
-        // URL encode parameters
-        String encodedTo = URLEncoder.encode(to, StandardCharsets.UTF_8.toString());
-        String encodedSubject = URLEncoder.encode(subject, StandardCharsets.UTF_8.toString());
-        String encodedBody = URLEncoder.encode(body, StandardCharsets.UTF_8.toString());
+        // URL encode parameters using percent-encoding (spaces as %20, not +)
+        String encodedTo = URLEncoder.encode(to, StandardCharsets.UTF_8.toString()).replace("+", "%20");
+        String encodedSubject = URLEncoder.encode(subject, StandardCharsets.UTF_8.toString()).replace("+", "%20");
+        String encodedBody = URLEncoder.encode(body, StandardCharsets.UTF_8.toString()).replace("+", "%20");
         
         // Build mailto URI
         String mailtoLink = String.format("mailto:%s?subject=%s&body=%s", 
