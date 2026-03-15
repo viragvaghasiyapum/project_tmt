@@ -61,6 +61,14 @@ Installer icon files used by each platform script:
 - **Windows**: `src/main/resources/icons/philipps-blue.ico`
 - **macOS**: `src/main/resources/icons/philipps-blue.icns`
 
+Linux launcher/dock mapping note:
+
+- The Linux package build also patches the generated desktop entries to include
+  `StartupWMClass=app.Main` and `X-GNOME-WMClass=app.Main`.
+- This aligns GNOME dock grouping with the JavaFX window class so the installed app
+  uses the branded launcher/icon instead of a generic Java entry.
+- After installing a new `.deb`, unpin old launcher entries and re-pin once.
+
 ---
 
 ## 👥 Management
