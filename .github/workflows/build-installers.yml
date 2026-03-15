@@ -259,11 +259,28 @@ jobs:
         with:
           path: artifacts
 
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
+      - name: Create or update Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          TAG="${GITHUB_REF_NAME}"
+          shopt -s nullglob
+
+          FILES=(
             artifacts/installer-linux-deb/*.deb
             artifacts/installer-windows-exe/*.exe
             artifacts/installer-macos-dmg/*.dmg
-          generate_release_notes: true
+          )
+
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "ERROR: No installer artifacts found to publish."
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" --generate-notes --title "$TAG"
+          fi
