@@ -17,7 +17,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-APP_NAME="ThesisManagementTool"
+APP_NAME="TMT"
 APP_VERSION="1.0"
 JAVAFX_VERSION="21.0.1"
 DIST_DIR="$PROJECT_DIR/dist"

@@ -2,6 +2,7 @@ package app.ui.controllers;
 
 import app.services.CsvImportExportService;
 import app.ui.FontSizeManager;
+import app.ui.StageIconHelper;
 import app.utils.I18nManager;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -295,6 +296,7 @@ public class ImportExportController {
                 progressDialog.initModality(Modality.APPLICATION_MODAL);
                 progressDialog.initStyle(StageStyle.UNDECORATED);
                 progressDialog.initOwner(logArea.getScene().getWindow());
+                StageIconHelper.applyAppIcon(progressDialog);
                 
                 // Create content
                 VBox dialogContent = new VBox(15);

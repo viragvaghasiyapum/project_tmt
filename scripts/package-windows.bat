@@ -11,7 +11,7 @@
 ::   • PowerShell (for downloading JavaFX SDK)
 ::
 :: The resulting .exe:
-::   • Installs to %ProgramFiles%\ThesisManagementTool\
+::   • Installs to %ProgramFiles%\TMT\
 ::   • Bundles its own JRE + JavaFX – no Java installation needed on end-user machine
 ::   • Auto-creates the H2 database under %USERPROFILE%\.tmt\ on first launch
 :: =============================================================================
@@ -20,7 +20,7 @@ setlocal enabledelayedexpansion
 
 set "SCRIPT_DIR=%~dp0"
 set "PROJECT_DIR=%SCRIPT_DIR%.."
-set "APP_NAME=ThesisManagementTool"
+set "APP_NAME=TMT"
 set "APP_VERSION=1.0"
 set "JAVAFX_VERSION=21.0.1"
 set "JAVAFX_SDK_DIR=%PROJECT_DIR%\build-tools\javafx-sdk-windows"

@@ -51,9 +51,6 @@ public class ConfigService {
     public Config findByKey(String category, String key) {
         // Check cache first for settings categories
         if (isSettingsCategory(category)) {
-            if (!settingsCacheInitialized) {
-                loadSettingsCache();
-            }
             String cacheKey = category + ":" + key;
             if (settingsCache.containsKey(cacheKey)) {
                 // Return Config object from cached value
@@ -63,28 +60,17 @@ public class ConfigService {
                 config.setValue(settingsCache.get(cacheKey));
                 return config;
             }
+
+            // Query only the requested settings key to avoid loading all settings on startup
+            Config result = findByKeyDirect(category, key);
+            if (result != null) {
+                settingsCache.put(cacheKey, result.getValue());
+            }
+            return result;
         }
         
         // Query database for non-cached categories or cache miss
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Query<Config> query = session.createQuery(
-                "FROM Config WHERE category = :category AND key = :key", Config.class);
-            query.setParameter("category", category);
-            query.setParameter("key", key);
-            query.setReadOnly(true);
-            Config result = query.uniqueResult();
-            
-            // Cache the result if it's a settings category
-            if (result != null && isSettingsCategory(category)) {
-                String cacheKey = category + ":" + key;
-                settingsCache.put(cacheKey, result.getValue());
-            }
-            
-            return result;
-        } catch (Exception e) {
-            LogManager.logSystemError("Error finding config by key: ", e);
-            return null;
-        }
+        return findByKeyDirect(category, key);
     }
 
     public List<Config> findByCategory(String category) {
@@ -178,12 +164,14 @@ public class ConfigService {
     public String getValue(String category, String key, String defaultValue) {
         // Check cache first for settings categories
         if (isSettingsCategory(category)) {
-            if (!settingsCacheInitialized) {
-                loadSettingsCache();
-            }
             String cacheKey = category + ":" + key;
             if (settingsCache.containsKey(cacheKey)) {
                 return settingsCache.get(cacheKey);
+            }
+            Config config = findByKeyDirect(category, key);
+            if (config != null) {
+                settingsCache.put(cacheKey, config.getValue());
+                return config.getValue();
             }
             return defaultValue;
         }
@@ -497,5 +485,19 @@ public class ConfigService {
      */
     public void reloadSettingsCache() {
         loadSettingsCache();
+    }
+
+    private Config findByKeyDirect(String category, String key) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Config> query = session.createQuery(
+                "FROM Config WHERE category = :category AND key = :key", Config.class);
+            query.setParameter("category", category);
+            query.setParameter("key", key);
+            query.setReadOnly(true);
+            return query.uniqueResult();
+        } catch (Exception e) {
+            LogManager.logSystemError("Error finding config by key: ", e);
+            return null;
+        }
     }
 }

@@ -1,12 +1,13 @@
 package app;
 
 import javafx.application.Application;
+import javafx.collections.ListChangeListener;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.image.Image;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -15,6 +16,7 @@ import app.services.DataInitializationService;
 import app.services.FullTextSearchService;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
+import app.ui.StageIconHelper;
 import app.utils.I18nManager;
 import app.config.HibernateUtil;
 import app.config.LogManager;
@@ -52,12 +54,8 @@ public class Main extends Application {
         // Load CSS stylesheet
         scene.getStylesheets().add(getClass().getResource("/styles/main.css").toExternalForm());
         
-        // Set application icon
-        try {
-            primaryStage.getIcons().add(new Image(getClass().getResourceAsStream("/icons/philipps-blue.png")));
-        } catch (Exception e) {
-            LogManager.logSystemWarning("Could not load application icon - " + e.getMessage());
-        }
+        StageIconHelper.applyAppIcon(primaryStage);
+        registerGlobalStageIconPropagation();
         
         primaryStage.setTitle("TMT - " + i18n.getString("login.button"));
         primaryStage.setScene(scene);
@@ -155,5 +153,26 @@ public class Main extends Application {
             LogManager.logSystemWarning("Could not create app directories: " + e.getMessage());
         }
         launch(args);
+    }
+
+    private void registerGlobalStageIconPropagation() {
+        Window.getWindows().forEach(window -> {
+            if (window instanceof Stage stage) {
+                StageIconHelper.applyAppIcon(stage);
+            }
+        });
+
+        Window.getWindows().addListener((ListChangeListener<Window>) change -> {
+            while (change.next()) {
+                if (!change.wasAdded()) {
+                    continue;
+                }
+                for (Window window : change.getAddedSubList()) {
+                    if (window instanceof Stage stage) {
+                        StageIconHelper.applyAppIcon(stage);
+                    }
+                }
+            }
+        });
     }
 }

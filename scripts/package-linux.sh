@@ -10,7 +10,7 @@
 #       sudo apt-get install -y fakeroot dpkg-dev
 #
 # The resulting .deb:
-#   • Installs to /opt/ThesisManagementTool/
+#   • Installs to /opt/TMT/
 #   • Bundles its own JRE + JavaFX – no Java installation needed on end-user machine
 #   • Auto-creates the H2 database under ~/.tmt/ on first launch
 # =============================================================================
@@ -20,7 +20,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-APP_NAME="ThesisManagementTool"
+APP_NAME="TMT"
 APP_VERSION="1.0"
 JAVAFX_VERSION="21.0.1"
 JAVAFX_SDK_DIR="$PROJECT_DIR/build-tools/javafx-sdk-linux"
@@ -153,7 +153,7 @@ jpackage \
     --add-modules "javafx.controls,javafx.fxml,javafx.base,javafx.graphics,javafx.media,javafx.web,jdk.unsupported,java.sql,java.naming,java.management,java.desktop,java.net.http,java.xml,jdk.localedata,jdk.charsets,jdk.crypto.ec,jdk.zipfs" \
     "${JAVA_OPTS_ARGS[@]}" \
     --icon "$ICON" \
-    --linux-package-name "thesis-management-tool" \
+    --linux-package-name "tmt" \
     --linux-app-category "Education" \
     --linux-shortcut \
     --dest "$DIST_DIR"

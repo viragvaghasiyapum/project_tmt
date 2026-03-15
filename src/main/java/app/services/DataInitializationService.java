@@ -1,13 +1,18 @@
 package app.services;
 
 import app.entities.AppUser;
+import app.entities.Config;
 import app.config.LogManager;
 import app.config.HibernateUtil;
 import app.utils.I18nManager;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
+import java.lang.reflect.Type;
 import java.util.Locale;
+import java.util.List;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -17,6 +22,9 @@ import java.util.Base64;
  * Service to initialize the database with default data
  */
 public class DataInitializationService {
+
+    private static final Gson gson = new Gson();
+    private static final Type STRING_LIST_TYPE = new TypeToken<List<String>>() {}.getType();
 
     private String hashPassword(String password) {
         try {
@@ -48,13 +56,13 @@ public class DataInitializationService {
             }
             
             // Clear old dropdown structure (migration)
-            clearOldDropdownCategories();
+            clearOldDropdownCategories(session);
             
             // Initialize default dropdown values if not exists
-            initializeDropdownValues();
+            initializeDropdownValues(session);
             
             // Initialize application settings
-            initializeApplicationSettings();
+            initializeApplicationSettings(session);
 
             // Normalize legacy preferred language values in thesis records
             migrateLegacyPreferredLanguageValues(session);
@@ -84,148 +92,167 @@ public class DataInitializationService {
         }
     }
     
-    private void initializeDropdownValues() {
-        ConfigService configService = new ConfigService();
-        
-        // Initialize default examiners
-        if (configService.getDropdownValues("examiner").isEmpty()) {
-            configService.addDropdownValue("examiner", "Prof. Dr. John Smith");
-            configService.addDropdownValue("examiner", "Prof. Dr. Jane Doe");
-            configService.addDropdownValue("examiner", "Dr. Robert Johnson");
-        }
-        
-        // Initialize default reviewers
-        if (configService.getDropdownValues("reviewer").isEmpty()) {
-            configService.addDropdownValue("reviewer", "Prof. Dr. Alice Brown");
-            configService.addDropdownValue("reviewer", "Prof. Dr. Bob White");
-            configService.addDropdownValue("reviewer", "Dr. Carol Green");
-        }
-        
-        // Initialize default languages
-        if (configService.getDropdownValues("language").isEmpty()) {
-            configService.addDropdownValue("language", "EN");
-            configService.addDropdownValue("language", "DE");
-            configService.addDropdownValue("language", "FR");
-        }
-        
-        // Initialize default degrees
-        if (configService.getDropdownValues("degree").isEmpty()) {
-            configService.addDropdownValue("degree", "Bachelor");
-            configService.addDropdownValue("degree", "Master");
-            configService.addDropdownValue("degree", "PhD");
-        }
-        
-        // Initialize default fields of study
-        if (configService.getDropdownValues("field_of_study").isEmpty()) {
-            configService.addDropdownValue("field_of_study", "Computer Science");
-            configService.addDropdownValue("field_of_study", "Business Administration");
-            configService.addDropdownValue("field_of_study", "Engineering");
-            configService.addDropdownValue("field_of_study", "Mathematics");
-        }
+    private void initializeDropdownValues(Session session) {
+        ensureDropdownDefaults(session, "examiner", List.of(
+            "Prof. Dr. John Smith",
+            "Prof. Dr. Jane Doe",
+            "Dr. Robert Johnson"
+        ));
+
+        ensureDropdownDefaults(session, "reviewer", List.of(
+            "Prof. Dr. Alice Brown",
+            "Prof. Dr. Bob White",
+            "Dr. Carol Green"
+        ));
+
+        ensureDropdownDefaults(session, "language", List.of("EN", "DE", "FR"));
+        ensureDropdownDefaults(session, "degree", List.of("Bachelor", "Master", "PhD"));
+        ensureDropdownDefaults(session, "field_of_study", List.of(
+            "Computer Science",
+            "Business Administration",
+            "Engineering",
+            "Mathematics"
+        ));
     }
     
-    private void clearOldDropdownCategories() {
-        // Clear old structure where dropdowns had their own categories OR form_dropdowns with numbered keys
-        Transaction transaction = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
-            // Clear old individual category structure
-            session.createMutationQuery(
-                "DELETE FROM Config WHERE category IN ('examiner', 'reviewer', 'language', 'degree', 'field_of_study')")
-                .executeUpdate();
-            // Clear old form_dropdowns with numbered keys (examiner_1, examiner_2, etc.)
-            session.createMutationQuery(
-                "DELETE FROM Config WHERE category = 'form_dropdowns'")
-                .executeUpdate();
-            transaction.commit();
-        } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
-            LogManager.logSystemError("Error clearing old dropdown categories: ", e);
-        }
+    private void clearOldDropdownCategories(Session session) {
+        session.createMutationQuery(
+            "DELETE FROM Config WHERE category IN ('examiner', 'reviewer', 'language', 'degree', 'field_of_study')")
+            .executeUpdate();
+        session.createMutationQuery(
+            "DELETE FROM Config WHERE category = 'form_dropdowns'")
+            .executeUpdate();
     }
     
-    private void initializeApplicationSettings() {
-        ConfigService configService = new ConfigService();
-        
-        // Check if settings already exist - if so, don't reinitialize
-        String existingLanguage = configService.getValue("general", "language", null);
+    private void initializeApplicationSettings(Session session) {
+        String existingLanguage = getConfigValue(session, "general", "language");
         if (existingLanguage != null) {
-            migrateLegacySettings(configService);
+            migrateLegacySettings(session);
             return;
         }
         
         
         // General Tab Settings - canonical values (locale-independent)
-        configService.saveSettingWithCategory("general", "language", "DE");
-        configService.saveSettingWithCategory("general", "ui_font_size", "OFF");
-        configService.saveSettingWithCategory("general", "notify_email_activity", "true");
-        configService.saveSettingWithCategory("general", "notify_backup", "true");
-        configService.saveSettingWithCategory("general", "notify_export_import", "true");
-        configService.saveSettingWithCategory("general", "deadline_reminder_days", "7");
+        upsertConfigValue(session, "general", "language", "DE");
+        upsertConfigValue(session, "general", "ui_font_size", "OFF");
+        upsertConfigValue(session, "general", "notify_email_activity", "true");
+        upsertConfigValue(session, "general", "notify_backup", "true");
+        upsertConfigValue(session, "general", "notify_export_import", "true");
+        upsertConfigValue(session, "general", "deadline_reminder_days", "7");
         
         // Backup Tab Settings - matches settings.fxml "backup" tab
-        configService.saveSettingWithCategory("backup", "auto_backup", "false");
-        configService.saveSettingWithCategory("backup", "backup_frequency", "DAILY");
-        configService.saveSettingWithCategory("backup", "backup_time", "02:00");
-        configService.saveSettingWithCategory("backup", "backup_location",
+        upsertConfigValue(session, "backup", "auto_backup", "false");
+        upsertConfigValue(session, "backup", "backup_frequency", "DAILY");
+        upsertConfigValue(session, "backup", "backup_time", "02:00");
+        upsertConfigValue(session, "backup", "backup_location",
             System.getProperty("app.home", System.getProperty("user.home")) + java.io.File.separator + "backups");
-        configService.saveSettingWithCategory("backup", "backup_retention", "30");
+        upsertConfigValue(session, "backup", "backup_retention", "30");
         
         // Scheduler Tab Settings - matches settings.fxml "scheduler" tab
-        configService.saveSettingWithCategory("scheduler", "scheduler_start_time", "09:00");
-        configService.saveSettingWithCategory("scheduler", "scheduler_frequency", "Once");
-        configService.saveSettingWithCategory("scheduler", "scheduler_interval", "6");
+        upsertConfigValue(session, "scheduler", "scheduler_start_time", "09:00");
+        upsertConfigValue(session, "scheduler", "scheduler_frequency", "Once");
+        upsertConfigValue(session, "scheduler", "scheduler_interval", "6");
         
         // Email & Templates Tab Settings - matches settings.fxml "email_and_templates" tab
         // SMTP Configuration
-        configService.saveSettingWithCategory("email_and_templates", "email_notifications", "false");
-        configService.saveSettingWithCategory("email_and_templates", "smtp_server", "smtp.gmail.com");
-        configService.saveSettingWithCategory("email_and_templates", "smtp_port", "587");
-        configService.saveSettingWithCategory("email_and_templates", "email_address", "");
-        configService.saveSettingWithCategory("email_and_templates", "email_password", "");
-        configService.saveSettingWithCategory("email_and_templates", "use_ssl", "true");
+        upsertConfigValue(session, "email_and_templates", "email_notifications", "false");
+        upsertConfigValue(session, "email_and_templates", "smtp_server", "smtp.gmail.com");
+        upsertConfigValue(session, "email_and_templates", "smtp_port", "587");
+        upsertConfigValue(session, "email_and_templates", "email_address", "");
+        upsertConfigValue(session, "email_and_templates", "email_password", "");
+        upsertConfigValue(session, "email_and_templates", "use_ssl", "true");
         
         // Email Notification Preferences
-        configService.saveSettingWithCategory("email_and_templates", "notify_thesis_deadline", "true");
-        configService.saveSettingWithCategory("email_and_templates", "notify_thesis_registration", "true");
-        configService.saveSettingWithCategory("email_and_templates", "notify_thesis_submission_received", "true");
+        upsertConfigValue(session, "email_and_templates", "notify_thesis_deadline", "true");
+        upsertConfigValue(session, "email_and_templates", "notify_thesis_registration", "true");
+        upsertConfigValue(session, "email_and_templates", "notify_thesis_submission_received", "true");
         
         // Email Templates (TextArea content)
-        configService.saveSettingWithCategory("email_and_templates", "thesis_reminder_template", 
+        upsertConfigValue(session, "email_and_templates", "thesis_reminder_template", 
             "Dear {student_name},\n\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\n\nPlease ensure timely submission.\n\nBest regards");
-        configService.saveSettingWithCategory("email_and_templates", "registration_confirmation_template",
+        upsertConfigValue(session, "email_and_templates", "registration_confirmation_template",
             "Dear {student_name},\n\nYour thesis registration has been confirmed.\n\nThesis Title: {thesis_title}\nSupervisor: {supervisor_name}\nStart Date: {start_date}\nEnd Date: {end_date}\n\nBest regards");
-        configService.saveSettingWithCategory("email_and_templates", "submission_received_template",
+        upsertConfigValue(session, "email_and_templates", "submission_received_template",
             "Dear {student_name},\n\nWe have received your thesis submission.\n\nThesis Title: {thesis_title}\nSubmission Date: {submission_date}\n\nYour submission will be reviewed soon.\n\nBest regards");
         
         // Document Template Paths (file paths for PDF templates)
-        configService.saveSettingWithCategory("email_and_templates", "thesis_template", "");
-        configService.saveSettingWithCategory("email_and_templates", "certificate_template", "");
+        upsertConfigValue(session, "email_and_templates", "thesis_template", "");
+        upsertConfigValue(session, "email_and_templates", "certificate_template", "");
     }
 
-    private void migrateLegacySettings(ConfigService configService) {
+    private void migrateLegacySettings(Session session) {
         // Language -> canonical code
-        String rawLanguage = configService.getValue("general", "language", "DE");
+        String rawLanguage = getConfigValueOrDefault(session, "general", "language", "DE");
         String canonicalLanguage = I18nManager.normalizeSupportedAppLanguageCode(rawLanguage);
         if (!canonicalLanguage.equalsIgnoreCase(rawLanguage)) {
-            configService.saveSettingWithCategory("general", "language", canonicalLanguage);
+            upsertConfigValue(session, "general", "language", canonicalLanguage);
         }
 
         // Font size -> canonical code
-        String rawFontSize = configService.getValue("general", "ui_font_size", "OFF");
+        String rawFontSize = getConfigValueOrDefault(session, "general", "ui_font_size", "OFF");
         String canonicalFontSize = normalizeFontSizeCode(rawFontSize);
         if (!canonicalFontSize.equalsIgnoreCase(rawFontSize)) {
-            configService.saveSettingWithCategory("general", "ui_font_size", canonicalFontSize);
+            upsertConfigValue(session, "general", "ui_font_size", canonicalFontSize);
         }
 
         // Backup frequency -> canonical code
-        String rawFrequency = configService.getValue("backup", "backup_frequency", "DAILY");
+        String rawFrequency = getConfigValueOrDefault(session, "backup", "backup_frequency", "DAILY");
         String canonicalFrequency = normalizeBackupFrequencyCode(rawFrequency);
         if (!canonicalFrequency.equalsIgnoreCase(rawFrequency)) {
-            configService.saveSettingWithCategory("backup", "backup_frequency", canonicalFrequency);
+            upsertConfigValue(session, "backup", "backup_frequency", canonicalFrequency);
         }
+    }
+
+    private void ensureDropdownDefaults(Session session, String dropdownType, List<String> defaults) {
+        Config config = findConfig(session, "form_dropdown_values", dropdownType);
+        if (shouldInitializeDropdown(config)) {
+            String jsonDefaults = gson.toJson(defaults);
+            if (config == null) {
+                session.persist(new Config("form_dropdown_values", dropdownType, jsonDefaults));
+            } else {
+                config.setValue(jsonDefaults);
+            }
+        }
+    }
+
+    private boolean shouldInitializeDropdown(Config config) {
+        if (config == null || config.getValue() == null || config.getValue().isBlank()) {
+            return true;
+        }
+
+        try {
+            List<String> values = gson.fromJson(config.getValue(), STRING_LIST_TYPE);
+            return values == null || values.isEmpty();
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private Config findConfig(Session session, String category, String key) {
+        return session.createQuery(
+                "FROM Config WHERE category = :category AND key = :key", Config.class)
+            .setParameter("category", category)
+            .setParameter("key", key)
+            .uniqueResult();
+    }
+
+    private String getConfigValue(Session session, String category, String key) {
+        Config config = findConfig(session, category, key);
+        return config != null ? config.getValue() : null;
+    }
+
+    private String getConfigValueOrDefault(Session session, String category, String key, String defaultValue) {
+        String value = getConfigValue(session, category, key);
+        return value != null ? value : defaultValue;
+    }
+
+    private void upsertConfigValue(Session session, String category, String key, String value) {
+        Config config = findConfig(session, category, key);
+        if (config == null) {
+            session.persist(new Config(category, key, value));
+            return;
+        }
+        config.setValue(value);
     }
 
     private String normalizeFontSizeCode(String value) {

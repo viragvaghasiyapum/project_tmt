@@ -56,7 +56,7 @@ jobs:
 
           jpackage \
             --type deb \
-            --name ThesisManagementTool \
+            --name TMT \
             --app-version 1.0 \
             --description "Thesis Management Tool – Universität Marburg" \
             --vendor "Uni Marburg" \
@@ -74,7 +74,7 @@ jobs:
             --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" \
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" \
             --icon src/main/resources/icons/philipps-blue-installer.png \
-            --linux-package-name thesis-management-tool \
+            --linux-package-name tmt \
             --linux-app-category Education \
             --linux-shortcut \
             --dest dist
@@ -145,7 +145,7 @@ jobs:
 
           & jpackage `
             --type exe `
-            --name ThesisManagementTool `
+            --name TMT `
             --app-version 1.0 `
             --description "Thesis Management Tool - Universitaet Marburg" `
             --vendor "Uni Marburg" `
@@ -218,7 +218,7 @@ jobs:
 
           jpackage \
             --type dmg \
-            --name ThesisManagementTool \
+            --name TMT \
             --app-version 1.0 \
             --description "Thesis Management Tool - Universitaet Marburg" \
             --vendor "Uni Marburg" \
@@ -236,7 +236,7 @@ jobs:
             --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" \
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" \
             --icon src/main/resources/icons/philipps-blue.icns \
-            --mac-package-name ThesisManagementTool \
+            --mac-package-name TMT \
             --dest dist
 
       - name: Upload .dmg artifact
