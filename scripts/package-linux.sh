@@ -158,6 +158,34 @@ jpackage \
     --linux-shortcut \
     --dest "$DIST_DIR"
 
+DEB_FILE=$(ls -1 "$DIST_DIR"/*.deb 2>/dev/null | head -n 1 || true)
+if [[ -n "$DEB_FILE" ]]; then
+    echo "==> Patching desktop entry StartupWMClass in $(basename "$DEB_FILE")..."
+    PATCH_DIR=$(mktemp -d)
+    UNPACKED_DIR="$PATCH_DIR/unpacked"
+    dpkg-deb -R "$DEB_FILE" "$UNPACKED_DIR"
+
+    DESKTOP_FILES=(
+        "$UNPACKED_DIR/usr/share/applications/tmt-TMT.desktop"
+        "$UNPACKED_DIR/opt/tmt/lib/tmt-TMT.desktop"
+    )
+
+    for desktop_file in "${DESKTOP_FILES[@]}"; do
+        if [[ ! -f "$desktop_file" ]]; then
+            continue
+        fi
+
+        if grep -q '^StartupWMClass=' "$desktop_file"; then
+            sed -i 's/^StartupWMClass=.*/StartupWMClass=app.main/' "$desktop_file"
+        else
+            sed -i '/^Icon=/a StartupWMClass=app.main' "$desktop_file"
+        fi
+    done
+
+    dpkg-deb -b "$UNPACKED_DIR" "$DEB_FILE" >/dev/null
+    rm -rf "$PATCH_DIR"
+fi
+
 echo ""
 echo "✅  Done! Installer created in: $DIST_DIR"
 ls -lh "$DIST_DIR"/*.deb 2>/dev/null || echo "(no .deb found – check jpackage output above)"
