@@ -47,6 +47,20 @@ Development of a JavaFX-based thesis management system with:
 - Maven build system
 - Git version control
 
+### Installer Build Commands
+
+Run the installer script for your current platform from the project root:
+
+- **Linux (.deb)**: `./scripts/package-linux.sh`
+- **Windows (.exe)**: `scripts\package-windows.bat` (run on Windows CMD)
+- **macOS (.dmg)**: `./scripts/package-macos.sh` (run on macOS)
+
+Installer icon files used by each platform script:
+
+- **Linux**: `src/main/resources/icons/philipps-blue-installer.png`
+- **Windows**: `src/main/resources/icons/philipps-blue.ico`
+- **macOS**: `src/main/resources/icons/philipps-blue.icns`
+
 ---
 
 ## 👥 Management

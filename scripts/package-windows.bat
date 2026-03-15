@@ -28,7 +28,7 @@ set "JAVAFX_DOWNLOAD_URL=https://download2.gluonhq.com/openjfx/%JAVAFX_VERSION%/
 set "JAVAFX_ZIP=%PROJECT_DIR%\build-tools\openjfx-windows.zip"
 set "DIST_DIR=%PROJECT_DIR%\dist"
 set "INPUT_DIR=%PROJECT_DIR%\build-tools\jpackage-input"
-set "ICON=%PROJECT_DIR%\src\main\resources\icons\philipps-blue.png"
+set "ICON=%PROJECT_DIR%\src\main\resources\icons\philipps-blue.ico"
 set "FAT_JAR=%PROJECT_DIR%\target\thesis-management-tool-%APP_VERSION%-fat.jar"
 
 :: ── 1. Verify prerequisites ──────────────────────────────────────────────────
@@ -37,6 +37,7 @@ echo =^> Checking prerequisites...
 where java >nul 2>&1 || (echo ERROR: java not found. Install JDK 21+. && exit /b 1)
 where jpackage >nul 2>&1 || (echo ERROR: jpackage not found. Ensure JAVA_HOME\bin is on PATH. && exit /b 1)
 where mvn >nul 2>&1 || (echo ERROR: mvn not found. Install Maven 3.6+. && exit /b 1)
+if not exist "%ICON%" (echo ERROR: Installer icon not found: %ICON% && exit /b 1)
 
 :: ── 2. Download JavaFX SDK if not already present ───────────────────────────
 if not exist "%PROJECT_DIR%\build-tools" mkdir "%PROJECT_DIR%\build-tools"

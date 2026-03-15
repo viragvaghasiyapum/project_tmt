@@ -32,7 +32,7 @@ JAVAFX_JMODS_ZIP="$PROJECT_DIR/build-tools/openjfx-linux-jmods.zip"
 
 DIST_DIR="$PROJECT_DIR/dist"
 INPUT_DIR="$PROJECT_DIR/build-tools/jpackage-input"
-ICON="$PROJECT_DIR/src/main/resources/icons/philipps-blue.png"
+ICON="$PROJECT_DIR/src/main/resources/icons/philipps-blue-installer.png"
 
 # ── 1. Verify prerequisites ──────────────────────────────────────────────────
 echo "==> Checking prerequisites..."
@@ -52,6 +52,10 @@ fi
 
 if ! command -v mvn &>/dev/null; then
     echo "ERROR: mvn not found. Install Maven 3.6+." && exit 1
+fi
+
+if [[ ! -f "$ICON" ]]; then
+    echo "ERROR: Installer icon not found: $ICON" && exit 1
 fi
 
 if ! dpkg -l fakeroot &>/dev/null 2>&1; then

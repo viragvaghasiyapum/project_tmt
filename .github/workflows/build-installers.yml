@@ -70,7 +70,7 @@ jobs:
             --java-options "--add-opens java.base/java.time=ALL-UNNAMED" \
             --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" \
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" \
-            --icon src/main/resources/icons/philipps-blue.png \
+            --icon src/main/resources/icons/philipps-blue-installer.png \
             --linux-package-name thesis-management-tool \
             --linux-app-category Education \
             --linux-shortcut \
@@ -159,7 +159,7 @@ jobs:
             --java-options "--add-opens java.base/java.time=ALL-UNNAMED" `
             --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" `
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" `
-            --icon "src\main\resources\icons\philipps-blue.png" `
+            --icon "src\main\resources\icons\philipps-blue.ico" `
             --win-dir-chooser `
             --win-menu `
             --win-shortcut `
@@ -213,19 +213,6 @@ jobs:
           mkdir -p build-tools/jpackage-input dist
           cp target/thesis-management-tool-1.0-fat.jar build-tools/jpackage-input/app.jar
 
-          # Convert .png icon to .icns (required by macOS jpackage)
-          mkdir -p /tmp/tmt.iconset
-          sips -z 16 16   src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_16x16.png
-          sips -z 32 32   src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_16x16@2x.png
-          sips -z 32 32   src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_32x32.png
-          sips -z 64 64   src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_32x32@2x.png
-          sips -z 128 128 src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_128x128.png
-          sips -z 256 256 src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_128x128@2x.png
-          sips -z 256 256 src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_256x256.png
-          sips -z 512 512 src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_256x256@2x.png
-          sips -z 512 512 src/main/resources/icons/philipps-blue.png --out /tmp/tmt.iconset/icon_512x512.png
-          iconutil -c icns /tmp/tmt.iconset -o /tmp/tmt.icns
-
           jpackage \
             --type dmg \
             --name ThesisManagementTool \
@@ -245,7 +232,7 @@ jobs:
             --java-options "--add-opens java.base/java.time=ALL-UNNAMED" \
             --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" \
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" \
-            --icon /tmp/tmt.icns \
+            --icon src/main/resources/icons/philipps-blue.icns \
             --mac-package-name ThesisManagementTool \
             --dest dist
 
