@@ -160,7 +160,7 @@ jpackage \
 
 DEB_FILE=$(ls -1 "$DIST_DIR"/*.deb 2>/dev/null | head -n 1 || true)
 if [[ -n "$DEB_FILE" ]]; then
-    echo "==> Patching desktop entry StartupWMClass in $(basename "$DEB_FILE")..."
+    echo "==> Patching desktop entry WMClass hints in $(basename "$DEB_FILE")..."
     PATCH_DIR=$(mktemp -d)
     UNPACKED_DIR="$PATCH_DIR/unpacked"
     dpkg-deb -R "$DEB_FILE" "$UNPACKED_DIR"
@@ -176,9 +176,15 @@ if [[ -n "$DEB_FILE" ]]; then
         fi
 
         if grep -q '^StartupWMClass=' "$desktop_file"; then
-            sed -i 's/^StartupWMClass=.*/StartupWMClass=app.main/' "$desktop_file"
+            sed -i 's/^StartupWMClass=.*/StartupWMClass=app.Main/' "$desktop_file"
         else
-            sed -i '/^Icon=/a StartupWMClass=app.main' "$desktop_file"
+            sed -i '/^Icon=/a StartupWMClass=app.Main' "$desktop_file"
+        fi
+
+        if grep -q '^X-GNOME-WMClass=' "$desktop_file"; then
+            sed -i 's/^X-GNOME-WMClass=.*/X-GNOME-WMClass=app.Main/' "$desktop_file"
+        else
+            sed -i '/^StartupWMClass=/a X-GNOME-WMClass=app.Main' "$desktop_file"
         fi
     done
 

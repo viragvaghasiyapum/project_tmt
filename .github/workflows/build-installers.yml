@@ -90,9 +90,15 @@ jobs:
               fi
 
               if grep -q '^StartupWMClass=' "$desktop_file"; then
-                sed -i 's/^StartupWMClass=.*/StartupWMClass=app.main/' "$desktop_file"
+                sed -i 's/^StartupWMClass=.*/StartupWMClass=app.Main/' "$desktop_file"
               else
-                sed -i '/^Icon=/a StartupWMClass=app.main' "$desktop_file"
+                sed -i '/^Icon=/a StartupWMClass=app.Main' "$desktop_file"
+              fi
+
+              if grep -q '^X-GNOME-WMClass=' "$desktop_file"; then
+                sed -i 's/^X-GNOME-WMClass=.*/X-GNOME-WMClass=app.Main/' "$desktop_file"
+              else
+                sed -i '/^StartupWMClass=/a X-GNOME-WMClass=app.Main' "$desktop_file"
               fi
             done
 
