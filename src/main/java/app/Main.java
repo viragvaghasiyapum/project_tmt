@@ -12,10 +12,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.awt.GraphicsEnvironment;
-import java.awt.Taskbar;
-import java.awt.image.BufferedImage;
-import javax.imageio.ImageIO;
 import app.services.DataInitializationService;
 import app.services.FullTextSearchService;
 import app.services.ConfigService;
@@ -59,7 +55,6 @@ public class Main extends Application {
         scene.getStylesheets().add(getClass().getResource("/styles/main.css").toExternalForm());
         
         StageIconHelper.applyAppIcon(primaryStage);
-        applyTaskbarIcon();
         registerGlobalStageIconPropagation();
         
         primaryStage.setTitle("TMT - " + i18n.getString("login.button"));
@@ -158,32 +153,6 @@ public class Main extends Application {
             LogManager.logSystemWarning("Could not create app directories: " + e.getMessage());
         }
         launch(args);
-    }
-
-    private void applyTaskbarIcon() {
-        try {
-            String osName = System.getProperty("os.name", "").toLowerCase();
-            if (osName.contains("linux")) {
-                return;
-            }
-
-            if (GraphicsEnvironment.isHeadless() || !Taskbar.isTaskbarSupported()) {
-                return;
-            }
-
-            try (InputStream is = getClass().getResourceAsStream("/icons/philipps-blue.png")) {
-                if (is == null) {
-                    return;
-                }
-
-                BufferedImage image = ImageIO.read(is);
-                if (image != null) {
-                    Taskbar.getTaskbar().setIconImage(image);
-                }
-            }
-        } catch (Exception e) {
-            LogManager.logSystemWarning("Could not apply taskbar icon - " + e.getMessage());
-        }
     }
 
     private void registerGlobalStageIconPropagation() {
