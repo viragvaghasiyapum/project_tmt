@@ -108,9 +108,9 @@
     
     <!-- Important Warning about Database Backup -->
     <VBox spacing="5" styleClass="warning-box" style="-fx-background-color: #fff3cd; -fx-border-color: #ffc107; -fx-border-width: 2; -fx-padding: 10; -fx-background-radius: 5; -fx-border-radius: 5;">
-        <Label text="%importexport.import.warning.title" styleClass="warning-title" style="-fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #856404;"/>
+        <Label text="%importexport.import.warning.title" styleClass="warning-title" style="-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #856404;"/>
         <Label text="%importexport.import.warning.message" 
-               wrapText="true" styleClass="warning-text" style="-fx-font-size: 12px; -fx-text-fill: #856404;"/>
+               wrapText="true" styleClass="warning-text" style="-fx-font-size: 14px; -fx-text-fill: #856404;"/>
     </VBox>
     
     <!-- CSV Format Info -->
@@ -123,7 +123,7 @@
             <Label text="student_id, name, surname, uni_email, private_email, phone, postal_address, dob, birth_place, degree, field_of_study, examination_regulations, title, examiner, reviewer, start_date, end_date, submitted_date, preferred_lang, alumni_participation, requirement_met, comment, research_group, extension_1, extension_2, first_review_deadline, first_review_received_date, defense_date, degree_completion_date, certificate_issued, certificate_issue_date, form_version, is_external_thesis" 
                    wrapText="true" styleClass="format-detail"/>
             <Label text="%importexport.csvformat.note1" 
-                   styleClass="help-text" wrapText="true" style="-fx-font-style: italic; -fx-font-size: 11px;"/>
+                   styleClass="help-text" wrapText="true" style="-fx-font-style: italic; -fx-font-size: 13px;"/>
         </VBox>
         
         <Label text="%importexport.csvformat.note2" 

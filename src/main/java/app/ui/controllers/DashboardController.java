@@ -50,6 +50,7 @@ public class DashboardController {
     private CsvImportExportService csvService;
     private ConfigService configService;
     private I18nManager i18n;
+    private volatile boolean dashboardRefreshInProgress = false;
     
     public DashboardController() {
         instance = this;
@@ -68,11 +69,8 @@ public class DashboardController {
         csvService = new CsvImportExportService();
         configService = new ConfigService();
         i18n = I18nManager.getInstance();
-        
-        loadDashboardData();
-        populateDeadlines();
-        populateOverdue();
-        loadPendingEmailCounts();
+
+        refreshDashboardAsync();
         
         // Apply font sizes
         javafx.application.Platform.runLater(() -> {
@@ -185,17 +183,89 @@ public class DashboardController {
     
     @FXML
     private void refreshDashboard() {
-        loadDashboardData();
-        populateDeadlines();
-        populateOverdue();
-        loadPendingEmailCounts();
+        refreshDashboardAsync();
     }
     
     /**
      * Public refresh method called when dashboard becomes visible
      */
     public void refresh() {
-        refreshDashboard();
+        refreshDashboardAsync();
+    }
+
+    private void refreshDashboardAsync() {
+        if (dashboardRefreshInProgress) {
+            return;
+        }
+        dashboardRefreshInProgress = true;
+
+        Thread worker = new Thread(() -> {
+            DashboardSnapshot snapshot = fetchDashboardSnapshot();
+
+            javafx.application.Platform.runLater(() -> {
+                try {
+                    applyDashboardSnapshot(snapshot);
+                } finally {
+                    dashboardRefreshInProgress = false;
+                }
+            });
+        }, "dashboard-refresh");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private DashboardSnapshot fetchDashboardSnapshot() {
+        DashboardSnapshot snapshot = new DashboardSnapshot();
+        try {
+            long[] stats = thesisService.getDashboardStats();
+            snapshot.completed = stats[0];
+            snapshot.inProgress = stats[1];
+            snapshot.inReview = stats[2];
+            snapshot.upcomingTheses = thesisService.getUpcomingDeadlines();
+            snapshot.overdueTheses = thesisService.getOverdueTheses();
+
+            int reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
+            LocalDate checkDate = LocalDate.now().plusDays(reminderDays);
+
+            snapshot.pendingDeadlineCount = thesisService.countThesesNeedingDeadlineEmail(checkDate);
+            snapshot.pendingRegistrationCount = thesisService.countThesesNeedingRegistrationEmail();
+            snapshot.pendingSubmissionCount = thesisService.countThesesNeedingSubmissionEmail();
+        } catch (Exception e) {
+            // Keep defaults from snapshot (zeros/empty lists)
+        }
+
+        return snapshot;
+    }
+
+    private void applyDashboardSnapshot(DashboardSnapshot snapshot) {
+        completedCount.setText(String.valueOf(snapshot.completed));
+        inProgressCount.setText(String.valueOf(snapshot.inProgress));
+        inReviewCount.setText(String.valueOf(snapshot.inReview));
+
+        allDeadlines = snapshot.upcomingTheses.stream()
+            .map(t -> new DeadlineItem(String.valueOf(t.getId()), t.getTitle(), t.getEndDate()))
+            .collect(Collectors.toList());
+        updateDeadlinesDisplay();
+
+        allOverdue = snapshot.overdueTheses.stream()
+            .map(t -> new DeadlineItem(String.valueOf(t.getId()), t.getTitle(), t.getEndDate()))
+            .collect(Collectors.toList());
+        updateOverdueDisplay();
+
+        pendingRegistrationCount.setText(String.valueOf(snapshot.pendingRegistrationCount));
+        pendingSubmissionCount.setText(String.valueOf(snapshot.pendingSubmissionCount));
+        pendingDeadlineCount.setText(String.valueOf(snapshot.pendingDeadlineCount));
+    }
+
+    private static class DashboardSnapshot {
+        long completed = 0;
+        long inProgress = 0;
+        long inReview = 0;
+        List<Thesis> upcomingTheses = List.of();
+        List<Thesis> overdueTheses = List.of();
+        long pendingRegistrationCount = 0;
+        long pendingSubmissionCount = 0;
+        long pendingDeadlineCount = 0;
     }
     
     // ========================

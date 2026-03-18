@@ -653,10 +653,9 @@ public class ThesisGridController {
         // Language (editable ComboBox)
         colPreferredLang.setCellValueFactory(new PropertyValueFactory<>("preferredLang"));
         setupEditableComboBoxColumn(colPreferredLang, "language", (thesis, newValue) -> {
-            String normalizedValue = I18nManager.normalizeLanguageCode(newValue);
             String oldValue = thesis.getPreferredLang();
             FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
-                thesis, i18n.getString("column.lang"), oldValue, normalizedValue,
+                thesis, i18n.getString("column.lang"), oldValue, newValue,
                 Thesis::setPreferredLang, Thesis::getPreferredLang,
                 () -> thesisService.save(thesis)
             );
@@ -1303,15 +1302,7 @@ public class ThesisGridController {
                 // Load dropdown values from ConfigService
                 comboBox.getItems().clear();
                 List<String> values = configService.getDropdownValues(dropdownCategory);
-                if ("language".equals(dropdownCategory)) {
-                    LinkedHashSet<String> normalized = new LinkedHashSet<>();
-                    for (String value : values) {
-                        normalized.add(I18nManager.normalizeLanguageCode(value));
-                    }
-                    comboBox.getItems().addAll(normalized);
-                } else {
-                    comboBox.getItems().addAll(values);
-                }
+                comboBox.getItems().addAll(values);
                 
                 comboBox.setOnKeyPressed(event -> {
                     switch (event.getCode()) {
@@ -1347,10 +1338,12 @@ public class ThesisGridController {
                     return;
                 }
                 String newValue = comboBox.getValue();
-                if (newValue != null && !newValue.trim().isEmpty()) {
-                    String valueToStore = newValue.trim();
-                    if ("language".equals(dropdownCategory)) {
-                        valueToStore = I18nManager.normalizeLanguageCode(valueToStore);
+                if (newValue != null) {
+                    String valueToStore = ValidationUtils.sanitize(newValue).trim();
+                    if (valueToStore.isEmpty()) {
+                        comboBox.setValue(originalValue);
+                        cancelEdit();
+                        return;
                     }
                     updateHandler.update(editingThesis, valueToStore);
                     commitEdit(valueToStore);
@@ -1488,9 +1481,9 @@ public class ThesisGridController {
                     deleteBtn.setText("Del");
                 }
                 
-                editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
-                emailBtn.setStyle("-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
-                deleteBtn.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 6 2 6;");
+                editBtn.setStyle("-fx-background-color: #007bff; -fx-text-fill: white; -fx-font-size: 12px; -fx-padding: 2 6 2 6;");
+                emailBtn.setStyle("-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-size: 12px; -fx-padding: 2 6 2 6;");
+                deleteBtn.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white; -fx-font-size: 12px; -fx-padding: 2 6 2 6;");
                 
                 // Add tooltips
                 editBtn.setTooltip(new Tooltip(i18n.getString("thesisgrid.action.edit")));
@@ -1895,13 +1888,13 @@ public class ThesisGridController {
             // Add search tag with modern styling
             if (hasSearch) {
                 Label searchTag = new Label(i18n.getString("thesisgrid.filter.tag.search") + truncateText(currentSearchKeyword, 30));
-                searchTag.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 12px; -fx-font-weight: 500;");
+                searchTag.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 14px; -fx-font-weight: 500;");
                 searchTag.setTooltip(new javafx.scene.control.Tooltip(i18n.getString("thesisgrid.filter.tag.search") + currentSearchKeyword));
                 
                 Button removeBtn = new Button("x");
-                removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;");
-                removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10;"));
-                removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;"));
+                removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 16px; -fx-font-weight: bold;");
+                removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 10;"));
+                removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 16px; -fx-font-weight: bold;"));
                 removeBtn.setOnAction(e -> {
                     searchField.clear();
                 });
@@ -2064,13 +2057,13 @@ public class ThesisGridController {
      */
     private void addFilterTag(String text, String color, String filterField) {
         Label tag = new Label(text);
-        tag.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 12px; -fx-font-weight: 500;");
+        tag.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-padding: 6 12; -fx-background-radius: 15; -fx-font-size: 14px; -fx-font-weight: 500;");
         tag.setTooltip(new javafx.scene.control.Tooltip(text)); // Full text on hover
         
         Button removeBtn = new Button("x");
-        removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;");
-        removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10;"));
-        removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 14px; -fx-font-weight: bold;"));
+        removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 16px; -fx-font-weight: bold;");
+        removeBtn.setOnMouseEntered(e -> removeBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 10;"));
+        removeBtn.setOnMouseExited(e -> removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 0 6; -fx-font-size: 16px; -fx-font-weight: bold;"));
         removeBtn.setOnAction(e -> {
             // Remove this specific filter
             removeFilter(filterField);
@@ -2357,13 +2350,10 @@ public class ThesisGridController {
         langText.setPrefWidth(350);
         langText.setStyle("-fx-background-radius: 5;");
         langText.getItems().add("");
-        LinkedHashSet<String> filterLanguages = new LinkedHashSet<>();
-        for (String value : configService.getDropdownValues("language")) {
-            filterLanguages.add(I18nManager.normalizeLanguageCode(value));
-        }
+        LinkedHashSet<String> filterLanguages = new LinkedHashSet<>(configService.getDropdownValues("language"));
         langText.getItems().addAll(filterLanguages);
         if (currentFilterValues.containsKey("language")) {
-            langText.setValue(I18nManager.normalizeLanguageCode((String) currentFilterValues.get("language")));
+            langText.setValue((String) currentFilterValues.get("language"));
         }
         langBox.getChildren().addAll(langLabel, langText);
         
@@ -2727,7 +2717,7 @@ public class ThesisGridController {
         
         // Email Status Filters Section
         Label emailHeader = new Label(i18n.getString("thesisgrid.filters.status.email"));
-        emailHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #34495e;");
+        emailHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #34495e;");
         
         // Registration Email Sent
         VBox regEmailBox = new VBox(8);
@@ -3040,9 +3030,9 @@ public class ThesisGridController {
                 
                 // Language
                 if (langText.getValue() != null && !langText.getValue().trim().isEmpty()) {
-                    String normalizedLang = I18nManager.normalizeLanguageCode(langText.getValue().trim());
-                    filters.setPreferredLang(normalizedLang);
-                    filterValues.put("language", normalizedLang);
+                    String selectedLang = ValidationUtils.sanitize(langText.getValue()).trim();
+                    filters.setPreferredLang(selectedLang);
+                    filterValues.put("language", selectedLang);
                     hasAnyFilter = true;
                 }
                 

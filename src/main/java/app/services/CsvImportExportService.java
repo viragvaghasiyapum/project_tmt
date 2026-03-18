@@ -2,7 +2,6 @@ package app.services;
 
 import app.entities.Thesis;
 import app.config.LogManager;
-import app.utils.I18nManager;
 import app.utils.ThesisValidation;
 
 import java.io.*;
@@ -148,7 +147,7 @@ public class CsvImportExportService {
             thesis.getStartDate() != null ? thesis.getStartDate().format(DATE_FORMATTER) : "",
             thesis.getEndDate() != null ? thesis.getEndDate().format(DATE_FORMATTER) : "",
             thesis.getSubmittedDate() != null ? thesis.getSubmittedDate().format(DATE_FORMATTER) : "",
-            escapeCsv(I18nManager.normalizeLanguageCode(thesis.getPreferredLang())),
+            escapeCsv(thesis.getPreferredLang()),
             thesis.getAlumniParticipation() != null ? thesis.getAlumniParticipation().toString() : "false",
             thesis.getRequirementMet() != null ? thesis.getRequirementMet().toString() : "false",
             escapeCsv(thesis.getComment()),
@@ -284,7 +283,7 @@ public class CsvImportExportService {
                     }
                     
                     String preferredLanguage = fields[18].trim().isEmpty() ? "DE" : fields[18].trim();
-                    thesis.setPreferredLang(I18nManager.normalizeLanguageCode(preferredLanguage));
+                    thesis.setPreferredLang(preferredLanguage);
                     thesis.setAlumniParticipation(Boolean.parseBoolean(fields[19].trim()));
                     thesis.setRequirementMet(Boolean.parseBoolean(fields[20].trim()));
                     thesis.setComment(fields[21].trim());

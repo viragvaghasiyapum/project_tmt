@@ -332,17 +332,23 @@ public class ConfigService {
     }
     
     /**
-     * Pre-load all dropdown categories and settings into cache (optional optimization)
+     * Pre-load dropdown categories into cache (optional optimization)
      */
-    public void warmupCache() {
+    public void warmupDropdownCache() {
         if (!cacheInitialized) {
-            // Preload all dropdown types from form_dropdown_values (stored as JSON)
             String[] types = {"examiner", "reviewer", "language", "degree", "field_of_study"};
             for (String type : types) {
                 getDropdownValues(type);
             }
             cacheInitialized = true;
         }
+    }
+
+    /**
+     * Pre-load all dropdown categories and settings into cache (optional optimization)
+     */
+    public void warmupCache() {
+        warmupDropdownCache();
         
         // Load settings cache
         if (!settingsCacheInitialized) {

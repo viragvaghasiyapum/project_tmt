@@ -167,7 +167,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     
     private Label createSectionHeader(String text) {
         Label header = new Label(text);
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #2c3e50;");
+        header.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #2c3e50;");
         return header;
     }
     
@@ -306,7 +306,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
 
         LinkedHashSet<String> normalizedLanguageValues = new LinkedHashSet<>();
         for (String value : configService.getDropdownValues("language")) {
-            normalizedLanguageValues.add(normalizePreferredLanguageCode(value));
+            normalizedLanguageValues.add(value);
         }
         if (normalizedLanguageValues.isEmpty()) {
             normalizedLanguageValues.add("DE");
@@ -589,7 +589,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         }
         
         if (thesis.getPreferredLang() != null) {
-            preferredLangComboBox.setValue(normalizePreferredLanguageCode(thesis.getPreferredLang()));
+            preferredLangComboBox.setValue(thesis.getPreferredLang());
         }
         if (thesis.getAlumniParticipation() != null) {
             alumniParticipationCheck.setSelected(thesis.getAlumniParticipation());
@@ -771,7 +771,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         thesis.setStartDate(startDatePicker.getValue());
         thesis.setEndDate(endDatePicker.getValue());
         thesis.setSubmittedDate(submittedDatePicker.getValue());
-        thesis.setPreferredLang(normalizePreferredLanguageCode(ValidationUtils.sanitize(preferredLangComboBox.getValue())));
+        thesis.setPreferredLang(ValidationUtils.sanitize(preferredLangComboBox.getValue()));
         thesis.setAlumniParticipation(alumniParticipationCheck.isSelected());
         thesis.setRequirementMet(requirementMetCheck.isSelected());
         
@@ -807,9 +807,5 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     public static Optional<Thesis> showEditDialog(Thesis thesis) {
         AddEditThesisDialog dialog = new AddEditThesisDialog(thesis);
         return dialog.showAndWait();
-    }
-
-    private String normalizePreferredLanguageCode(String value) {
-        return I18nManager.normalizeLanguageCode(value);
     }
 }

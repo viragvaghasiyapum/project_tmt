@@ -152,30 +152,30 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         
         // Raw data section
         Label rawLabel = new Label(wasCompressed ? i18n.getString("dialog.scan.label.compressed") : i18n.getString("dialog.scan.label.raw"));
-        rawLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
+        rawLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
         
         TextArea rawDataArea = new TextArea(rawData);
         rawDataArea.setEditable(false);
         rawDataArea.setWrapText(true);
         rawDataArea.setPrefRowCount(wasCompressed ? 2 : 4);
-        rawDataArea.setStyle("-fx-font-family: 'DejaVu Sans Mono', 'Courier New', Consolas, monospace; -fx-font-size: 11px;");
+        rawDataArea.setStyle("-fx-font-family: 'Source Sans 3', 'Segoe UI', 'Noto Sans', sans-serif; -fx-font-size: 13px;");
         VBox decompressedSection = new VBox(5);
         if (wasCompressed && decodedData != null) {
             Label decompressedLabel = new Label(i18n.getString("dialog.scan.label.decompressed"));
-            decompressedLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
+            decompressedLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
             
             TextArea decompressedArea = new TextArea(decodedData);
             decompressedArea.setEditable(false);
             decompressedArea.setWrapText(true);
             decompressedArea.setPrefRowCount(3);
-            decompressedArea.setStyle("-fx-font-family: 'DejaVu Sans Mono', 'Courier New', Consolas, monospace; -fx-font-size: 11px;");
+            decompressedArea.setStyle("-fx-font-family: 'Source Sans 3', 'Segoe UI', 'Noto Sans', sans-serif; -fx-font-size: 13px;");
             
             decompressedSection.getChildren().addAll(decompressedLabel, decompressedArea);
         }
         
         // Parsed data section
         Label parsedLabel = new Label(i18n.getString("dialog.scan.label.parsed"));
-        parsedLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 10 0 0 0;");
+        parsedLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 15px; -fx-padding: 10 0 0 0;");
         
         GridPane grid = new GridPane();
         grid.setHgap(10);
@@ -226,7 +226,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             infoText += "  |  " + i18n.getString("dialog.scan.info.compression", Math.abs(compressionRatio));
         }
         Label infoLabel = new Label(infoText);
-        infoLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #7f8c8d;");
+        infoLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #7f8c8d;");
         infoBox.getChildren().add(infoLabel);
         
         vbox.getChildren().addAll(
@@ -484,7 +484,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             thesis.setStartDate(parseDate(getFieldValue("start_date")));
             thesis.setEndDate(parseDate(getFieldValue("end_date")));
             thesis.setSubmittedDate(parseDate(getFieldValue("submitted_date")));
-            thesis.setPreferredLang(I18nManager.normalizeLanguageCode(getFieldValue("preferred_lang", "DE")));
+            thesis.setPreferredLang(getFieldValue("preferred_lang", "DE"));
             thesis.setAlumniParticipation(parseBoolean(getFieldValue("alumni_participation")));
             thesis.setRequirementMet(parseBoolean(getFieldValue("requirement_met")));
             thesis.setComment(getFieldValue("comment"));

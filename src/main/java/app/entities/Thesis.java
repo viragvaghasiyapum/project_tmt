@@ -12,6 +12,9 @@ import java.time.LocalDate;
     @Index(name = "idx_thesis_student_id", columnList = "student_id"),
     @Index(name = "idx_thesis_end_date", columnList = "end_date"),
     @Index(name = "idx_thesis_submitted_date", columnList = "submitted_date"),
+    @Index(name = "idx_thesis_deadline_pending", columnList = "submitted_date, end_date, deadline_email_sent"),
+    @Index(name = "idx_thesis_registration_pending", columnList = "registration_email_sent"),
+    @Index(name = "idx_thesis_submission_pending", columnList = "submission_email_sent"),
     @Index(name = "idx_thesis_updated_at", columnList = "updated_at"),
     @Index(name = "idx_thesis_duplicate_check", columnList = "student_id, degree, field_of_study, submitted_date")
 })

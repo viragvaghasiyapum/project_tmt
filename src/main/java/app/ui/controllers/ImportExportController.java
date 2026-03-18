@@ -311,7 +311,7 @@ public class ImportExportController {
                 
                 // Title
                 Label titleLabel = new Label(operationTitle);
-                titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+                titleLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
                 
                 // Progress bar
                 operationProgressBar = new ProgressBar(0);
@@ -321,11 +321,11 @@ public class ImportExportController {
                 
                 // Percentage label
                 progressPercentLabel = new Label("0%");
-                progressPercentLabel.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2196F3;");
+                progressPercentLabel.setStyle("-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2196F3;");
                 
                 // Status label
                 progressStatusLabel = new Label(i18n.getString("importexport.progress.initializing"));
-                progressStatusLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #666;");
+                progressStatusLabel.setStyle("-fx-font-size: 15px; -fx-text-fill: #666;");
                 progressStatusLabel.setMaxWidth(400);
                 progressStatusLabel.setWrapText(true);
                 progressStatusLabel.setAlignment(Pos.CENTER);

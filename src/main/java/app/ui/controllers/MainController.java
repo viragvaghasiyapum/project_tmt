@@ -9,7 +9,7 @@ import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
-import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
 import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -17,6 +17,9 @@ import javafx.animation.Interpolator;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import javafx.scene.CacheHint;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.Node;
 import java.io.IOException;
 import app.services.QRScannerService;
 import app.services.ThesisService;
@@ -47,9 +50,9 @@ public class MainController {
     @FXML private VBox contentArea;
     @FXML private VBox dashboardContent;
     @FXML private DashboardController dashboardContentController; // Injected controller for included dashboard.fxml
-    @FXML private BorderPane thesisGridContent;
-    @FXML private ScrollPane importExportContent;
-    @FXML private BorderPane settingsContent;
+    @FXML private StackPane thesisGridHost;
+    @FXML private StackPane importExportHost;
+    @FXML private StackPane settingsHost;
     
     // Status bar components
     @FXML private Label statusLabel;
@@ -62,12 +65,27 @@ public class MainController {
     @FXML private Button scannerConnectBtn;
     
     private boolean sidebarCollapsed = false;
+    private boolean sidebarAnimating = false;
+    private boolean contentSwitchAnimating = false;
+    private Node activeContentNode;
     private final double SIDEBAR_EXPANDED_WIDTH = 270.0;
     private final double SIDEBAR_COLLAPSED_WIDTH = 60.0;
+    private static final Duration SIDEBAR_ANIMATION_DURATION = Duration.millis(260);
+    private static final Interpolator SIDEBAR_INTERPOLATOR = Interpolator.SPLINE(0.2, 0.0, 0.2, 1.0);
+    private static final Duration CONTENT_FADE_OUT_DURATION = Duration.millis(90);
+    private static final Duration CONTENT_FADE_IN_DURATION = Duration.millis(140);
+    private static final String THESIS_GRID_FXML = "/ui/thesis-grid.fxml";
+    private static final String IMPORT_EXPORT_FXML = "/ui/import-export.fxml";
+    private static final String SETTINGS_FXML = "/ui/settings.fxml";
     
     // Menu toggle icons
     private Image menuIcon;
     private Image closeIcon;
+
+    private String dashboardNavText;
+    private String thesisGridNavText;
+    private String importExportNavText;
+    private String settingsNavText;
     
     private I18nManager i18n;
     
@@ -81,6 +99,12 @@ public class MainController {
     
     public void initialize() {
         i18n = I18nManager.getInstance();
+
+        dashboardNavText = " " + i18n.getString("main.navigation.dashboard");
+        thesisGridNavText = " " + i18n.getString("main.navigation.thesisgrid");
+        importExportNavText = " " + i18n.getString("main.navigation.importexport");
+        settingsNavText = " " + i18n.getString("main.navigation.settings");
+        setSidebarExpandedText();
         
         // Load toggle icons
         try {
@@ -97,6 +121,7 @@ public class MainController {
         
         updateUserDisplay();
         setupScanner();
+        activeContentNode = dashboardContent;
         
         // Apply font sizes to all UI elements
         Platform.runLater(() -> {
@@ -117,6 +142,11 @@ public class MainController {
     // Sidebar toggle functionality
     @FXML
     private void toggleSidebar() {
+        if (sidebarAnimating) {
+            return;
+        }
+
+        sidebarAnimating = true;
         sidebarCollapsed = !sidebarCollapsed;
         
         // Update menu toggle icon (fixed: reversed logic)
@@ -124,92 +154,79 @@ public class MainController {
             ImageView iconView = (ImageView) menuToggleBtn.getGraphic();
             iconView.setImage(sidebarCollapsed ? menuIcon : closeIcon);
         }
-        
-        Timeline timeline = new Timeline();
-        
+
         if (sidebarCollapsed) {
-            // Fade out logo quickly first
-            KeyFrame logoFadeOut = new KeyFrame(Duration.millis(150),
-                new KeyValue(logoLabel != null ? logoLabel.opacityProperty() : dashboardBtn.opacityProperty(), 0.0, Interpolator.EASE_IN));
-            
-            // Fade out button text
-            KeyFrame fadeOut = new KeyFrame(Duration.millis(200),
-                new KeyValue(dashboardBtn.opacityProperty(), 0.0, Interpolator.EASE_IN),
-                new KeyValue(thesisGridBtn.opacityProperty(), 0.0, Interpolator.EASE_IN),
-                new KeyValue(importExportBtn.opacityProperty(), 0.0, Interpolator.EASE_IN));
-            
-            // Collapse sidebar width
-            KeyFrame collapse = new KeyFrame(Duration.millis(350), 
-                new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_COLLAPSED_WIDTH, Interpolator.EASE_BOTH));
-            
-            timeline.getKeyFrames().addAll(logoFadeOut, fadeOut, collapse);
-            
-            // Hide logo immediately after its fade
-            Timeline logoHide = new Timeline(new KeyFrame(Duration.millis(150), e -> {
+            setSidebarCollapsedText();
+            setSidebarButtonsGraphicOnly(true);
+            if (logoLabel != null) {
+                logoLabel.setOpacity(0.0);
+                logoLabel.setVisible(false);
+                logoLabel.setManaged(false);
+            }
+        } else {
+            setSidebarExpandedText();
+            setSidebarButtonsGraphicOnly(false);
+            if (logoLabel != null) {
+                logoLabel.setOpacity(0.0);
+                logoLabel.setVisible(false);
+                logoLabel.setManaged(false);
+            }
+        }
+
+        double currentWidth = sidebar.getWidth() > 0 ? sidebar.getWidth() : sidebar.getPrefWidth();
+        double targetWidth = sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH;
+
+        sidebar.setCache(true);
+        sidebar.setCacheHint(CacheHint.SPEED);
+
+        Timeline timeline = new Timeline(
+            new KeyFrame(Duration.ZERO,
+                new KeyValue(sidebar.prefWidthProperty(), currentWidth)
+            ),
+            new KeyFrame(SIDEBAR_ANIMATION_DURATION,
+                new KeyValue(sidebar.prefWidthProperty(), targetWidth, SIDEBAR_INTERPOLATOR)
+            )
+        );
+
+        timeline.setOnFinished(e -> {
+            if (sidebarCollapsed) {
                 if (logoLabel != null) {
                     logoLabel.setVisible(false);
                     logoLabel.setManaged(false);
                 }
-            }));
-            logoHide.play();
-            
-            timeline.setOnFinished(e -> {
-                // Hide button text after animation
-                dashboardBtn.setText("");
-                thesisGridBtn.setText("");
-                importExportBtn.setText("");
-                settingsBtn.setText("");
-                
-                // Reset opacity for icons
-                dashboardBtn.setOpacity(1.0);
-                thesisGridBtn.setOpacity(1.0);
-                importExportBtn.setOpacity(1.0);
-                settingsBtn.setOpacity(1.0);
-            });
-        } else {
-            // Start expansion animation first
-            KeyFrame expand = new KeyFrame(Duration.millis(300), 
-                new KeyValue(sidebar.prefWidthProperty(), SIDEBAR_EXPANDED_WIDTH, Interpolator.EASE_BOTH));
-            
-            timeline.getKeyFrames().add(expand);
-            
-            // Set text and fade in after sidebar starts expanding
-            Timeline delayedText = new Timeline(new KeyFrame(Duration.millis(100), e -> {
-                // Show text
-                dashboardBtn.setText(" " + i18n.getString("main.navigation.dashboard"));
-                thesisGridBtn.setText(" " + i18n.getString("main.navigation.thesisgrid"));
-                importExportBtn.setText(" " + i18n.getString("main.navigation.importexport"));
-                settingsBtn.setText(" " + i18n.getString("main.navigation.settings"));
-                
-                // Start with 0 opacity
-                dashboardBtn.setOpacity(0.0);
-                thesisGridBtn.setOpacity(0.0);
-                importExportBtn.setOpacity(0.0);
-                settingsBtn.setOpacity(0.0);
-                
-                // Show logo label
-                if (logoLabel != null) {
-                    logoLabel.setVisible(true);
-                    logoLabel.setManaged(true);
-                    logoLabel.setOpacity(0.0);
-                }
-                
-                // Fade in text
-                Timeline fadeIn = new Timeline(
-                    new KeyFrame(Duration.millis(300),
-                        new KeyValue(dashboardBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
-                        new KeyValue(thesisGridBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
-                        new KeyValue(importExportBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
-                        new KeyValue(settingsBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT),
-                        new KeyValue(logoLabel != null ? logoLabel.opacityProperty() : dashboardBtn.opacityProperty(), 1.0, Interpolator.EASE_OUT))
-                );
-                fadeIn.play();
-            }));
-            delayedText.play();
+            } else if (logoLabel != null) {
+                logoLabel.setVisible(true);
+                logoLabel.setManaged(true);
+                logoLabel.setOpacity(1.0);
+            }
 
-        }
-        
+            sidebar.setCache(false);
+            sidebarAnimating = false;
+        });
+
         timeline.play();
+    }
+
+    private void setSidebarExpandedText() {
+        dashboardBtn.setText(dashboardNavText);
+        thesisGridBtn.setText(thesisGridNavText);
+        importExportBtn.setText(importExportNavText);
+        settingsBtn.setText(settingsNavText);
+    }
+
+    private void setSidebarCollapsedText() {
+        dashboardBtn.setText("");
+        thesisGridBtn.setText("");
+        importExportBtn.setText("");
+        settingsBtn.setText("");
+    }
+
+    private void setSidebarButtonsGraphicOnly(boolean graphicOnly) {
+        ContentDisplay mode = graphicOnly ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT;
+        dashboardBtn.setContentDisplay(mode);
+        thesisGridBtn.setContentDisplay(mode);
+        importExportBtn.setContentDisplay(mode);
+        settingsBtn.setContentDisplay(mode);
     }
     
     // Navigation methods
@@ -220,54 +237,10 @@ public class MainController {
     
     private void switchContent(String title, String status, boolean showDashboard) {
         statusLabel.setText(status);
-        
-        // Hide all content areas first
-        if (dashboardContent != null) {
-            dashboardContent.setVisible(false);
-            dashboardContent.setManaged(false);
-        }
-        if (thesisGridContent != null) {
-            thesisGridContent.setVisible(false);
-            thesisGridContent.setManaged(false);
-        }
-        if (importExportContent != null) {
-            importExportContent.setVisible(false);
-            importExportContent.setManaged(false);
-        }
-        if (settingsContent != null) {
-            settingsContent.setVisible(false);
-            settingsContent.setManaged(false);
-        }
-        
-        // Show appropriate content
-        if (showDashboard) {
-            if (dashboardContent != null) {
-                dashboardContent.setVisible(true);
-                dashboardContent.setManaged(true);
-                // Refresh dashboard data when it becomes visible
-                if (DashboardController.getInstance() != null) {
-                    DashboardController.getInstance().refresh();
-                }
-            }
-        } else if ("Thesis Grid".equals(title)) {
-            if (thesisGridContent != null) {
-                thesisGridContent.setVisible(true);
-                thesisGridContent.setManaged(true);
-            }
-        } else if ("Import/Export".equals(title)) {
-            if (importExportContent != null) {
-                importExportContent.setVisible(true);
-                importExportContent.setManaged(true);
-            }
-        } else if ("Settings".equals(title)) {
-            if (settingsContent != null) {
-                settingsContent.setVisible(true);
-                settingsContent.setManaged(true);
-                // Reload settings from cache when settings page is selected
-                if (SettingsController.getInstance() != null) {
-                    SettingsController.getInstance().reloadSettings();
-                }
-            }
+
+        Node targetNode = resolveTargetContentNode(title, showDashboard);
+        if (targetNode == null) {
+            return;
         }
         
         // Update active button styling - remove active class from all buttons
@@ -282,6 +255,146 @@ public class MainController {
             case "Thesis Grid": if (thesisGridBtn != null) thesisGridBtn.getStyleClass().add("sidebar-btn-active"); break;
             case "Import/Export": if (importExportBtn != null) importExportBtn.getStyleClass().add("sidebar-btn-active"); break;
             case "Settings": if (settingsBtn != null) settingsBtn.getStyleClass().add("sidebar-btn-active"); break;
+        }
+
+        if (contentSwitchAnimating) {
+            return;
+        }
+
+        if (activeContentNode == null) {
+            activeContentNode = findCurrentVisibleContentNode();
+        }
+
+        if (activeContentNode == targetNode) {
+            runPostSwitchActions(title, showDashboard);
+            return;
+        }
+
+        animateContentSwitch(targetNode, () -> runPostSwitchActions(title, showDashboard));
+    }
+
+    private Node resolveTargetContentNode(String title, boolean showDashboard) {
+        if (showDashboard) {
+            return dashboardContent;
+        }
+        if ("Thesis Grid".equals(title)) {
+            ensureLazyContentLoaded(thesisGridHost, THESIS_GRID_FXML);
+            return thesisGridHost != null && !thesisGridHost.getChildren().isEmpty() ? thesisGridHost : null;
+        }
+        if ("Import/Export".equals(title)) {
+            ensureLazyContentLoaded(importExportHost, IMPORT_EXPORT_FXML);
+            return importExportHost != null && !importExportHost.getChildren().isEmpty() ? importExportHost : null;
+        }
+        if ("Settings".equals(title)) {
+            ensureLazyContentLoaded(settingsHost, SETTINGS_FXML);
+            return settingsHost != null && !settingsHost.getChildren().isEmpty() ? settingsHost : null;
+        }
+        return null;
+    }
+
+    private Node findCurrentVisibleContentNode() {
+        if (dashboardContent != null && dashboardContent.isVisible()) {
+            return dashboardContent;
+        }
+        if (thesisGridHost != null && thesisGridHost.isVisible()) {
+            return thesisGridHost;
+        }
+        if (importExportHost != null && importExportHost.isVisible()) {
+            return importExportHost;
+        }
+        if (settingsHost != null && settingsHost.isVisible()) {
+            return settingsHost;
+        }
+        return dashboardContent;
+    }
+
+    private void ensureLazyContentLoaded(StackPane host, String fxmlPath) {
+        if (host == null || !host.getChildren().isEmpty()) {
+            return;
+        }
+
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlPath));
+            loader.setResources(i18n.getBundle());
+            Parent content = loader.load();
+            host.getChildren().setAll(content);
+        } catch (IOException e) {
+            LogManager.logSystemError("Failed to lazy-load content: " + fxmlPath, e);
+            if (statusLabel != null) {
+                statusLabel.setText("Failed to load view: " + fxmlPath);
+            }
+        }
+    }
+
+    private void animateContentSwitch(Node targetNode, Runnable onFinished) {
+        contentSwitchAnimating = true;
+        Node currentNode = activeContentNode;
+
+        if (currentNode == null) {
+            setContentVisibility(targetNode, true);
+            targetNode.setOpacity(0.0);
+            Timeline fadeInOnly = new Timeline(
+                new KeyFrame(Duration.ZERO, new KeyValue(targetNode.opacityProperty(), 0.0)),
+                new KeyFrame(CONTENT_FADE_IN_DURATION, new KeyValue(targetNode.opacityProperty(), 1.0, Interpolator.EASE_OUT))
+            );
+            fadeInOnly.setOnFinished(e -> {
+                activeContentNode = targetNode;
+                contentSwitchAnimating = false;
+                onFinished.run();
+            });
+            fadeInOnly.play();
+            return;
+        }
+
+        Timeline fadeOut = new Timeline(
+            new KeyFrame(Duration.ZERO, new KeyValue(currentNode.opacityProperty(), currentNode.getOpacity())),
+            new KeyFrame(CONTENT_FADE_OUT_DURATION, new KeyValue(currentNode.opacityProperty(), 0.0, Interpolator.EASE_BOTH))
+        );
+
+        fadeOut.setOnFinished(e -> {
+            setContentVisibility(currentNode, false);
+
+            setContentVisibility(targetNode, true);
+            targetNode.setOpacity(0.0);
+
+            Timeline fadeIn = new Timeline(
+                new KeyFrame(Duration.ZERO, new KeyValue(targetNode.opacityProperty(), 0.0)),
+                new KeyFrame(CONTENT_FADE_IN_DURATION, new KeyValue(targetNode.opacityProperty(), 1.0, Interpolator.EASE_OUT))
+            );
+
+            fadeIn.setOnFinished(e2 -> {
+                activeContentNode = targetNode;
+                contentSwitchAnimating = false;
+                onFinished.run();
+            });
+
+            fadeIn.play();
+        });
+
+        fadeOut.play();
+    }
+
+    private void setContentVisibility(Node node, boolean visible) {
+        if (node == null) {
+            return;
+        }
+        node.setVisible(visible);
+        node.setManaged(visible);
+        if (!visible) {
+            node.setOpacity(1.0);
+        }
+    }
+
+    private void runPostSwitchActions(String title, boolean showDashboard) {
+        if (showDashboard) {
+            if (DashboardController.getInstance() != null) {
+                DashboardController.getInstance().refresh();
+            }
+            return;
+        }
+
+        if ("Settings".equals(title) && SettingsController.getInstance() != null) {
+            SettingsController.getInstance().reloadSettings();
         }
     }
     

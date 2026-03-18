@@ -42,7 +42,7 @@ public class MailtoLinkService {
                 String deadline = thesis.getEndDate().format(DATE_FORMATTER);
                 
                 // Get template
-                String template = configService.getValue("email_and_templates", "deadline_reminder_template",
+                String template = configService.getValue("email_and_templates", "thesis_reminder_template",
                     "Dear {student_name},\\n\\nThis is a reminder that your thesis \"{thesis_title}\" is due on {deadline}.\\n\\nPlease ensure timely submission.");
                 
                 // Replace placeholders

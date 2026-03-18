@@ -28,12 +28,12 @@ public class Main extends Application {
         // Ensure UTF-8 encoding for European character support
         System.setProperty("file.encoding", "UTF-8");
 
-        // Load bundled Inter 18pt fonts for consistent cross-platform rendering.
-        loadBundledFont("/fonts/Inter_18pt-Regular.ttf");
-        loadBundledFont("/fonts/Inter_18pt-Italic.ttf");
-        loadBundledFont("/fonts/Inter_18pt-Medium.ttf");
-        loadBundledFont("/fonts/Inter_18pt-SemiBold.ttf");
-        loadBundledFont("/fonts/Inter_18pt-Bold.ttf");
+        // Load bundled Source Sans 3 fonts for consistent cross-platform rendering.
+        loadBundledFont("/fonts/SourceSans3-Regular.ttf");
+        loadBundledFont("/fonts/SourceSans3-Italic.ttf");
+        loadBundledFont("/fonts/SourceSans3-Medium.ttf");
+        loadBundledFont("/fonts/SourceSans3-SemiBold.ttf");
+        loadBundledFont("/fonts/SourceSans3-Bold.ttf");
 
         // Initialize i18n
         I18nManager i18n = I18nManager.getInstance();
@@ -97,7 +97,7 @@ public class Main extends Application {
     private void initializeCoreData() {
         try {
             DataInitializationService dataInit = new DataInitializationService();
-            dataInit.initializeDefaultData();
+            dataInit.initializeDefaultDataIfFreshInstall();
         } catch (Exception e) {
             LogManager.logSystemWarning("Could not initialize core data - " + e.getMessage());
         }
@@ -113,7 +113,7 @@ public class Main extends Application {
 
             // Pre-load dropdown values into cache
             ConfigService configService = new ConfigService();
-            configService.warmupCache();
+            configService.warmupDropdownCache();
         } catch (Exception e) {
             LogManager.logSystemWarning("Could not initialize deferred services - " + e.getMessage());
         }
@@ -138,7 +138,7 @@ public class Main extends Application {
                 Font.loadFont(is, 14);
             }
         } catch (Exception e) {
-            // Font file not present – CSS will fall back to Arial/Liberation Sans/DejaVu Sans
+            // Font file not present.
         }
     }
 

@@ -55,6 +55,13 @@ public class BackupSchedulerService {
             stopScheduler();
             return;
         }
+
+        String backupLocation = configService.getSetting("backup_location", "");
+        if (backupLocation == null || backupLocation.trim().isEmpty()) {
+            LogManager.logSystemWarning("Auto-backup is enabled but backup location is empty. Scheduler will not start.");
+            stopScheduler();
+            return;
+        }
         
         String frequency = normalizeFrequencyCode(configService.getSetting("backup_frequency", "DAILY"));
         String time = configService.getSetting("backup_time", "02:00");
@@ -127,7 +134,7 @@ public class BackupSchedulerService {
      * Core backup logic
      */
     private BackupResult performBackup() {
-        String backupLocation = configService.getValue("backup", "backup_location", "./backups");
+        String backupLocation = configService.getValue("backup", "backup_location", "");
         
         if (backupLocation == null || backupLocation.trim().isEmpty()) {
             return new BackupResult(false, null, "Backup location not configured");
@@ -304,11 +311,6 @@ public class BackupSchedulerService {
         if (upper.equals("DAILY") || upper.equals("WEEKLY") || upper.equals("MONTHLY")) {
             return upper;
         }
-
-        String lower = value.trim().toLowerCase(Locale.ROOT);
-        if (lower.equals("daily") || lower.equals("täglich") || lower.equals("taeglich")) return "DAILY";
-        if (lower.equals("weekly") || lower.equals("wöchentlich") || lower.equals("woechentlich")) return "WEEKLY";
-        if (lower.equals("monthly") || lower.equals("monatlich")) return "MONTHLY";
 
         return "DAILY";
     }

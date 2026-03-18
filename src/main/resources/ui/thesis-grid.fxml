@@ -190,11 +190,11 @@
       <!-- Left Column: Fixed width with label at top and Clear All at bottom -->
       <VBox alignment="CENTER" minWidth="150.0" maxWidth="150.0" spacing="8.0"
             style="-fx-padding: 10; -fx-background-color: #dfe6e9; -fx-background-radius: 7 0 0 7; -fx-border-color: #bdc3c7; -fx-border-width: 0 1 0 0;">
-         <Label text="%thesisgrid.activefilters" style="-fx-font-weight: bold; -fx-text-fill: #2d3436; -fx-font-size: 12px;" />
+         <Label text="%thesisgrid.activefilters" style="-fx-font-weight: bold; -fx-text-fill: #2d3436; -fx-font-size: 14px;" />
          <Separator style="-fx-background-color: #b2bec3;" />
          <Button fx:id="clearAllFiltersBtn" mnemonicParsing="false" onAction="#clearAllFilters" 
                  text="%thesisgrid.clearfilters"
-                 style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 16; -fx-background-radius: 15; -fx-cursor: hand; -fx-font-size: 11px;" />
+                 style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 16; -fx-background-radius: 15; -fx-cursor: hand; -fx-font-size: 13px;" />
       </VBox>
       <!-- Right Column: Variable width with scrollable filter tags -->
       <ScrollPane fx:id="activeFiltersScroll" fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" 

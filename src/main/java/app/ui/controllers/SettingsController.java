@@ -7,14 +7,12 @@ import javafx.stage.DirectoryChooser;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.services.UserService;
-import app.services.DataInitializationService;
 import app.entities.AppUser;
 import app.config.DatabaseIndexManager;
 import app.utils.ValidationUtils;
 import app.utils.I18nManager;
 import app.ui.FontSizeManager;
 import java.io.File;
-import java.util.Locale;
 
 public class SettingsController {
     
@@ -46,15 +44,12 @@ public class SettingsController {
     
     // User Account
     @FXML private TextField username;
-    @FXML private TextField email;
-    @FXML private PasswordField account_update_password;
     @FXML private PasswordField current_password;
     @FXML private PasswordField new_password;
     @FXML private PasswordField confirm_new_password;
     
     // Buttons
     @FXML private Button save;
-    @FXML private Button reset;
     @FXML private TabPane settings_tabs;
     
     @FXML
@@ -103,19 +98,10 @@ public class SettingsController {
     private void loadSettings() {
         // General Settings - using FXML IDs as config_key
         String storedLanguage = configService.getValue("general", "language", "DE");
-        String languageCode = I18nManager.normalizeSupportedAppLanguageCode(storedLanguage);
-        language.setValue(languageCode);
-        if (!languageCode.equalsIgnoreCase(storedLanguage)) {
-            // Migrate legacy localized values to canonical code.
-            configService.saveSettingWithCategory("general", "language", languageCode);
-        }
+        language.setValue((storedLanguage == null || storedLanguage.isBlank()) ? "DE" : storedLanguage.trim());
 
         String storedFontSize = configService.getValue("general", "ui_font_size", "OFF");
-        String fontSizeCode = normalizeFontSizeCode(storedFontSize);
-        ui_font_size.setValue(fontSizeCode);
-        if (!fontSizeCode.equalsIgnoreCase(storedFontSize)) {
-            configService.saveSettingWithCategory("general", "ui_font_size", fontSizeCode);
-        }
+        ui_font_size.setValue((storedFontSize == null || storedFontSize.isBlank()) ? "OFF" : storedFontSize.trim());
 
         notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
         notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));
@@ -124,14 +110,10 @@ public class SettingsController {
         // Backup Settings
         auto_backup.setSelected(Boolean.parseBoolean(configService.getValue("backup", "auto_backup", "false")));
         String storedFrequency = configService.getValue("backup", "backup_frequency", "DAILY");
-        String frequencyCode = normalizeBackupFrequencyCode(storedFrequency);
-        backup_frequency.setValue(frequencyCode);
-        if (!frequencyCode.equalsIgnoreCase(storedFrequency)) {
-            configService.saveSettingWithCategory("backup", "backup_frequency", frequencyCode);
-        }
+        backup_frequency.setValue((storedFrequency == null || storedFrequency.isBlank()) ? "DAILY" : storedFrequency.trim());
 
         backup_time.setText(configService.getValue("backup", "backup_time", "02:00"));
-        backup_location.setText(configService.getValue("backup", "backup_location", "./backups"));
+        backup_location.setText(configService.getValue("backup", "backup_location", ""));
         backup_retention.getValueFactory().setValue(Integer.parseInt(configService.getValue("backup", "backup_retention", "30")));
         
         // Email Message Templates (used for mailto link body content)
@@ -156,7 +138,6 @@ public class SettingsController {
         currentUser = app.config.SessionManager.getInstance().getCurrentUser();
         if (currentUser != null) {
             username.setText(currentUser.getUsername());
-            email.setText(currentUser.getEmail() != null ? currentUser.getEmail() : "");
         }
     }
     
@@ -187,7 +168,9 @@ public class SettingsController {
         // Validate backup location only when automatic backups are enabled.
         if (auto_backup.isSelected()) {
             String backupLocation = ValidationUtils.sanitize(backup_location.getText());
-            if (!backupLocation.isEmpty()) {
+            if (backupLocation.isEmpty()) {
+                errors.append("• ").append(i18n.getString("notification.backup.required")).append("\n");
+            } else {
                 File backupDir = new File(backupLocation);
                 if (!backupDir.exists() || !backupDir.isDirectory()) {
                     errors.append("• ").append(i18n.getString("settings.validation.location.invalid")).append("\n");
@@ -216,12 +199,19 @@ public class SettingsController {
         }
         
         try {
-            String previousLanguageCode = I18nManager.normalizeSupportedAppLanguageCode(
-                configService.getValue("general", "language", "DE")
-            );
-            String languageCode = I18nManager.normalizeSupportedAppLanguageCode(language.getValue());
-            String fontSizeCode = normalizeFontSizeCode(ui_font_size.getValue());
-            String backupFrequencyCode = normalizeBackupFrequencyCode(backup_frequency.getValue());
+            String previousLanguageCode = configService.getValue("general", "language", "DE");
+            String selectedLanguage = language.getValue();
+            String languageCode = (selectedLanguage == null || selectedLanguage.trim().isEmpty())
+                ? "DE"
+                : selectedLanguage.trim();
+            String selectedFontSize = ui_font_size.getValue();
+            String fontSizeCode = (selectedFontSize == null || selectedFontSize.trim().isEmpty())
+                ? "OFF"
+                : selectedFontSize.trim();
+            String selectedBackupFrequency = backup_frequency.getValue();
+            String backupFrequencyCode = (selectedBackupFrequency == null || selectedBackupFrequency.trim().isEmpty())
+                ? "DAILY"
+                : selectedBackupFrequency.trim();
 
             // Save General Settings - using FXML IDs as config_key
             configService.saveSettingWithCategory("general", "language", languageCode);
@@ -277,145 +267,6 @@ public class SettingsController {
         }
     }
 
-    private String languageDisplay(String code) {
-        String normalized = I18nManager.normalizeSupportedAppLanguageCode(code);
-        switch (normalized) {
-            case "EN":
-                return i18n.getString("settings.general.language.english");
-            case "DE":
-            default:
-                return i18n.getString("settings.general.language.german");
-        }
-    }
-
-    private String languageCodeFromDisplay(String display) {
-        if (display == null) {
-            return "DE";
-        }
-        if (display.equals(i18n.getString("settings.general.language.english"))) return "EN";
-        if (display.equals(i18n.getString("settings.general.language.german"))) return "DE";
-        // Backward compatible normalization for legacy persisted strings.
-        return I18nManager.normalizeSupportedAppLanguageCode(display);
-    }
-
-    private String fontSizeDisplay(String code) {
-        switch (normalizeFontSizeCode(code)) {
-            case "SMALL":
-                return i18n.getString("settings.general.fontsize.small");
-            case "MEDIUM":
-                return i18n.getString("settings.general.fontsize.medium");
-            case "LARGE":
-                return i18n.getString("settings.general.fontsize.large");
-            case "XLARGE":
-                return i18n.getString("settings.general.fontsize.xlarge");
-            case "OFF":
-            default:
-                return i18n.getString("settings.general.fontsize.off");
-        }
-    }
-
-    private String normalizeFontSizeCode(String value) {
-        if (value == null) return "OFF";
-
-        String upper = value.trim().toUpperCase(Locale.ROOT);
-        if (upper.equals("OFF") || upper.equals("SMALL") || upper.equals("MEDIUM") || upper.equals("LARGE") || upper.equals("XLARGE")) {
-            return upper;
-        }
-
-        if (value.contains("11px")) return "SMALL";
-        if (value.contains("13px")) return "MEDIUM";
-        if (value.contains("15px")) return "LARGE";
-        if (value.contains("17px")) return "XLARGE";
-        if (upper.startsWith("OFF") || upper.startsWith("AUS")) return "OFF";
-
-        return "OFF";
-    }
-
-    private String fontSizeCodeFromDisplay(String display) {
-        if (display == null) return "OFF";
-        if (display.equals(i18n.getString("settings.general.fontsize.off"))) return "OFF";
-        if (display.equals(i18n.getString("settings.general.fontsize.small"))) return "SMALL";
-        if (display.equals(i18n.getString("settings.general.fontsize.medium"))) return "MEDIUM";
-        if (display.equals(i18n.getString("settings.general.fontsize.large"))) return "LARGE";
-        if (display.equals(i18n.getString("settings.general.fontsize.xlarge"))) return "XLARGE";
-        return normalizeFontSizeCode(display);
-    }
-
-    private String backupFrequencyDisplay(String code) {
-        switch (normalizeBackupFrequencyCode(code)) {
-            case "WEEKLY":
-                return i18n.getString("settings.backup.frequency.weekly");
-            case "MONTHLY":
-                return i18n.getString("settings.backup.frequency.monthly");
-            case "DAILY":
-            default:
-                return i18n.getString("settings.backup.frequency.daily");
-        }
-    }
-
-    private String normalizeBackupFrequencyCode(String value) {
-        if (value == null) return "DAILY";
-
-        String upper = value.trim().toUpperCase(Locale.ROOT);
-        if (upper.equals("DAILY") || upper.equals("WEEKLY") || upper.equals("MONTHLY")) {
-            return upper;
-        }
-
-        String lower = value.trim().toLowerCase(Locale.ROOT);
-        if (lower.equals("daily") || lower.equals("täglich") || lower.equals("taeglich")) return "DAILY";
-        if (lower.equals("weekly") || lower.equals("wöchentlich") || lower.equals("woechentlich")) return "WEEKLY";
-        if (lower.equals("monthly") || lower.equals("monatlich")) return "MONTHLY";
-
-        return "DAILY";
-    }
-
-    private String backupFrequencyCodeFromDisplay(String display) {
-        if (display == null) return "DAILY";
-        if (display.equals(i18n.getString("settings.backup.frequency.daily"))) return "DAILY";
-        if (display.equals(i18n.getString("settings.backup.frequency.weekly"))) return "WEEKLY";
-        if (display.equals(i18n.getString("settings.backup.frequency.monthly"))) return "MONTHLY";
-        return normalizeBackupFrequencyCode(display);
-    }
-    
-    @FXML
-    private void handleReset() {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle(i18n.getString("settings.reset.confirm.title"));
-        confirm.setHeaderText(i18n.getString("settings.reset.confirm.header"));
-        confirm.setContentText(i18n.getString("settings.reset.confirm.message"));
-        FontSizeManager.getInstance().applyToAlert(confirm);
-        
-        confirm.showAndWait().ifPresent(response -> {
-            if (response == ButtonType.OK) {
-                // Clear all application settings from database
-                ConfigService configService = new ConfigService();
-                configService.clearApplicationSettings();
-                
-                // Reinitialize with defaults
-                DataInitializationService initService = new DataInitializationService();
-                initService.initializeDefaultData();
-                
-                // Reload the UI with new defaults
-                loadSettings();
-                
-                // Refresh font sizes with defaults
-                FontSizeManager.getInstance().refresh();
-                javafx.application.Platform.runLater(() -> {
-                    try {
-                        javafx.scene.Parent root = reset.getScene().getRoot();
-                        FontSizeManager.getInstance().applyFontSizes(root);
-                    } catch (Exception ex) {
-                        System.err.println("Failed to apply font sizes: " + ex.getMessage());
-                    }
-                });
-                
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(i18n.getString("settings.title"), "success", 
-                        i18n.getString("notification.settings.reset"));
-            }
-        });
-    }
-    
     @FXML
     private void handleBrowseBackupLocation() {
         DirectoryChooser chooser = new DirectoryChooser();
@@ -523,115 +374,6 @@ public class SettingsController {
                 });
             }
         }).start();
-    }
-    
-    // Handle account information update
-    @FXML
-    private void handleUpdateAccount() {
-        currentUser = app.config.SessionManager.getInstance().getCurrentUser();
-        if (currentUser == null) {
-            showAlert(Alert.AlertType.ERROR, i18n.getString("alert.error.session.title"), 
-                     i18n.getString("alert.error.session.header"), 
-                     i18n.getString("alert.error.session.message"));
-            return;
-        }
-        
-        String newUsername = ValidationUtils.sanitize(username.getText());
-        String newEmail = ValidationUtils.sanitizeEmail(email.getText());
-        String confirmPassword = account_update_password.getText(); // Don't sanitize passwords
-        
-        // Validation
-        if (newUsername.isEmpty()) {
-            showAlert(Alert.AlertType.WARNING, i18n.getString("alert.warning.validation.title"), 
-                     i18n.getString("settings.account.error.nousr"), 
-                     i18n.getString("settings.account.error.nousr.detail"));
-            return;
-        }
-        
-        if (newEmail.isEmpty()) {
-            showAlert(Alert.AlertType.WARNING, i18n.getString("alert.warning.validation.title"), 
-                     i18n.getString("settings.account.error.noemail"), 
-                     i18n.getString("settings.account.error.noemail.detail"));
-            return;
-        }
-        
-        // Email validation
-        if (!ValidationUtils.isValidEmail(newEmail)) {
-            showAlert(Alert.AlertType.WARNING, i18n.getString("alert.warning.validation.title"), 
-                     i18n.getString("settings.account.error.invalidemail"), 
-                     i18n.getString("settings.account.error.invalidemail.detail"));
-            return;
-        }
-        
-        // Check if anything changed
-        boolean usernameChanged = !newUsername.equals(currentUser.getUsername());
-        boolean emailChanged = !newEmail.equals(currentUser.getEmail());
-        
-        if (!usernameChanged && !emailChanged) {
-            showAlert(Alert.AlertType.INFORMATION, i18n.getString("settings.account.nochanges.title"), 
-                     i18n.getString("settings.account.nochanges.header"), 
-                     i18n.getString("settings.account.nochanges.message"));
-            return;
-        }
-        
-        if (confirmPassword == null || confirmPassword.trim().isEmpty()) {
-            showAlert(Alert.AlertType.WARNING, i18n.getString("alert.warning.validation.title"), 
-                     i18n.getString("settings.account.password.required"), 
-                     i18n.getString("settings.account.password.required.detail"));
-            return;
-        }
-        
-        // Verify current password
-        AppUser verifiedUser = userService.authenticate(currentUser.getUsername(), confirmPassword);
-        if (verifiedUser == null) {
-            showAlert(Alert.AlertType.ERROR, i18n.getString("alert.error.auth.title"), 
-                     i18n.getString("alert.error.auth.header"), 
-                     i18n.getString("alert.error.auth.message"));
-            return;
-        }
-        
-        // Use verifiedUser which has the ID from database
-        Long userId = verifiedUser.getId();
-        
-        boolean success = true;
-        StringBuilder message = new StringBuilder(i18n.getString("settings.account.update.success.message") + "\n");
-        
-        // Update username if changed
-        if (usernameChanged) {
-            success = userService.updateUsername(userId, newUsername);
-            if (success) {
-                currentUser.setUsername(newUsername);
-                message.append("- ").append(i18n.getString("settings.account.username")).append("\n");
-            } else {
-                showAlert(Alert.AlertType.ERROR, i18n.getString("alert.error.update.title"), 
-                         i18n.getString("settings.account.error.updateusr"), 
-                         i18n.getString("settings.account.error.updateusr.detail"));
-                return;
-            }
-        }
-        
-        // Update email if changed
-        if (emailChanged) {
-            success = userService.updateEmail(userId, newEmail);
-            if (success) {
-                currentUser.setEmail(newEmail);
-                message.append("- ").append(i18n.getString("settings.account.email")).append("\n");
-            } else {
-                showAlert(Alert.AlertType.ERROR, i18n.getString("alert.error.update.title"), 
-                         i18n.getString("settings.account.error.updateemail"), 
-                         i18n.getString("settings.account.error.updateemail.detail"));
-                return;
-            }
-        }
-        
-        // Update session
-        app.config.SessionManager.getInstance().setCurrentUser(currentUser);
-        
-        // Clear password field
-        account_update_password.clear();
-        
-        showAlert(Alert.AlertType.INFORMATION, i18n.getString("alert.success.title"), 
-                 i18n.getString("settings.account.update.success.title"), message.toString());
     }
     
     // Handle password change

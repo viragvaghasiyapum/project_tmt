@@ -23,13 +23,6 @@
                       </ImageView>
                    </graphic>
                 </Button>
-                <Button fx:id="reset" text="%settings.button.reset" styleClass="reset-settings-btn" onAction="#handleReset">
-                   <graphic>
-                      <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                         <Image url="@/icons/restore.png" />
-                      </ImageView>
-                   </graphic>
-                </Button>
                 <padding>
                     <Insets top="20" bottom="20" left="20" right="20"/>
                 </padding>
@@ -203,40 +196,16 @@
                             <Insets top="20" bottom="20" left="20" right="20"/>
                         </padding>
                         
-                        <!-- Account Information -->
-                        <VBox spacing="10" styleClass="settings-section">
-                            <Label text="%settings.account.section.info" styleClass="section-title"/>
-                            <Separator/>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="%settings.account.username" minWidth="200"/>
-                                <TextField fx:id="username" prefWidth="300" 
-                                          promptText="%settings.account.username.prompt"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="%settings.account.email" minWidth="200"/>
-                                <TextField fx:id="email" prefWidth="300" 
-                                          promptText="%settings.account.email.prompt"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Label text="%settings.account.confirm.password" minWidth="200"/>
-                                <PasswordField fx:id="account_update_password" prefWidth="300" 
-                                              promptText="%settings.account.confirm.password.prompt"/>
-                            </HBox>
-                            
-                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <Region minWidth="200"/>
-                                <Button text="%settings.account.button.update" onAction="#handleUpdateAccount" 
-                                       styleClass="settings-action-btn" prefWidth="250"/>
-                            </HBox>
-                        </VBox>
-                        
-                        <!-- Change Password -->
+                        <!-- Update Password -->
                         <VBox spacing="10" styleClass="settings-section">
                             <Label text="%settings.account.section.password" styleClass="section-title"/>
                             <Separator/>
+
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <Label text="%settings.account.username" minWidth="200"/>
+                                <TextField fx:id="username" prefWidth="300" editable="false"
+                                           promptText="%settings.account.username.prompt"/>
+                            </HBox>
                             
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
                                 <Label text="%settings.account.password.current" minWidth="200"/>

@@ -3,7 +3,6 @@ package app.services;
 import app.entities.Thesis;
 import app.config.HibernateUtil;
 import app.config.LogManager;
-import app.utils.I18nManager;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 import org.hibernate.query.Query;
@@ -216,7 +215,6 @@ public class ThesisService {
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
-            thesis.setPreferredLang(I18nManager.normalizeLanguageCode(thesis.getPreferredLang()));
             session.merge(thesis);
             transaction.commit();
         } catch (Exception e) {

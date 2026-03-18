@@ -1,17 +1,18 @@
 /* Modern Thesis Management Tool Stylesheet */
 
 /* Root styling
- * Font stack: Inter 18pt static TTFs are loaded at startup via Font.loadFont().
- * "Inter 18pt" is the family name JavaFX registers them under.
- * Fallbacks ensure layout stays consistent if fonts are missing:
- *   Arial            – Windows + macOS (built-in)
- *   Liberation Sans  – Linux (metrically identical to Arial)
- *   DejaVu Sans      – Linux fallback
- *   sans-serif       – JavaFX system default
+ * Font stack: Source Sans 3 static TTFs are loaded at startup via Font.loadFont().
+ * Bundled files are stored directly in /fonts/ (resources/fonts root).
+ * "Source Sans 3" is the family name JavaFX registers them under.
+ * Preferred + fallback stack:
+ *   Source Sans 3 (bundled)
+ *   Segoe UI
+ *   Noto Sans
+ *   sans-serif
  */
 .root {
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
-    -fx-font-size: 14px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
+    -fx-font-size: 16px;
 }
 
 /* Header Bar */
@@ -24,13 +25,13 @@
 .app-title {
     -fx-text-fill: white;
     -fx-font-weight: bold;
-    -fx-font-size: 18px;
+    -fx-font-size: 20px;
 }
 
 .menu-toggle-btn {
     -fx-background-color: transparent;
     -fx-text-fill: white;
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
     -fx-background-radius: 5;
     -fx-cursor: hand;
@@ -65,13 +66,13 @@
 
 .logo-label {
     -fx-text-fill: white;
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
 }
 
 .sidebar-section-title {
     -fx-text-fill: #bdc3c7;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
 }
 
@@ -81,7 +82,7 @@
     -fx-background-radius: 8;
     -fx-padding: 12 15 12 15;
     -fx-cursor: hand;
-    -fx-font-size: 15px;
+    -fx-font-size: 17px;
     -fx-font-weight: 500;
 }
 
@@ -109,7 +110,7 @@
     -fx-background-radius: 6;
     -fx-padding: 8 15 8 15;
     -fx-cursor: hand;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
 }
 
 .sidebar-btn-secondary:hover {
@@ -123,7 +124,7 @@
 }
 
 .content-title {
-    -fx-font-size: 24px;
+    -fx-font-size: 26px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
@@ -135,7 +136,7 @@
     -fx-border-radius: 6;
     -fx-background-radius: 6;
     -fx-padding: 10;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .search-field:focused {
@@ -171,7 +172,7 @@
     -fx-padding: 10 20 10 20;
     -fx-font-weight: bold;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 2, 0, 0, 1);
 }
 
@@ -191,7 +192,7 @@
     -fx-padding: 10 20 10 20;
     -fx-font-weight: bold;
     -fx-cursor: hand;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 2, 0, 0, 1);
 }
 
@@ -211,7 +212,7 @@
     -fx-padding: 10 20 10 20;
     -fx-font-weight: bold;
     -fx-cursor: hand;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 2, 0, 0, 1);
 }
 
@@ -310,7 +311,7 @@
     -fx-background-color: linear-gradient(to bottom, #e9ecef, #dee2e6);
     -fx-border-color: #adb5bd;
     -fx-border-width: 1 0 0 0;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #6c757d;
 }
 
@@ -377,7 +378,7 @@
     -fx-text-fill: white;
     -fx-background-radius: 4;
     -fx-padding: 8;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
 }
 
 /* Dashboard Styles */
@@ -465,26 +466,26 @@
 }
 
 .tile-icon {
-    -fx-font-size: 22px;
+    -fx-font-size: 24px;
 }
 
 .tile-title {
     -fx-text-fill: #374151;
     -fx-font-weight: 600;
-    -fx-font-size: 15px;
+    -fx-font-size: 17px;
     -fx-letter-spacing: 0.3px;
 }
 
 .tile-number {
     -fx-text-fill: #3789cb;
-    -fx-font-size: 46px;
+    -fx-font-size: 48px;
     -fx-font-weight: bold;
     -fx-letter-spacing: -2px;
 }
 
 .tile-subtitle {
     -fx-text-fill: #a2a3a5;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 400;
 }
 
@@ -540,18 +541,18 @@
 .student-type-title {
     -fx-text-fill: #495057;
     -fx-font-weight: bold;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .student-count {
     -fx-text-fill: #6f42c1;
-    -fx-font-size: 24px;
+    -fx-font-size: 26px;
     -fx-font-weight: bold;
 }
 
 .student-label {
     -fx-text-fill: #6c757d;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
 }
 
 /* Deadline Items */
@@ -573,7 +574,7 @@
 .deadline-id {
     -fx-text-fill: #4b5563;
     -fx-font-weight: 600;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-letter-spacing: 0.5px;
     -fx-min-width: 55px;
     -fx-alignment: center-left;
@@ -581,36 +582,36 @@
 
 .deadline-title {
     -fx-text-fill: #111827;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
 }
 
 .deadline-date {
     -fx-text-fill: #9ca3af;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 500;
 }
 
 .deadline-critical {
     -fx-text-fill: #7c3aed;
     -fx-font-weight: bold;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .deadline-urgent {
     -fx-text-fill: #ea580c;
     -fx-font-weight: bold;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .deadline-warning {
     -fx-text-fill: #ca8a04;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .deadline-normal {
     -fx-text-fill: #059669;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 /* Overdue Items */
@@ -632,7 +633,7 @@
 .overdue-id {
     -fx-text-fill: #4b5563;
     -fx-font-weight: 600;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-letter-spacing: 0.5px;
     -fx-min-width: 55px;
     -fx-alignment: center-left;
@@ -640,20 +641,20 @@
 
 .overdue-title {
     -fx-text-fill: #111827;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
 }
 
 .overdue-date {
     -fx-text-fill: #9333ea;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
 }
 
 /* Scheduler Info */
 .scheduler-info {
     -fx-text-fill: #2c3e50;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
@@ -680,13 +681,13 @@
 .scheduler-card-label {
     -fx-text-fill: #374151;
     -fx-font-weight: 500;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-letter-spacing: 0.3px;
 }
 
 .view-records-label {
     -fx-text-fill: #374151;
-    -fx-font-size: 19px;
+    -fx-font-size: 21px;
     -fx-font-weight: 600;
     -fx-cursor: hand;
     -fx-letter-spacing: 2px;
@@ -703,24 +704,24 @@
 
 .scheduler-time {
     -fx-text-fill: #111827;
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-font-weight: 600;
 }
 
 .email-category-title {
     -fx-text-fill: #495057;
     -fx-font-weight: bold;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .email-type-label {
     -fx-text-fill: #6c757d;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
 }
 
 .email-count {
     -fx-text-fill: #3498db;
-    -fx-font-size: 20px;
+    -fx-font-size: 22px;
     -fx-font-weight: bold;
 }
 
@@ -732,6 +733,8 @@
     -fx-border-color: #f3f4f6;
     -fx-effect: none;
     -fx-cursor: hand;
+    -fx-min-width: 120;
+    -fx-pref-width: 120;
 }
 
 .email-count-card:hover {
@@ -770,14 +773,14 @@
 }
 
 .email-count-number {
-    -fx-font-size: 24px;
+    -fx-font-size: 26px;
     -fx-font-weight: bold;
     -fx-text-fill: #4c57d8;
 }
 
 .email-count-label {
     -fx-text-fill: #696a6b;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-font-weight: 500;
 }
 
@@ -830,13 +833,13 @@
 
 .export-btn-title {
     -fx-text-fill: #111827;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 500;
 }
 
 .export-btn-subtitle {
     -fx-text-fill: #6c757d;
-    -fx-font-size: 10px;
+    -fx-font-size: 12px;
 }
 
 /* Meeting Items */
@@ -856,17 +859,17 @@
 .meeting-date {
     -fx-text-fill: #20c997;
     -fx-font-weight: bold;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
 }
 
 .meeting-day {
     -fx-text-fill: #6c757d;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
 }
 
 .meeting-count {
     -fx-text-fill: #495057;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
 }
 
 /* Quick Action Buttons */
@@ -875,7 +878,7 @@
     -fx-text-fill: #495057;
     -fx-background-radius: 6;
     -fx-padding: 8 15 8 15;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-cursor: hand;
     -fx-border-color: #dee2e6;
     -fx-border-radius: 6;
@@ -890,7 +893,7 @@
 .section-title {
     -fx-text-fill: #495057;
     -fx-font-weight: bold;
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
 }
 
 .header-btn-secondary {
@@ -898,7 +901,7 @@
     -fx-text-fill: #374151;
     -fx-background-radius: 8;
     -fx-padding: 8 16 8 16;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 500;
     -fx-cursor: hand;
     -fx-border-color: #e5e7eb;
@@ -916,7 +919,7 @@
 .show-more-btn {
     -fx-background-color: transparent;
     -fx-text-fill: #6b7280;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: 600;
     -fx-cursor: hand;
     -fx-padding: 8 14 8 14;
@@ -942,8 +945,8 @@
     -fx-border-color: #c2c2c2;
     -fx-border-width: 1px;
     -fx-padding: 6px 8px;
-    -fx-font-size: 13px;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 15px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
     -fx-min-width: 250px;
 }
 
@@ -960,9 +963,9 @@
     -fx-border-radius: 4px;
     -fx-background-radius: 4px;
     -fx-padding: 6px 12px;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
     -fx-cursor: hand;
 }
 
@@ -979,9 +982,9 @@
     -fx-border-radius: 4px;
     -fx-background-radius: 4px;
     -fx-padding: 6px 12px;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
     -fx-cursor: hand;
 }
 
@@ -997,9 +1000,9 @@
     -fx-border-width: 1px;
     -fx-padding: 6px 12px;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .bulk-actions-btn:hover {
@@ -1020,9 +1023,9 @@
     -fx-border-width: 1px;
     -fx-padding: 6px 12px;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .filter-btn:hover {
@@ -1037,9 +1040,9 @@
     -fx-border-width: 1px;
     -fx-padding: 6px 12px;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .view-btn:hover {
@@ -1051,8 +1054,8 @@
 .active-filters-label {
     -fx-font-weight: 600;
     -fx-text-fill: #303030;
-    -fx-font-size: 12px;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .filter-item {
@@ -1065,14 +1068,14 @@
 
 .filter-tag {
     -fx-text-fill: #2980b9;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
 }
 
 .filter-remove-btn {
     -fx-background-color: transparent;
     -fx-text-fill: #2980b9;
-    -fx-font-size: 10px;
+    -fx-font-size: 12px;
     -fx-cursor: hand;
     -fx-padding: 0 2 0 2;
 }
@@ -1086,7 +1089,7 @@
     -fx-text-fill: white;
     -fx-background-radius: 6;
     -fx-padding: 5 10 5 10;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-cursor: hand;
 }
 
@@ -1111,9 +1114,9 @@
     -fx-border-color: #d0d0d0;
     -fx-border-width: 0 1px 1px 0;
     -fx-padding: 8px 10px;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
     -fx-text-fill: #303030;
 }
 
@@ -1145,8 +1148,8 @@
     -fx-border-color: #d0d0d0;
     -fx-border-width: 0 1px 0 0;
     -fx-padding: 8px 10px;
-    -fx-font-size: 12px;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
     -fx-text-fill: #303030;
     -fx-alignment: CENTER_LEFT;
 }
@@ -1300,9 +1303,9 @@
     -fx-border-width: 0 1px 1px 0;
     -fx-padding: 8px 4px;
     -fx-alignment: center;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
     -fx-text-fill: #303030;
 }
 
@@ -1314,8 +1317,8 @@
 
 /* Magento Grid Typography */
 .content-title {
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
-    -fx-font-size: 24px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
+    -fx-font-size: 26px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
@@ -1330,8 +1333,8 @@
 
 .pagination-label {
     -fx-text-fill: #303030;
-    -fx-font-size: 12px;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .records-combo {
@@ -1339,28 +1342,28 @@
     -fx-border-color: #c2c2c2;
     -fx-border-width: 1px;
     -fx-padding: 4px 6px;
-    -fx-font-size: 12px;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .page-info {
     -fx-text-fill: #303030;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: 400;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .records-info {
     -fx-text-fill: #303030;
-    -fx-font-size: 12px;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .selected-info {
     -fx-text-fill: #007cba;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .pagination-btn {
@@ -1369,8 +1372,8 @@
     -fx-border-width: 1px;
     -fx-padding: 4px 8px;
     -fx-cursor: hand;
-    -fx-font-size: 12px;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
     -fx-text-fill: #303030;
 }
 
@@ -1392,9 +1395,9 @@
     -fx-border-color: #007cba;
     -fx-border-width: 1px;
     -fx-padding: 4px 8px;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: 600;
-    -fx-font-family: "Inter 18pt", Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 .pagination-btn-active:hover {
@@ -1425,7 +1428,7 @@
 }
 
 .month-year-label {
-    -fx-font-size: 20px;
+    -fx-font-size: 22px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
     -fx-min-width: 200px;
@@ -1435,7 +1438,7 @@
 .nav-button {
     -fx-background-color: #3498db;
     -fx-text-fill: white;
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-font-weight: bold;
     -fx-background-radius: 5px;
     -fx-padding: 8 15 8 15;
@@ -1453,7 +1456,7 @@
     -fx-background-radius: 5px;
     -fx-padding: 8 15 8 15;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .today-button:hover {
@@ -1466,7 +1469,7 @@
     -fx-background-radius: 5px;
     -fx-padding: 8 15 8 15;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
@@ -1484,7 +1487,7 @@
 
 .day-header {
     -fx-text-fill: #555555;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: bold;
     -fx-alignment: center;
     -fx-padding: 5px;
@@ -1556,7 +1559,7 @@
 }
 
 .day-number {
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-font-weight: bold;
     -fx-text-fill: #333333;
 }
@@ -1564,7 +1567,7 @@
 .meeting-count-badge {
     -fx-background-color: #e74c3c;
     -fx-text-fill: white;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
     -fx-background-radius: 10px;
     -fx-padding: 2 6 2 6;
@@ -1592,13 +1595,13 @@
 }
 
 .details-title-label {
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
 
 .toggle-indicator {
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-text-fill: #7f8c8d;
     -fx-font-weight: bold;
 }
@@ -1617,7 +1620,7 @@
 }
 
 .details-date-label {
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-font-weight: bold;
     -fx-text-fill: #34495e;
     -fx-padding: 5px 0 10px 0;
@@ -1632,7 +1635,7 @@
     -fx-text-fill: #95a5a6;
     -fx-font-style: italic;
     -fx-padding: 20px;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-alignment: center;
 }
 
@@ -1653,31 +1656,31 @@
 }
 
 .meeting-time {
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
     -fx-text-fill: #3498db;
 }
 
 .meeting-title {
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
 
 .meeting-description {
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #555555;
     -fx-wrap-text: true;
 }
 
 .meeting-location {
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #7f8c8d;
     -fx-font-style: italic;
 }
 
 .meeting-duration {
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #7f8c8d;
 }
 
@@ -1687,7 +1690,7 @@
     -fx-background-radius: 3px;
     -fx-padding: 5 10 5 10;
     -fx-cursor: hand;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
 }
 
 .meeting-action-btn:hover {
@@ -1731,13 +1734,13 @@
 }
 
 .details-header-bottom .details-date-label {
-    -fx-font-size: 15px;
+    -fx-font-size: 17px;
     -fx-font-weight: bold;
     -fx-text-fill: #ffffff;
 }
 
 .details-header-bottom .toggle-indicator {
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-text-fill: #ffffff;
     -fx-font-weight: bold;
 }
@@ -1791,7 +1794,7 @@
 }
 
 .settings-title {
-    -fx-font-size: 24px;
+    -fx-font-size: 26px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
@@ -1802,29 +1805,13 @@
     -fx-background-radius: 6;
     -fx-padding: 10 20 10 20;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 2, 0, 0, 1);
 }
 
 .save-settings-btn:hover {
     -fx-background-color: linear-gradient(to bottom, #2980b9, #21618c);
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 4, 0, 0, 2);
-}
-
-.reset-settings-btn {
-    -fx-background-color: linear-gradient(to bottom, #95a5a6, #7f8c8d);
-    -fx-text-fill: white;
-    -fx-background-radius: 6;
-    -fx-padding: 10 20 10 20;
-    -fx-cursor: hand;
-    -fx-font-size: 13px;
-    -fx-font-weight: bold;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 2, 0, 0, 1);
-}
-
-.reset-settings-btn:hover {
-    -fx-background-color: linear-gradient(to bottom, #7f8c8d, #6c757d);
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 4, 0, 0, 2);
 }
 
@@ -1855,7 +1842,7 @@
 
 .settings-tab .tab-label {
     -fx-text-fill: #2c3e50;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
 }
 
@@ -1888,13 +1875,13 @@
 }
 
 .section-title {
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
 
 .subsection-label {
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: 600;
     -fx-text-fill: #34495e;
 }
@@ -1906,7 +1893,7 @@
 
 .setting-row Label {
     -fx-text-fill: #555555;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .setting-row ComboBox {
@@ -1923,7 +1910,7 @@
     -fx-border-width: 1px;
     -fx-border-radius: 3px;
     -fx-padding: 6px 10px;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .setting-row TextField:focused,
@@ -1933,7 +1920,7 @@
 }
 
 .setting-row CheckBox {
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-text-fill: #555555;
 }
 
@@ -1950,7 +1937,7 @@
     -fx-border-width: 1px;
     -fx-border-radius: 3px;
     -fx-padding: 8px;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .setting-row TextArea:focused {
@@ -1966,7 +1953,7 @@
 
 /* Help Text */
 .help-text {
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #7f8c8d;
     -fx-font-style: italic;
 }
@@ -1981,14 +1968,14 @@
 }
 
 .variable-item {
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #34495e;
-    -fx-font-family: "DejaVu Sans Mono", "Courier New", monospace;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
 }
 
 /* Connection Status */
 .connection-status {
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
@@ -2000,7 +1987,7 @@
     -fx-background-radius: 3px;
     -fx-padding: 8 15 8 15;
     -fx-cursor: hand;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
 }
 
 .maintenance-btn:hover,
@@ -2031,13 +2018,13 @@
 }
 
 .app-logo {
-    -fx-font-size: 48px;
+    -fx-font-size: 50px;
     -fx-font-weight: bold;
     -fx-fill: #2c3e50;
 }
 
 .app-subtitle {
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
     -fx-fill: #7f8c8d;
 }
 
@@ -2048,7 +2035,7 @@
 
 .form-label {
     -fx-text-fill: #34495e;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
@@ -2059,7 +2046,7 @@
     -fx-border-radius: 5px;
     -fx-background-radius: 5px;
     -fx-padding: 10px;
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
     -fx-pref-width: 350px;
 }
 
@@ -2072,7 +2059,7 @@
 /* Error Message */
 .error-message {
     -fx-text-fill: #e74c3c;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-font-weight: bold;
     -fx-padding: 5 0 5 0;
 }
@@ -2080,13 +2067,13 @@
 /* Remember Me Checkbox */
 .remember-checkbox {
     -fx-text-fill: #34495e;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 /* Forgot Password Link */
 .forgot-link {
     -fx-text-fill: #3498db;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
 }
 
 .forgot-link:hover {
@@ -2098,7 +2085,7 @@
 .login-button {
     -fx-background-color: #3498db;
     -fx-text-fill: white;
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
     -fx-background-radius: 5px;
     -fx-padding: 12px;
@@ -2122,12 +2109,12 @@
 /* Register Text & Link */
 .register-text {
     -fx-text-fill: #7f8c8d;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 .register-link {
     -fx-text-fill: #3498db;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
@@ -2143,7 +2130,7 @@
 
 .info-text {
     -fx-text-fill: #95a5a6;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
 }
 
 /* Loading Overlay */
@@ -2160,13 +2147,13 @@
 
 .loading-text {
     -fx-text-fill: #34495e;
-    -fx-font-size: 14px;
+    -fx-font-size: 16px;
 }
 
 /* User Label in Header */
 .user-label {
     -fx-text-fill: white;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
 }
 
 /* Logout Button */
@@ -2191,28 +2178,28 @@
 
 .scanner-label {
     -fx-text-fill: #ecf0f1;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: normal;
 }
 
 /* Scanner Status - Disconnected */
 .scanner-status-disconnected {
     -fx-text-fill: #e74c3c;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
 /* Scanner Status - Connected */
 .scanner-status-connected {
     -fx-text-fill: #27ae60;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
 /* Scanner Status - Scanning/Ready */
 .scanner-status-scanning {
     -fx-text-fill: #f39c12;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
@@ -2221,7 +2208,7 @@
     -fx-text-fill: white;
     -fx-background-radius: 4;
     -fx-padding: 5 12 5 12;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-cursor: hand;
 }
 
@@ -2278,14 +2265,14 @@
 }
 
 .section-title {
-    -fx-font-size: 16px;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
 
 .section-subtitle {
     -fx-font-weight: bold;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-text-fill: #34495e;
     -fx-padding: 5 0 0 0;
 }
@@ -2296,7 +2283,7 @@
 }
 
 .help-text {
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #7f8c8d;
     -fx-padding: 5 0 0 0;
 }
@@ -2311,26 +2298,26 @@
 }
 
 .info-title {
-    -fx-font-size: 15px;
+    -fx-font-size: 17px;
     -fx-font-weight: bold;
     -fx-text-fill: #2980b9;
 }
 
 .format-label {
     -fx-font-weight: bold;
-    -fx-font-size: 12px;
+    -fx-font-size: 14px;
     -fx-text-fill: #34495e;
     -fx-padding: 5 0 2 0;
 }
 
 .format-detail {
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-text-fill: #7f8c8d;
     -fx-padding: 0 0 5 15;
 }
 
 .note-text {
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-font-style: italic;
     -fx-text-fill: #95a5a6;
     -fx-padding: 10 0 0 0;
@@ -2345,8 +2332,8 @@
 
 .log-area {
     -fx-control-inner-background: #f8f9fa;
-    -fx-font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
-    -fx-font-size: 12px;
+    -fx-font-family: "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
+    -fx-font-size: 14px;
     -fx-text-fill: #2c3e50;
     -fx-border-color: #bdc3c7;
     -fx-border-width: 1;
@@ -2356,12 +2343,12 @@
 
 .status-label {
     -fx-font-weight: bold;
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-padding: 5 0 0 0;
 }
 
 .page-title {
-    -fx-font-size: 24px;
+    -fx-font-size: 26px;
     -fx-font-weight: bold;
     -fx-text-fill: #2c3e50;
 }
