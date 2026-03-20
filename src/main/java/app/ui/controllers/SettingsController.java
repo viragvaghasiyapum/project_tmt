@@ -247,7 +247,7 @@ public class SettingsController {
                     javafx.scene.Parent root = save.getScene().getRoot();
                     FontSizeManager.getInstance().applyFontSizes(root);
                 } catch (Exception ex) {
-                    System.err.println("Failed to apply font sizes: " + ex.getMessage());
+                    LogManager.logSystemWarning("Failed to apply font sizes: " + ex.getMessage());
                 }
             });
             

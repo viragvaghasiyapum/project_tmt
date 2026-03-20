@@ -3,7 +3,6 @@ package app.ui.dialogs;
 import app.entities.Thesis;
 import app.services.ThesisService;
 import app.services.ConfigService;
-import app.utils.ValidationUtils;
 import app.utils.ThesisValidation;
 import app.utils.I18nManager;
 import app.ui.FontSizeManager;
@@ -117,7 +116,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
                             return null;
                         }
                         
-                        thesisService.save(t);
+                        thesisService.saveSanitized(t);
                         return t;
                     }
                 }
@@ -639,95 +638,24 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     }
     
     private boolean validateFields() {
+        Thesis thesisToValidate = new Thesis();
+        populateThesisFromFields(thesisToValidate);
+
         StringBuilder errors = new StringBuilder();
-        
-        // Student field validations
-        String error;
-        
-        error = ThesisValidation.validateStudentId(studentIdField.getText(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateFirstName(nameField.getText(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateSurname(surnameField.getText(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateUniversityEmail(uniEmailField.getText(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validatePrivateEmail(privateEmailField.getText(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validatePhone(phoneField.getText(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateDegree(
-            degreeField.getValue() != null ? degreeField.getValue() : "", true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateFieldOfStudy(
-            fieldOfStudyField.getValue() != null ? fieldOfStudyField.getValue() : "", true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateExaminationRegulations(examinationRegulationsField.getText(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateDateOfBirth(dobPicker.getValue(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateBirthPlace(birthPlaceField.getText(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        // Thesis field validations
-        error = ThesisValidation.validateTitle(titleField.getText(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateExaminer(
-            examinerField.getValue() != null ? examinerField.getValue() : "", true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateReviewer(
-            reviewerField.getValue() != null ? reviewerField.getValue() : "", true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateStartDate(startDatePicker.getValue(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateEndDate(endDatePicker.getValue(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateSubmittedDate(submittedDatePicker.getValue(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validatePreferredLanguage(
-            preferredLangComboBox.getValue() != null ? preferredLangComboBox.getValue() : "", true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        // Comprehensive date chronology validations
-        java.util.List<String> dateErrors = ThesisValidation.validateAllDateChronology(
-            startDatePicker.getValue(),
-            endDatePicker.getValue(),
-            submittedDatePicker.getValue(),
-            firstReviewDeadlinePicker.getValue(),
-            firstReviewReceivedDatePicker.getValue(),
-            defenseDatePicker.getValue(),
-            degreeCompletionDatePicker.getValue(),
-            certificateIssueDatePicker.getValue()
-        );
-        for (String dateError : dateErrors) {
-            errors.append("• ").append(dateError).append("\n");
+
+        for (String error : ThesisValidation.validateThesisData(thesisToValidate)) {
+            errors.append("• ").append(error).append("\n");
         }
-        
+
         // Duplicate check (for both add and edit modes)
-        error = ThesisValidation.checkDuplicateThesis(
-            studentIdField.getText(),
-            degreeField.getValue() != null ? degreeField.getValue() : "",
-            fieldOfStudyField.getValue() != null ? fieldOfStudyField.getValue() : "",
-            submittedDatePicker.getValue(),
+        String duplicateError = ThesisValidation.checkDuplicateThesis(
+            thesisToValidate.getStudentId(),
+            thesisToValidate.getDegree(),
+            thesisToValidate.getFieldOfStudy(),
+            thesisToValidate.getSubmittedDate(),
             isEditMode ? existingThesis.getId() : null,
             thesisService);
-        if (error != null) errors.append("• ").append(error).append("\n");
+        if (duplicateError != null) errors.append("• ").append(duplicateError).append("\n");
         
         if (errors.length() > 0) {
             app.services.DesktopNotificationService.getInstance()
@@ -738,50 +666,34 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         return true;
     }
-    
-    private Thesis createThesisFromFields() {
-        // Create or update thesis with sanitized values
-        Thesis thesis = isEditMode ? existingThesis : new Thesis();
-        
-        // Set student fields directly on thesis
-        thesis.setStudentId(ValidationUtils.sanitize(studentIdField.getText()));
-        thesis.setName(ValidationUtils.sanitize(nameField.getText()));
-        thesis.setSurname(ValidationUtils.sanitize(surnameField.getText()));
-        thesis.setUniEmail(ValidationUtils.sanitizeEmail(uniEmailField.getText()));
-        
-        String privateEmail = ValidationUtils.sanitizeEmail(privateEmailField.getText());
-        thesis.setPrivateEmail(privateEmail.isEmpty() ? null : privateEmail);
-        
-        String phone = ValidationUtils.sanitizePhone(phoneField.getText());
-        thesis.setPhone(phone.isEmpty() ? null : phone);
-        
-        String postalAddress = ValidationUtils.sanitize(postalAddressField.getText());
-        thesis.setPostalAddress(postalAddress.isEmpty() ? null : postalAddress);
-        
+
+    private void populateThesisFromFields(Thesis thesis) {
+        thesis.setStudentId(studentIdField.getText());
+        thesis.setName(nameField.getText());
+        thesis.setSurname(surnameField.getText());
+        thesis.setUniEmail(uniEmailField.getText());
+        thesis.setPrivateEmail(privateEmailField.getText());
+        thesis.setPhone(phoneField.getText());
+        thesis.setPostalAddress(postalAddressField.getText());
+
         thesis.setDob(dobPicker.getValue());
-        thesis.setBirthPlace(ValidationUtils.sanitize(birthPlaceField.getText()));
-        thesis.setDegree(ValidationUtils.sanitize(degreeField.getValue()));
-        thesis.setFieldOfStudy(ValidationUtils.sanitize(fieldOfStudyField.getValue()));
-        thesis.setExaminationRegulations(ValidationUtils.sanitize(examinationRegulationsField.getText()));
-        
-        // Set thesis fields
-        thesis.setTitle(ValidationUtils.sanitize(titleField.getText()));
-        thesis.setExaminer(ValidationUtils.sanitize(examinerField.getValue()));
-        thesis.setReviewer(ValidationUtils.sanitize(reviewerField.getValue()));
+        thesis.setBirthPlace(birthPlaceField.getText());
+        thesis.setDegree(degreeField.getValue());
+        thesis.setFieldOfStudy(fieldOfStudyField.getValue());
+        thesis.setExaminationRegulations(examinationRegulationsField.getText());
+
+        thesis.setTitle(titleField.getText());
+        thesis.setExaminer(examinerField.getValue());
+        thesis.setReviewer(reviewerField.getValue());
         thesis.setStartDate(startDatePicker.getValue());
         thesis.setEndDate(endDatePicker.getValue());
         thesis.setSubmittedDate(submittedDatePicker.getValue());
-        thesis.setPreferredLang(ValidationUtils.sanitize(preferredLangComboBox.getValue()));
+        thesis.setPreferredLang(preferredLangComboBox.getValue());
         thesis.setAlumniParticipation(alumniParticipationCheck.isSelected());
         thesis.setRequirementMet(requirementMetCheck.isSelected());
-        
-        String comment = ValidationUtils.sanitize(commentField.getText());
-        thesis.setComment(comment.isEmpty() ? null : comment);
-        
-        // Set new fields
-        String researchGroup = ValidationUtils.sanitize(researchGroupField.getText());
-        thesis.setResearchGroup(researchGroup.isEmpty() ? null : researchGroup);
-        
+        thesis.setComment(commentField.getText());
+
+        thesis.setResearchGroup(researchGroupField.getText());
         thesis.setExtension1(extension1Picker.getValue());
         thesis.setExtension2(extension2Picker.getValue());
         thesis.setFirstReviewDeadline(firstReviewDeadlinePicker.getValue());
@@ -790,11 +702,15 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         thesis.setDegreeCompletionDate(degreeCompletionDatePicker.getValue());
         thesis.setCertificateIssued(certificateIssuedCheck.isSelected());
         thesis.setCertificateIssueDate(certificateIssueDatePicker.getValue());
-        
-        String formVersion = ValidationUtils.sanitize(formVersionField.getText());
-        thesis.setFormVersion(formVersion.isEmpty() ? null : formVersion);
-        
+        thesis.setFormVersion(formVersionField.getText());
         thesis.setIsExternalThesis(isExternalThesisCheck.isSelected());
+    }
+    
+    private Thesis createThesisFromFields() {
+        // Create or update thesis; sanitization is centralized in ThesisService.saveSanitized()
+        Thesis thesis = isEditMode ? existingThesis : new Thesis();
+
+        populateThesisFromFields(thesis);
         
         return thesis;
     }

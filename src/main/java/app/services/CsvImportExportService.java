@@ -2,6 +2,7 @@ package app.services;
 
 import app.entities.Thesis;
 import app.config.LogManager;
+import app.utils.I18nManager;
 import app.utils.ThesisValidation;
 
 import java.io.*;
@@ -33,12 +34,15 @@ public class CsvImportExportService {
             "preferred_lang,alumni_participation,requirement_met,comment," +
             "research_group,extension_1,extension_2,first_review_deadline," +
             "first_review_received_date,defense_date,degree_completion_date," +
-            "certificate_issued,certificate_issue_date,form_version,is_external_thesis";
+            "certificate_issued,certificate_issue_date,form_version,is_external_thesis," +
+            "registration_email_sent,submission_email_sent,deadline_email_sent";
     
     private final ThesisService thesisService;
+    private final I18nManager i18n;
     
     public CsvImportExportService() {
         this.thesisService = new ThesisService();
+        this.i18n = I18nManager.getInstance();
     }
     
     // ============ EXPORT METHODS ============
@@ -128,7 +132,7 @@ public class CsvImportExportService {
      * Format a single thesis record as a CSV line
      */
     private String formatThesisAsCsvLine(Thesis thesis) {
-        return String.format("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+        return String.join(",", new String[] {
             escapeCsv(thesis.getStudentId()),
             escapeCsv(thesis.getName()),
             escapeCsv(thesis.getSurname()),
@@ -148,8 +152,8 @@ public class CsvImportExportService {
             thesis.getEndDate() != null ? thesis.getEndDate().format(DATE_FORMATTER) : "",
             thesis.getSubmittedDate() != null ? thesis.getSubmittedDate().format(DATE_FORMATTER) : "",
             escapeCsv(thesis.getPreferredLang()),
-            thesis.getAlumniParticipation() != null ? thesis.getAlumniParticipation().toString() : "false",
-            thesis.getRequirementMet() != null ? thesis.getRequirementMet().toString() : "false",
+            formatCsvBoolean(thesis.getAlumniParticipation()),
+            formatCsvBoolean(thesis.getRequirementMet()),
             escapeCsv(thesis.getComment()),
             escapeCsv(thesis.getResearchGroup()),
             thesis.getExtension1() != null ? thesis.getExtension1().format(DATE_FORMATTER) : "",
@@ -158,11 +162,14 @@ public class CsvImportExportService {
             thesis.getFirstReviewReceivedDate() != null ? thesis.getFirstReviewReceivedDate().format(DATE_FORMATTER) : "",
             thesis.getDefenseDate() != null ? thesis.getDefenseDate().format(DATE_FORMATTER) : "",
             thesis.getDegreeCompletionDate() != null ? thesis.getDegreeCompletionDate().format(DATE_FORMATTER) : "",
-            thesis.getCertificateIssued() != null ? thesis.getCertificateIssued().toString() : "false",
+            formatCsvBoolean(thesis.getCertificateIssued()),
             thesis.getCertificateIssueDate() != null ? thesis.getCertificateIssueDate().format(DATE_FORMATTER) : "",
             escapeCsv(thesis.getFormVersion()),
-            thesis.getIsExternalThesis() != null ? thesis.getIsExternalThesis().toString() : "false"
-        );
+            formatCsvBoolean(thesis.getIsExternalThesis()),
+            formatCsvBoolean(thesis.getRegistrationEmailSent()),
+            formatCsvBoolean(thesis.getSubmissionEmailSent()),
+            formatCsvBoolean(thesis.getDeadlineEmailSent())
+        }) + "\n";
     }
     
     // ============ IMPORT METHODS ============
@@ -196,7 +203,7 @@ public class CsvImportExportService {
             // Read and skip header
             String headerLine = reader.readLine();
             if (headerLine == null) {
-                throw new IOException("CSV file is empty");
+                throw new IOException(i18n.getString("importexport.result.error.empty.file"));
             }
             String line;
             while ((line = reader.readLine()) != null) {
@@ -223,28 +230,16 @@ public class CsvImportExportService {
             for (String[] fields : allRows) {
                 try {
                     if (fields.length < 22) {
-                        result.addError("Line " + lineNumber + ": Insufficient fields (expected at least 22, got " + fields.length + ")");
+                        result.addError(i18n.getString("importexport.result.error.insufficient.fields", lineNumber, fields.length));
                         lineNumber++;
                         continue;
                     }
 
                     // Parse student/thesis data
-                    String studentId = fields[0].trim();
-                    String degree = fields[9].trim();
-                    String fieldOfStudy = fields[10].trim();
                     LocalDate submittedDate = null;
                     if (!fields[17].trim().isEmpty()) {
                         submittedDate = LocalDate.parse(fields[17].trim(), DATE_FORMATTER);
                     }
-
-                    if (studentId.isEmpty() || degree.isEmpty() || fieldOfStudy.isEmpty()) {
-                        result.addError("Line " + lineNumber + ": Student ID, degree, and field of study are required");
-                        lineNumber++;
-                        continue;
-                    }
-
-                    // Use existsDuplicate for composite key check
-                    boolean duplicateExists = ThesisValidation.existsDuplicate(studentId, degree, fieldOfStudy, submittedDate, null);
 
                     // Create thesis object and populate all fields
                     Thesis thesis = new Thesis();
@@ -284,11 +279,11 @@ public class CsvImportExportService {
                     
                     String preferredLanguage = fields[18].trim().isEmpty() ? "DE" : fields[18].trim();
                     thesis.setPreferredLang(preferredLanguage);
-                    thesis.setAlumniParticipation(Boolean.parseBoolean(fields[19].trim()));
-                    thesis.setRequirementMet(Boolean.parseBoolean(fields[20].trim()));
+                    thesis.setAlumniParticipation(parseCsvBoolean(fields[19], "alumni_participation"));
+                    thesis.setRequirementMet(parseCsvBoolean(fields[20], "requirement_met"));
                     thesis.setComment(fields[21].trim());
                     
-                    // Additional fields (indices 22-32)
+                    // Additional fields (indices 22-35)
                     if (fields.length > 22 && !fields[22].trim().isEmpty()) {
                         thesis.setResearchGroup(fields[22].trim());
                     }
@@ -311,7 +306,7 @@ public class CsvImportExportService {
                         thesis.setDegreeCompletionDate(LocalDate.parse(fields[28].trim(), DATE_FORMATTER));
                     }
                     if (fields.length > 29 && !fields[29].trim().isEmpty()) {
-                        thesis.setCertificateIssued(Boolean.parseBoolean(fields[29].trim()));
+                        thesis.setCertificateIssued(parseCsvBoolean(fields[29], "certificate_issued"));
                     }
                     if (fields.length > 30 && !fields[30].trim().isEmpty()) {
                         thesis.setCertificateIssueDate(LocalDate.parse(fields[30].trim(), DATE_FORMATTER));
@@ -320,11 +315,42 @@ public class CsvImportExportService {
                         thesis.setFormVersion(fields[31].trim());
                     }
                     if (fields.length > 32 && !fields[32].trim().isEmpty()) {
-                        thesis.setIsExternalThesis(Boolean.parseBoolean(fields[32].trim()));
+                        thesis.setIsExternalThesis(parseCsvBoolean(fields[32], "is_external_thesis"));
                     }
+                    if (fields.length > 33) {
+                        thesis.setRegistrationEmailSent(parseCsvBoolean(fields[33], "registration_email_sent"));
+                    }
+                    if (fields.length > 34) {
+                        thesis.setSubmissionEmailSent(parseCsvBoolean(fields[34], "submission_email_sent"));
+                    }
+                    if (fields.length > 35) {
+                        thesis.setDeadlineEmailSent(parseCsvBoolean(fields[35], "deadline_email_sent"));
+                    }
+
+                    // Centralized sanitization before duplicate check and validation
+                    ThesisValidation.sanitizeThesis(thesis);
+
+                    // Use sanitized composite key values
+                    String studentId = thesis.getStudentId();
+                    String degree = thesis.getDegree();
+                    String fieldOfStudy = thesis.getFieldOfStudy();
+                    submittedDate = thesis.getSubmittedDate();
+
+                    if (studentId == null || studentId.isEmpty() || degree == null || degree.isEmpty() ||
+                        fieldOfStudy == null || fieldOfStudy.isEmpty()) {
+                        result.addError(i18n.getString("importexport.result.error.required.key.fields", lineNumber));
+                        lineNumber++;
+                        continue;
+                    }
+
+                    // Use existsDuplicate for composite key check
+                    boolean duplicateExists = ThesisValidation.existsDuplicate(studentId, degree, fieldOfStudy, submittedDate, null);
                     
-                    // Validate all fields using ThesisValidation
-                    String validationError = validateImportedThesis(thesis, lineNumber);
+                    // Validate all fields using centralized validation
+                    java.util.List<String> validationErrors = ThesisValidation.validateThesisData(thesis);
+                    String validationError = validationErrors.isEmpty()
+                        ? null
+                        : i18n.getString("importexport.result.error.line", lineNumber, String.join("; ", validationErrors));
                     if (validationError != null) {
                         result.addError(validationError);
                     } else {
@@ -334,12 +360,18 @@ public class CsvImportExportService {
                             if (!generateReport) {
                                 session.persist(thesis);
                             }
-                            result.addImported("Line " + lineNumber + ": Created thesis for student " + studentId);
+                            result.addImported(i18n.getString("importexport.result.created", lineNumber, studentId));
                         } else if (generateReport) {
                             // Duplicate exists and user wants report - add to report list
-                            result.addReported("Row " + lineNumber + ": Duplicate found (student_id=" + studentId + 
-                                             ", degree=" + degree + ", field_of_study=" + fieldOfStudy + 
-                                             ", submitted_date=" + (submittedDate != null ? submittedDate : "null") + ")");
+                            String submittedDateDisplay = submittedDate != null ? submittedDate.toString() : i18n.getString("common.na");
+                            result.addReported(i18n.getString(
+                                "importexport.result.reported.duplicate",
+                                lineNumber,
+                                studentId,
+                                degree,
+                                fieldOfStudy,
+                                submittedDateDisplay
+                            ));
                         } else if (!skipDuplicates) {
                             // Duplicate exists and user wants to update - find and update existing
                             Thesis existing = thesisService.findByCompositeKey(studentId, degree, fieldOfStudy, submittedDate);
@@ -351,14 +383,14 @@ public class CsvImportExportService {
                                 
                                 // Merge (update) the existing record
                                 session.merge(thesis);
-                                result.addUpdated("Line " + lineNumber + ": Updated thesis for student " + studentId);
+                                result.addUpdated(i18n.getString("importexport.result.updated", lineNumber, studentId));
                             } else {
                                 // Shouldn't happen, but handle gracefully
-                                result.addError("Line " + lineNumber + ": Duplicate detected but record not found");
+                                result.addError(i18n.getString("importexport.result.error.duplicate.notfound", lineNumber));
                             }
                         } else {
                             // Duplicate exists and user wants to skip
-                            result.addSkipped("Line " + lineNumber + ": Duplicate thesis for student_id + degree + field_of_study + submitted_date");
+                            result.addSkipped(i18n.getString("importexport.result.skipped.duplicate", lineNumber));
                         }
                     }
                     
@@ -379,7 +411,7 @@ public class CsvImportExportService {
                     }
                     
                 } catch (Exception e) {
-                    result.addError("Line " + lineNumber + ": " + e.getMessage());
+                    result.addError(i18n.getString("importexport.result.error.line", lineNumber, e.getMessage()));
                     LogManager.logSystemError("CSV import error at line " + lineNumber, e);
                     processedRows++;
                     
@@ -429,96 +461,6 @@ public class CsvImportExportService {
         return result;
     }
     
-    /**
-     * Validate imported thesis fields using centralized validation
-     */
-    private String validateImportedThesis(Thesis thesis, int lineNumber) {
-        StringBuilder errors = new StringBuilder();
-        String error;
-        
-        // Student field validations
-        error = ThesisValidation.validateStudentId(thesis.getStudentId(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateFirstName(thesis.getName(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateSurname(thesis.getSurname(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateUniversityEmail(thesis.getUniEmail(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validatePrivateEmail(thesis.getPrivateEmail(), false);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validatePhone(thesis.getPhone(), false);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateDegree(thesis.getDegree(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateFieldOfStudy(thesis.getFieldOfStudy(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateExaminationRegulations(thesis.getExaminationRegulations(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateDateOfBirth(thesis.getDob(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateBirthPlace(thesis.getBirthPlace(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        // Thesis field validations
-        error = ThesisValidation.validateTitle(thesis.getTitle(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateExaminer(thesis.getExaminer(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateReviewer(thesis.getReviewer(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateStartDate(thesis.getStartDate(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateEndDate(thesis.getEndDate(), false);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validateSubmittedDate(thesis.getSubmittedDate(), false);
-        if (error != null) errors.append(error).append("; ");
-        
-        error = ThesisValidation.validatePreferredLanguage(thesis.getPreferredLang(), true);
-        if (error != null) errors.append(error).append("; ");
-        
-        // Comprehensive date chronology validations
-        java.util.List<String> dateErrors = ThesisValidation.validateAllDateChronology(
-            thesis.getStartDate(),
-            thesis.getEndDate(),
-            thesis.getSubmittedDate(),
-            thesis.getFirstReviewDeadline(),
-            thesis.getFirstReviewReceivedDate(),
-            thesis.getDefenseDate(),
-            thesis.getDegreeCompletionDate(),
-            thesis.getCertificateIssueDate()
-        );
-        for (String dateError : dateErrors) {
-            errors.append(dateError).append("; ");
-        }
-        
-        if (errors.length() > 0) {
-            // Remove trailing "; "
-            String errorStr = errors.toString();
-            if (errorStr.endsWith("; ")) {
-                errorStr = errorStr.substring(0, errorStr.length() - 2);
-            }
-            return "Line " + lineNumber + ": " + errorStr;
-        }
-        
-        return null;
-    }
-    
     // ============ HELPER METHODS ============
     
     private String escapeCsv(String value) {
@@ -564,6 +506,26 @@ public class CsvImportExportService {
         fields.add(currentField.toString());
         
         return fields.toArray(new String[0]);
+    }
+
+    private String formatCsvBoolean(Boolean value) {
+        return Boolean.TRUE.equals(value) ? "1" : "0";
+    }
+
+    private boolean parseCsvBoolean(String value, String fieldName) {
+        if (value == null) {
+            throw new IllegalArgumentException(i18n.getString("importexport.result.error.boolean.format", fieldName));
+        }
+
+        String normalized = value.trim();
+        if (normalized.equals("1")) {
+            return true;
+        }
+        if (normalized.equals("0")) {
+            return false;
+        }
+
+        throw new IllegalArgumentException(i18n.getString("importexport.result.error.boolean.format", fieldName));
     }
     
     /**

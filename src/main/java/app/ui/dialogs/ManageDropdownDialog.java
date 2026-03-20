@@ -78,9 +78,9 @@ public class ManageDropdownDialog {
                 configService.addDropdownValue(category, value);
                 loadValues(listView, category);
                 newValueField.clear();
-                showSuccess(i18n.getString("dialog.dropdown.success.added"));
+                showSuccess(title, i18n.getString("dialog.dropdown.success.added"));
             } else {
-                showError(i18n.getString("dialog.dropdown.error.empty"));
+                showError(title, i18n.getString("dialog.dropdown.error.empty"));
             }
         });
         
@@ -92,9 +92,9 @@ public class ManageDropdownDialog {
                 configService.updateDropdownValue(category, selectedValue, newValue);
                 loadValues(listView, category);
                 newValueField.clear();
-                showSuccess(i18n.getString("dialog.dropdown.success.updated"));
+                showSuccess(title, i18n.getString("dialog.dropdown.success.updated"));
             } else {
-                showError(i18n.getString("dialog.dropdown.error.empty"));
+                showError(title, i18n.getString("dialog.dropdown.error.empty"));
             }
         });
         
@@ -112,7 +112,7 @@ public class ManageDropdownDialog {
                         configService.deleteDropdownValue(category, selectedValue);
                         loadValues(listView, category);
                         newValueField.clear();
-                        showSuccess(i18n.getString("dialog.dropdown.success.deleted"));
+                        showSuccess(title, i18n.getString("dialog.dropdown.success.deleted"));
                     }
                 });
             }
@@ -142,13 +142,21 @@ public class ManageDropdownDialog {
         listView.setItems(items);
     }
     
-    private static void showSuccess(String message) {
-        app.services.DesktopNotificationService.getInstance()
-            .notifyImportExport(i18n.getString("dialog.dropdown.notification.success"), "success", message);
+    private static void showSuccess(String dialogTitle, String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(dialogTitle);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        FontSizeManager.getInstance().applyToAlert(alert);
+        alert.showAndWait();
     }
     
-    private static void showError(String message) {
-        app.services.DesktopNotificationService.getInstance()
-            .notifyImportExport(i18n.getString("dialog.dropdown.notification.failed"), "failed", message);
+    private static void showError(String dialogTitle, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle(dialogTitle);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        FontSizeManager.getInstance().applyToAlert(alert);
+        alert.showAndWait();
     }
 }

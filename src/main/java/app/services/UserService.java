@@ -64,7 +64,7 @@ public class UserService {
                 .getSingleResult();
             
             if (count > 0) {
-                System.err.println("Username already exists: " + username);
+                LogManager.logSystemWarning("Username already exists: " + username);
                 return false;
             }
             
@@ -154,7 +154,7 @@ public class UserService {
     // Change password
     public boolean changePassword(AppUser user, String oldPassword, String newPassword) {
         if (!verifyPassword(oldPassword, user.getPasswordHash())) {
-            System.err.println("Invalid old password");
+            LogManager.logSystemWarning("Invalid old password");
             return false;
         }
         
@@ -175,7 +175,7 @@ public class UserService {
                 .getSingleResult();
             
             if (count > 0) {
-                System.err.println("Username already exists: " + newUsername);
+                LogManager.logSystemWarning("Username already exists: " + newUsername);
                 return false;
             }
             
@@ -233,7 +233,7 @@ public class UserService {
                 .getSingleResult();
             
             if (count > 0) {
-                System.err.println("Email already in use: " + newEmail);
+                LogManager.logSystemWarning("Email already in use: " + newEmail);
                 return false;
             }
             
@@ -251,7 +251,7 @@ public class UserService {
                 try {
                     transaction.rollback();
                 } catch (Exception rollbackEx) {
-                    System.err.println("Error during rollback: " + rollbackEx.getMessage());
+                    LogManager.logSystemError("Error during rollback", rollbackEx);
                 }
             }
             LogManager.logSystemError("Error updating email: ", e);

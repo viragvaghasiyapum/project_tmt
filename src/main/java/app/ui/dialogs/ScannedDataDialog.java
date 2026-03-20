@@ -1,5 +1,6 @@
 package app.ui.dialogs;
 
+import app.config.LogManager;
 import app.entities.Thesis;
 import app.ui.FontSizeManager;
 import app.utils.ThesisValidation;
@@ -25,12 +26,22 @@ import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 public class ScannedDataDialog extends Dialog<Thesis> {
     
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
     private static final Gson GSON = new GsonBuilder().create();
+    private static final Set<String> BOOLEAN_FIELDS = Set.of(
+        "alumni_participation",
+        "requirement_met",
+        "certificate_issued",
+        "is_external_thesis",
+        "registration_email_sent",
+        "submission_email_sent",
+        "deadline_email_sent"
+    );
     
     private final String rawData;
     private final I18nManager i18n;
@@ -345,7 +356,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             }
             
         } catch (IOException | IllegalArgumentException e) {
-            System.err.println("Decompression failed: " + e.getMessage());
+            LogManager.logSystemWarning("Failed to decompress QR payload: " + e.getMessage());
             return null;
         }
     }
@@ -381,7 +392,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             
             for (int i = 0; i < array.length && i < fieldOrder.length; i++) {
                 if (array[i] != null) {
-                    String value = convertValueToString(array[i]);
+                    String value = convertValueToString(fieldOrder[i], array[i]);
                     if (!value.isEmpty()) {
                         result.put(fieldOrder[i], value);
                     }
@@ -389,7 +400,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             }
             
         } catch (JsonSyntaxException e) {
-            System.err.println("Failed to parse JSON array: " + e.getMessage());
+            LogManager.logSystemWarning("Failed to parse QR JSON array: " + e.getMessage());
         }
         
         return result;
@@ -414,7 +425,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
                 if (jsonMap.containsKey(key)) {
                     Object value = jsonMap.get(key);
                     if (value != null) {
-                        result.put(key, convertValueToString(value));
+                        result.put(key, convertValueToString(key, value));
                     }
                 }
             }
@@ -426,13 +437,13 @@ public class ScannedDataDialog extends Dialog<Thesis> {
                     && !key.equals("created_at") && !key.equals("updated_at")) {
                     Object value = entry.getValue();
                     if (value != null) {
-                        result.put(key, convertValueToString(value));
+                        result.put(key, convertValueToString(key, value));
                     }
                 }
             }
             
         } catch (JsonSyntaxException e) {
-            System.err.println("Failed to parse JSON: " + e.getMessage());
+            LogManager.logSystemWarning("Failed to parse QR JSON object: " + e.getMessage());
         }
         
         return result;
@@ -441,10 +452,15 @@ public class ScannedDataDialog extends Dialog<Thesis> {
     /**
      * Convert JSON value to string representation
      */
-    private String convertValueToString(Object value) {
+    private String convertValueToString(String fieldKey, Object value) {
         if (value == null) {
             return "";
         }
+
+        if (isBooleanField(fieldKey)) {
+            return normalizeBooleanValue(value);
+        }
+
         if (value instanceof Boolean) {
             return value.toString();
         }
@@ -457,6 +473,40 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             return value.toString();
         }
         return value.toString();
+    }
+
+    private boolean isBooleanField(String fieldKey) {
+        return fieldKey != null && BOOLEAN_FIELDS.contains(fieldKey);
+    }
+
+    private String normalizeBooleanValue(Object value) {
+        if (value instanceof Boolean boolValue) {
+            return boolValue ? "1" : "0";
+        }
+
+        if (value instanceof Number numberValue) {
+            double number = numberValue.doubleValue();
+            if (number == 1d) {
+                return "1";
+            }
+            if (number == 0d) {
+                return "0";
+            }
+            if (number == Math.floor(number) && !Double.isInfinite(number)) {
+                return String.valueOf((long) number);
+            }
+            return value.toString();
+        }
+
+        String text = value.toString().trim();
+        String lower = text.toLowerCase();
+        if (lower.equals("1") || lower.equals("true") || lower.equals("yes")) {
+            return "1";
+        }
+        if (lower.equals("0") || lower.equals("false") || lower.equals("no")) {
+            return "0";
+        }
+        return text;
     }
     
     /**
@@ -485,8 +535,8 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             thesis.setEndDate(parseDate(getFieldValue("end_date")));
             thesis.setSubmittedDate(parseDate(getFieldValue("submitted_date")));
             thesis.setPreferredLang(getFieldValue("preferred_lang", "DE"));
-            thesis.setAlumniParticipation(parseBoolean(getFieldValue("alumni_participation")));
-            thesis.setRequirementMet(parseBoolean(getFieldValue("requirement_met")));
+            thesis.setAlumniParticipation(parseBoolean(getFieldValue("alumni_participation"), "alumni_participation"));
+            thesis.setRequirementMet(parseBoolean(getFieldValue("requirement_met"), "requirement_met"));
             thesis.setComment(getFieldValue("comment"));
             thesis.setResearchGroup(getFieldValue("research_group"));
             thesis.setExtension1(parseDate(getFieldValue("extension_1")));
@@ -495,112 +545,54 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             thesis.setFirstReviewReceivedDate(parseDate(getFieldValue("first_review_received_date")));
             thesis.setDefenseDate(parseDate(getFieldValue("defense_date")));
             thesis.setDegreeCompletionDate(parseDate(getFieldValue("degree_completion_date")));
-            thesis.setCertificateIssued(parseBoolean(getFieldValue("certificate_issued")));
+            thesis.setCertificateIssued(parseBoolean(getFieldValue("certificate_issued"), "certificate_issued"));
             thesis.setCertificateIssueDate(parseDate(getFieldValue("certificate_issue_date")));
             thesis.setFormVersion(getFieldValue("form_version"));
-            thesis.setIsExternalThesis(parseBoolean(getFieldValue("is_external_thesis")));
-            thesis.setRegistrationEmailSent(parseBoolean(getFieldValue("registration_email_sent"), false));
-            thesis.setSubmissionEmailSent(parseBoolean(getFieldValue("submission_email_sent"), false));
-            thesis.setDeadlineEmailSent(parseBoolean(getFieldValue("deadline_email_sent"), false));
+            thesis.setIsExternalThesis(parseBoolean(getFieldValue("is_external_thesis"), "is_external_thesis"));
+            thesis.setRegistrationEmailSent(parseBoolean(getFieldValue("registration_email_sent"), "registration_email_sent", false));
+            thesis.setSubmissionEmailSent(parseBoolean(getFieldValue("submission_email_sent"), "submission_email_sent", false));
+            thesis.setDeadlineEmailSent(parseBoolean(getFieldValue("deadline_email_sent"), "deadline_email_sent", false));
             
-            // Validate all fields using ThesisValidation
-            String validationError = validateThesisFields(thesis);
+            // Validate all fields using centralized validation
+            java.util.List<String> validationErrors = ThesisValidation.validateThesisData(thesis);
+            String validationError = null;
+            if (!validationErrors.isEmpty()) {
+                StringBuilder formattedErrors = new StringBuilder();
+                for (String error : validationErrors) {
+                    formattedErrors.append("• ").append(error).append("\n");
+                }
+                validationError = formattedErrors.toString();
+            }
             if (validationError != null) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle(i18n.getString("dialog.scan.validation.title"));
-                alert.setHeaderText(i18n.getString("dialog.scan.validation.header"));
-                alert.setContentText(i18n.getString("dialog.scan.validation.message") + "\n\n" + validationError);
-                alert.setResizable(true);
-                alert.showAndWait();
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport(
+                        i18n.getString("dialog.scan.validation.title"),
+                        "failed",
+                        i18n.getString("dialog.scan.validation.message") + "\n" + validationError
+                    );
                 return null;
             }
             
+        } catch (IllegalArgumentException e) {
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport(
+                    i18n.getString("dialog.scan.validation.title"),
+                    "failed",
+                    i18n.getString("dialog.scan.validation.message") + "\n• " + e.getMessage()
+                );
+            return null;
         } catch (Exception e) {
-            System.err.println("Error building thesis from scanned data: " + e.getMessage());
+            LogManager.logSystemError("Failed to build thesis from scanned fields", e);
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport(
+                    i18n.getString("dialog.scan.validation.title"),
+                    "failed",
+                    i18n.getString("dialog.scan.validation.unexpected")
+                );
+            return null;
         }
-        
+
         return thesis;
-    }
-    
-    /**
-     * Validate thesis fields using centralized validation
-     */
-    private String validateThesisFields(Thesis thesis) {
-        StringBuilder errors = new StringBuilder();
-        String error;
-        
-        // Student field validations
-        error = ThesisValidation.validateStudentId(thesis.getStudentId(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateFirstName(thesis.getName(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateSurname(thesis.getSurname(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateUniversityEmail(thesis.getUniEmail(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validatePrivateEmail(thesis.getPrivateEmail(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validatePhone(thesis.getPhone(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateDegree(thesis.getDegree(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateFieldOfStudy(thesis.getFieldOfStudy(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateExaminationRegulations(thesis.getExaminationRegulations(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateDateOfBirth(thesis.getDob(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateBirthPlace(thesis.getBirthPlace(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        // Thesis field validations
-        error = ThesisValidation.validateTitle(thesis.getTitle(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateExaminer(thesis.getExaminer(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateReviewer(thesis.getReviewer(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateStartDate(thesis.getStartDate(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateEndDate(thesis.getEndDate(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateSubmittedDate(thesis.getSubmittedDate(), false);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validatePreferredLanguage(thesis.getPreferredLang(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        // Comprehensive date chronology validations
-        java.util.List<String> dateErrors = ThesisValidation.validateAllDateChronology(
-            thesis.getStartDate(),
-            thesis.getEndDate(),
-            thesis.getSubmittedDate(),
-            thesis.getFirstReviewDeadline(),
-            thesis.getFirstReviewReceivedDate(),
-            thesis.getDefenseDate(),
-            thesis.getDegreeCompletionDate(),
-            thesis.getCertificateIssueDate()
-        );
-        for (String dateError : dateErrors) {
-            errors.append("• ").append(dateError).append("\n");
-        }
-        
-        return errors.length() > 0 ? errors.toString() : null;
     }
     
     /**
@@ -637,7 +629,7 @@ public class ScannedDataDialog extends Dialog<Thesis> {
                 try {
                     return LocalDate.parse(dateStr.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                 } catch (DateTimeParseException e3) {
-                    System.err.println("Could not parse date: " + dateStr);
+                    LogManager.logSystemWarning("Could not parse date value from QR data: " + dateStr);
                     return null;
                 }
             }
@@ -647,16 +639,26 @@ public class ScannedDataDialog extends Dialog<Thesis> {
     /**
      * Parse boolean string
      */
-    private Boolean parseBoolean(String value) {
+    private Boolean parseBoolean(String value, String fieldKey) {
         if (value == null || value.trim().isEmpty()) {
             return null;
         }
-        String lower = value.trim().toLowerCase();
-        return lower.equals("true") || lower.equals("yes") || lower.equals("1");
+
+        String normalized = value.trim();
+        if (normalized.equals("1")) {
+            return true;
+        }
+        if (normalized.equals("0")) {
+            return false;
+        }
+
+        throw new IllegalArgumentException(
+            i18n.getString("dialog.scan.validation.boolean.format", getDisplayName(fieldKey))
+        );
     }
-    
-    private boolean parseBoolean(String value, boolean defaultValue) {
-        Boolean result = parseBoolean(value);
+
+    private boolean parseBoolean(String value, String fieldKey, boolean defaultValue) {
+        Boolean result = parseBoolean(value, fieldKey);
         return result != null ? result : defaultValue;
     }
     

@@ -1,5 +1,7 @@
 package app.services;
 
+import app.utils.I18nManager;
+
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
@@ -39,12 +41,14 @@ public class DesktopNotificationService {
     
     private static DesktopNotificationService instance;
     private ConfigService configService;
+    private I18nManager i18n;
     private TrayIcon trayIcon;
     private String linuxIconPath;
     private String windowsIconPath;
     
     private DesktopNotificationService() {
         this.configService = new ConfigService();
+        this.i18n = I18nManager.getInstance();
     }
 
     private enum NotificationLevel {
@@ -69,7 +73,7 @@ public class DesktopNotificationService {
             return;
         }
         
-        String title = "Backup Operation";
+        String title = i18n.getString("notification.backup.title");
         String fullMessage = message;
         
         switch (status.toLowerCase()) {
@@ -175,7 +179,7 @@ public class DesktopNotificationService {
     }
 
     private void showNotification(String title, String message, NotificationLevel level) {
-        String safeTitle = sanitize(title, "Notification");
+        String safeTitle = sanitize(title, i18n.getString("notification.default.title"));
         String safeMessage = sanitize(message, "");
         String brandedTitle = createBrandedTitle(safeTitle);
 

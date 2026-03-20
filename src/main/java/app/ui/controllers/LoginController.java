@@ -92,13 +92,6 @@ public class LoginController {
         alert.setHeaderText(i18n.getString("login.register.disabled.title"));
         alert.setContentText(i18n.getString("login.register.disabled.message"));
         alert.showAndWait();
-        
-        /*
-        // TODO: Implement full registration dialog with all fields
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Register");
-        // Add registration form fields
-        */
     }
     
     private void showError(String message) {

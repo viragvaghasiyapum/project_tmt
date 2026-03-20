@@ -3,7 +3,6 @@ package app.ui.controllers;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.Node;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.ScrollPane;
@@ -21,6 +20,7 @@ import javafx.collections.ObservableList;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.stage.FileChooser;
+import app.config.LogManager;
 import app.utils.ValidationUtils;
 import app.utils.ThesisValidation;
 import app.utils.I18nManager;
@@ -294,7 +294,7 @@ public class ThesisGridController {
         });
         
         colStudentEmail.setCellValueFactory(new PropertyValueFactory<>("uniEmail"));
-        setupEditableTextColumn(colStudentEmail, (thesis, newValue) -> {
+        setupEditableTextColumnWithValidation(colStudentEmail, (thesis, newValue) -> {
             String oldValue = thesis.getUniEmail();
             FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.uniemail"), oldValue, newValue,
@@ -302,10 +302,10 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateUniversityEmail(newValue, true));
         
         colPrivateEmail.setCellValueFactory(new PropertyValueFactory<>("privateEmail"));
-        setupEditableTextColumn(colPrivateEmail, (thesis, newValue) -> {
+        setupEditableTextColumnWithValidation(colPrivateEmail, (thesis, newValue) -> {
             String oldValue = thesis.getPrivateEmail();
             FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.privateemail"), oldValue, newValue,
@@ -313,7 +313,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validatePrivateEmail(newValue, false));
         
         colPhone.setCellValueFactory(new PropertyValueFactory<>("phone"));
         setupEditableTextColumn(colPhone, (thesis, newValue) -> {
@@ -338,7 +338,7 @@ public class ThesisGridController {
         });
         
         colDob.setCellValueFactory(new PropertyValueFactory<>("dob"));
-        setupEditableDateColumn(colDob, (thesis, newValue) -> {
+        setupEditableDateColumnWithValidation(colDob, (thesis, newValue) -> {
             LocalDate oldValue = thesis.getDob();
             FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.dob"), oldValue, newValue,
@@ -346,7 +346,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateDateOfBirth(newValue, true));
         
         colBirthPlace.setCellValueFactory(new PropertyValueFactory<>("birthPlace"));
         setupEditableTextColumn(colBirthPlace, (thesis, newValue) -> {
@@ -381,7 +381,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateDegree(newValue, true));
         
         colFieldOfStudy.setCellValueFactory(new PropertyValueFactory<>("fieldOfStudy"));
         setupEditableComboBoxColumn(colFieldOfStudy, "field_of_study", (thesis, newValue) -> {
@@ -405,7 +405,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateFieldOfStudy(newValue, true));
         
         colExamRegulations.setCellValueFactory(new PropertyValueFactory<>("examinationRegulations"));
         setupEditableTextColumn(colExamRegulations, (thesis, newValue) -> {
@@ -439,7 +439,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateExaminer(newValue, true));
         
         colReviewer.setCellValueFactory(new PropertyValueFactory<>("reviewer"));
         setupEditableComboBoxColumn(colReviewer, "reviewer", (thesis, newValue) -> {
@@ -450,7 +450,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateReviewer(newValue, true));
         
         // Date columns (editable)
         colStartDate.setCellValueFactory(new PropertyValueFactory<>("startDate"));
@@ -463,7 +463,7 @@ public class ThesisGridController {
             );
             executeCommandWithHistoryUpdate(command);
         }, (thesis, newValue) -> {
-            String error = ThesisValidation.validateStartDate(newValue, false);
+            String error = ThesisValidation.validateStartDate(newValue, true);
             if (error != null) return error;
             return ThesisValidation.validateStartDateWithExistingEndDate(newValue, thesis.getEndDate());
         });
@@ -660,7 +660,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validatePreferredLanguage(newValue, true));
         
         // Boolean columns (editable checkboxes with confirmation)
         colAlumniPart.setCellValueFactory(new PropertyValueFactory<>("alumniParticipation"));
@@ -779,7 +779,7 @@ public class ThesisGridController {
         
         // Extension 1 (editable date)
         colExtension1.setCellValueFactory(new PropertyValueFactory<>("extension1"));
-        setupEditableDateColumn(colExtension1, (thesis, newValue) -> {
+        setupEditableDateColumnWithValidation(colExtension1, (thesis, newValue) -> {
             LocalDate oldValue = thesis.getExtension1();
             FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.extension1"), oldValue, newValue,
@@ -787,11 +787,11 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateExtension1WithExistingExtension2(newValue, thesis.getExtension2()));
         
         // Extension 2 (editable date)
         colExtension2.setCellValueFactory(new PropertyValueFactory<>("extension2"));
-        setupEditableDateColumn(colExtension2, (thesis, newValue) -> {
+        setupEditableDateColumnWithValidation(colExtension2, (thesis, newValue) -> {
             LocalDate oldValue = thesis.getExtension2();
             FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.extension2"), oldValue, newValue,
@@ -799,7 +799,7 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        });
+        }, (thesis, newValue) -> ThesisValidation.validateExtension2WithExistingExtension1(thesis.getExtension1(), newValue));
         
         // First Review Deadline (editable date)
         colFirstReviewDeadline.setCellValueFactory(new PropertyValueFactory<>("firstReviewDeadline"));
@@ -1009,8 +1009,19 @@ public class ThesisGridController {
     private interface DateValidator {
         String validate(Thesis thesis, LocalDate value); // Returns error message or null if valid
     }
+
+    @FunctionalInterface
+    private interface TextValidator {
+        String validate(Thesis thesis, String value); // Returns error message or null if valid
+    }
     
     private void setupEditableTextColumn(TableColumn<Thesis, String> column, CellUpdateHandler<String> updateHandler) {
+        setupEditableTextColumnWithValidation(column, updateHandler, null);
+    }
+
+    private void setupEditableTextColumnWithValidation(TableColumn<Thesis, String> column,
+                                                       CellUpdateHandler<String> updateHandler,
+                                                       TextValidator validator) {
         column.setEditable(false); // Disable default editing behavior
         column.setCellFactory(col -> new TableCell<Thesis, String>() {
             private TextField textField;
@@ -1103,6 +1114,17 @@ public class ThesisGridController {
                     return;
                 }
                 String newValue = ValidationUtils.sanitize(textField.getText());
+
+                if (validator != null) {
+                    String errorMessage = validator.validate(editingThesis, newValue);
+                    if (errorMessage != null) {
+                        app.services.DesktopNotificationService.getInstance()
+                            .notifyImportExport(i18n.getString("settings.validation.error.title"), "failed", errorMessage);
+                        textField.requestFocus();
+                        return;
+                    }
+                }
+
                 updateHandler.update(editingThesis, newValue);
                 commitEdit(newValue);
                 getTableView().refresh();
@@ -1111,11 +1133,6 @@ public class ThesisGridController {
             }
         });
     }
-    
-    private void setupEditableDateColumn(TableColumn<Thesis, LocalDate> column, CellUpdateHandler<LocalDate> updateHandler) {
-        setupEditableDateColumnWithValidation(column, updateHandler, null);
-    }
-    
     private void setupEditableDateColumnWithValidation(TableColumn<Thesis, LocalDate> column, CellUpdateHandler<LocalDate> updateHandler, DateValidator validator) {
         column.setEditable(false); // Disable default editing behavior
         column.setCellFactory(col -> new TableCell<Thesis, LocalDate>() {
@@ -1232,7 +1249,10 @@ public class ThesisGridController {
         });
     }
     
-    private void setupEditableComboBoxColumn(TableColumn<Thesis, String> column, String dropdownCategory, CellUpdateHandler<String> updateHandler) {
+    private void setupEditableComboBoxColumn(TableColumn<Thesis, String> column,
+                                             String dropdownCategory,
+                                             CellUpdateHandler<String> updateHandler,
+                                             TextValidator validator) {
         column.setEditable(false); // Disable default editing behavior
         column.setCellFactory(col -> new TableCell<Thesis, String>() {
             private ComboBox<String> comboBox;
@@ -1345,6 +1365,17 @@ public class ThesisGridController {
                         cancelEdit();
                         return;
                     }
+
+                    if (validator != null) {
+                        String errorMessage = validator.validate(editingThesis, valueToStore);
+                        if (errorMessage != null) {
+                            app.services.DesktopNotificationService.getInstance()
+                                .notifyImportExport(i18n.getString("settings.validation.error.title"), "failed", errorMessage);
+                            comboBox.requestFocus();
+                            return;
+                        }
+                    }
+
                     updateHandler.update(editingThesis, valueToStore);
                     commitEdit(valueToStore);
                 } else {
@@ -1359,30 +1390,6 @@ public class ThesisGridController {
             }
         });
     }
-    
-    private void setupBooleanColumn(TableColumn<Thesis, Boolean> column) {
-        column.setCellFactory(col -> new TableCell<Thesis, Boolean>() {
-            private final CheckBox checkBox = new CheckBox();
-            
-            {
-                checkBox.setDisable(true);
-                checkBox.setStyle("-fx-opacity: 1.0;");
-                setStyle("-fx-alignment: center;");
-            }
-            
-            @Override
-            protected void updateItem(Boolean value, boolean empty) {
-                super.updateItem(value, empty);
-                if (empty) {
-                    setGraphic(null);
-                } else {
-                    checkBox.setSelected(value != null && value);
-                    setGraphic(checkBox);
-                }
-            }
-        });
-    }
-    
     private void setupCheckboxColumn() {
         colCheckbox.setCellFactory(column -> new TableCell<Thesis, Void>() {
             private final CheckBox checkBox = new CheckBox();
@@ -1608,21 +1615,6 @@ public class ThesisGridController {
         if (column == colIsExternalThesis) return "isExternalThesis";
         return null; // Default (no sort)
     }
-    
-    private ScrollBar getTableViewScrollBar(TableView<?> tableView, String orientation) {
-        Set<Node> scrollBars = tableView.lookupAll(".scroll-bar");
-        for (Node node : scrollBars) {
-            if (node instanceof ScrollBar scrollBar) {
-                if (orientation.equals("vertical") && scrollBar.getOrientation() == javafx.geometry.Orientation.VERTICAL) {
-                    return scrollBar;
-                } else if (orientation.equals("horizontal") && scrollBar.getOrientation() == javafx.geometry.Orientation.HORIZONTAL) {
-                    return scrollBar;
-                }
-            }
-        }
-        return null;
-    }
-    
     private void loadData() {
         // Query database for current page with filters
         List<Thesis> pageRecords = thesisService.getPage(
@@ -1793,7 +1785,7 @@ public class ThesisGridController {
                 filterValues.put("anyPendingEmail", true);
                 break;
             default:
-                System.err.println("Unknown email type: " + emailType);
+                LogManager.logSystemWarning("Unknown email type: " + emailType);
                 return;
         }
         
@@ -1833,7 +1825,7 @@ public class ThesisGridController {
                 filterValues.put("thesisStatus", "in_review");
                 break;
             default:
-                System.err.println("Unknown status type: " + status);
+                LogManager.logSystemWarning("Unknown status type: " + status);
                 return;
         }
         
@@ -1865,7 +1857,7 @@ public class ThesisGridController {
                 filterValues.put("deadlineStatus", "overdue");
                 break;
             default:
-                System.err.println("Unknown deadline type: " + deadlineType);
+                LogManager.logSystemWarning("Unknown deadline type: " + deadlineType);
                 return;
         }
         
@@ -2132,38 +2124,6 @@ public class ThesisGridController {
         if (text.length() <= maxLength) return text;
         return text.substring(0, maxLength) + "...";
     }
-    
-    /**
-     * Count how many filters are currently active
-     */
-    private int countActiveFilters() {
-        if (currentFilters == null) return 0;
-        
-        int count = 0;
-        if (currentFilters.getStudentIdFrom() != null && !currentFilters.getStudentIdFrom().trim().isEmpty()) count++;
-        if (currentFilters.getStudentIdTo() != null && !currentFilters.getStudentIdTo().trim().isEmpty()) count++;
-        if (currentFilters.getStudentName() != null && !currentFilters.getStudentName().trim().isEmpty()) count++;
-        if (currentFilters.getStudentEmail() != null && !currentFilters.getStudentEmail().trim().isEmpty()) count++;
-        if (currentFilters.getDegree() != null && !currentFilters.getDegree().trim().isEmpty()) count++;
-        if (currentFilters.getFieldOfStudy() != null && !currentFilters.getFieldOfStudy().trim().isEmpty()) count++;
-        if (currentFilters.getExamRegulations() != null && !currentFilters.getExamRegulations().trim().isEmpty()) count++;
-        if (currentFilters.getTitle() != null && !currentFilters.getTitle().trim().isEmpty()) count++;
-        if (currentFilters.getExaminer() != null && !currentFilters.getExaminer().trim().isEmpty()) count++;
-        if (currentFilters.getReviewer() != null && !currentFilters.getReviewer().trim().isEmpty()) count++;
-        if (currentFilters.getStartDateFrom() != null) count++;
-        if (currentFilters.getStartDateTo() != null) count++;
-        if (currentFilters.getEndDateFrom() != null) count++;
-        if (currentFilters.getEndDateTo() != null) count++;
-        if (currentFilters.getSubmittedDateFrom() != null) count++;
-        if (currentFilters.getSubmittedDateTo() != null) count++;
-        if (currentFilters.getPreferredLang() != null && !currentFilters.getPreferredLang().trim().isEmpty()) count++;
-        if (currentFilters.getComment() != null && !currentFilters.getComment().trim().isEmpty()) count++;
-        if (currentFilters.getAlumniParticipation() != null) count++;
-        if (currentFilters.getRequirementMet() != null) count++;
-        
-        return count;
-    }
-    
     @FXML private void showFilters() {
         // Create dialog
         Dialog<Void> dialog = new Dialog<>();
@@ -3598,11 +3558,4 @@ public class ThesisGridController {
         });
     }
     
-    
-    private void showAlert(Alert.AlertType type, String title, String message) {
-        String status = type == Alert.AlertType.INFORMATION ? "success" : 
-                       type == Alert.AlertType.WARNING ? "warning" : "failed";
-        app.services.DesktopNotificationService.getInstance()
-            .notifyImportExport(title, status, message);
-    }
 }

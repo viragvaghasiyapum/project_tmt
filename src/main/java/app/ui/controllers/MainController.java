@@ -77,6 +77,10 @@ public class MainController {
     private static final String THESIS_GRID_FXML = "/ui/thesis-grid.fxml";
     private static final String IMPORT_EXPORT_FXML = "/ui/import-export.fxml";
     private static final String SETTINGS_FXML = "/ui/settings.fxml";
+    private static final String VIEW_DASHBOARD = "dashboard";
+    private static final String VIEW_THESIS_GRID = "thesis-grid";
+    private static final String VIEW_IMPORT_EXPORT = "import-export";
+    private static final String VIEW_SETTINGS = "settings";
     
     // Menu toggle icons
     private Image menuIcon;
@@ -111,7 +115,7 @@ public class MainController {
             menuIcon = new Image(getClass().getResourceAsStream("/icons/menu.png"));
             closeIcon = new Image(getClass().getResourceAsStream("/icons/close-clear.png"));
         } catch (Exception e) {
-            LogManager.logSystemError("Failed to load menu toggle icons: ", e);
+            LogManager.logSystemError("Failed to load menu icons", e);
         }
         
         // Set mainController reference in DashboardController for navigation
@@ -230,15 +234,15 @@ public class MainController {
     }
     
     // Navigation methods
-    @FXML private void showDashboard() { switchContent("Dashboard", i18n.getString("main.status.dashboard"), true); }
-    @FXML private void showThesisGrid() { switchContent("Thesis Grid", i18n.getString("main.status.thesisgrid"), false); }
-    @FXML private void showImportExport() { switchContent("Import/Export", i18n.getString("main.status.importexport"), false); }
-    @FXML private void showSettings() { switchContent("Settings", i18n.getString("main.status.settings"), false); }
+    @FXML private void showDashboard() { switchContent(VIEW_DASHBOARD, i18n.getString("main.status.dashboard"), true); }
+    @FXML private void showThesisGrid() { switchContent(VIEW_THESIS_GRID, i18n.getString("main.status.thesisgrid"), false); }
+    @FXML private void showImportExport() { switchContent(VIEW_IMPORT_EXPORT, i18n.getString("main.status.importexport"), false); }
+    @FXML private void showSettings() { switchContent(VIEW_SETTINGS, i18n.getString("main.status.settings"), false); }
     
-    private void switchContent(String title, String status, boolean showDashboard) {
+    private void switchContent(String viewKey, String status, boolean showDashboard) {
         statusLabel.setText(status);
 
-        Node targetNode = resolveTargetContentNode(title, showDashboard);
+        Node targetNode = resolveTargetContentNode(viewKey, showDashboard);
         if (targetNode == null) {
             return;
         }
@@ -250,11 +254,11 @@ public class MainController {
         if (settingsBtn != null) settingsBtn.getStyleClass().removeAll("sidebar-btn-active");
         
         // Add active class to clicked button based on title
-        switch (title) {
-            case "Dashboard": if (dashboardBtn != null) dashboardBtn.getStyleClass().add("sidebar-btn-active"); break;
-            case "Thesis Grid": if (thesisGridBtn != null) thesisGridBtn.getStyleClass().add("sidebar-btn-active"); break;
-            case "Import/Export": if (importExportBtn != null) importExportBtn.getStyleClass().add("sidebar-btn-active"); break;
-            case "Settings": if (settingsBtn != null) settingsBtn.getStyleClass().add("sidebar-btn-active"); break;
+        switch (viewKey) {
+            case VIEW_DASHBOARD: if (dashboardBtn != null) dashboardBtn.getStyleClass().add("sidebar-btn-active"); break;
+            case VIEW_THESIS_GRID: if (thesisGridBtn != null) thesisGridBtn.getStyleClass().add("sidebar-btn-active"); break;
+            case VIEW_IMPORT_EXPORT: if (importExportBtn != null) importExportBtn.getStyleClass().add("sidebar-btn-active"); break;
+            case VIEW_SETTINGS: if (settingsBtn != null) settingsBtn.getStyleClass().add("sidebar-btn-active"); break;
         }
 
         if (contentSwitchAnimating) {
@@ -266,26 +270,26 @@ public class MainController {
         }
 
         if (activeContentNode == targetNode) {
-            runPostSwitchActions(title, showDashboard);
+            runPostSwitchActions(viewKey, showDashboard);
             return;
         }
 
-        animateContentSwitch(targetNode, () -> runPostSwitchActions(title, showDashboard));
+        animateContentSwitch(targetNode, () -> runPostSwitchActions(viewKey, showDashboard));
     }
 
-    private Node resolveTargetContentNode(String title, boolean showDashboard) {
+    private Node resolveTargetContentNode(String viewKey, boolean showDashboard) {
         if (showDashboard) {
             return dashboardContent;
         }
-        if ("Thesis Grid".equals(title)) {
+        if (VIEW_THESIS_GRID.equals(viewKey)) {
             ensureLazyContentLoaded(thesisGridHost, THESIS_GRID_FXML);
             return thesisGridHost != null && !thesisGridHost.getChildren().isEmpty() ? thesisGridHost : null;
         }
-        if ("Import/Export".equals(title)) {
+        if (VIEW_IMPORT_EXPORT.equals(viewKey)) {
             ensureLazyContentLoaded(importExportHost, IMPORT_EXPORT_FXML);
             return importExportHost != null && !importExportHost.getChildren().isEmpty() ? importExportHost : null;
         }
-        if ("Settings".equals(title)) {
+        if (VIEW_SETTINGS.equals(viewKey)) {
             ensureLazyContentLoaded(settingsHost, SETTINGS_FXML);
             return settingsHost != null && !settingsHost.getChildren().isEmpty() ? settingsHost : null;
         }
@@ -321,7 +325,7 @@ public class MainController {
         } catch (IOException e) {
             LogManager.logSystemError("Failed to lazy-load content: " + fxmlPath, e);
             if (statusLabel != null) {
-                statusLabel.setText("Failed to load view: " + fxmlPath);
+                statusLabel.setText(i18n.getString("main.status.view.load.failed", fxmlPath));
             }
         }
     }
@@ -385,7 +389,7 @@ public class MainController {
         }
     }
 
-    private void runPostSwitchActions(String title, boolean showDashboard) {
+    private void runPostSwitchActions(String viewKey, boolean showDashboard) {
         if (showDashboard) {
             if (DashboardController.getInstance() != null) {
                 DashboardController.getInstance().refresh();
@@ -393,7 +397,7 @@ public class MainController {
             return;
         }
 
-        if ("Settings".equals(title) && SettingsController.getInstance() != null) {
+        if (VIEW_SETTINGS.equals(viewKey) && SettingsController.getInstance() != null) {
             SettingsController.getInstance().reloadSettings();
         }
     }
@@ -404,7 +408,7 @@ public class MainController {
      */
     public void showThesisGridWithEmailFilter(String emailType) {
         // First, switch to Thesis Grid
-        switchContent("Thesis Grid", "Filtered by pending " + emailType + " email", false);
+        switchContent(VIEW_THESIS_GRID, "Filtered by pending " + emailType + " email", false);
         
         // Then apply the email filter
         Platform.runLater(() -> {
@@ -422,7 +426,7 @@ public class MainController {
     public void showThesisGridWithStatusFilter(String status) {
         String statusLabel = status.replace("_", " ");
         // First, switch to Thesis Grid
-        switchContent("Thesis Grid", "Filtered by " + statusLabel + " theses", false);
+        switchContent(VIEW_THESIS_GRID, "Filtered by " + statusLabel + " theses", false);
         
         // Then apply the status filter
         Platform.runLater(() -> {
@@ -439,7 +443,7 @@ public class MainController {
      */
     public void showThesisGridWithDeadlineFilter(String deadlineType) {
         // First, switch to Thesis Grid
-        switchContent("Thesis Grid", "Filtered by " + deadlineType + " theses", false);
+        switchContent(VIEW_THESIS_GRID, "Filtered by " + deadlineType + " theses", false);
         
         // Then apply the deadline filter
         Platform.runLater(() -> {
@@ -478,13 +482,13 @@ public class MainController {
                     stage.setResizable(false);
                     stage.centerOnScreen();
                 } catch (IOException e) {
-                    LogManager.logSystemError("Unexpected error", e);
+                    LogManager.logSystemError("Unexpected error in main window", e);
                     statusLabel.setText(i18n.getString("login.error.general"));
                 }
             }
         });
     }
-    
+
     // QR Scanner Methods
     
     private void setupScanner() {
@@ -583,11 +587,6 @@ public class MainController {
     private void saveScannedThesis(Thesis thesis) {
         ThesisService thesisService = new ThesisService();
         
-        // Validate required fields
-        if (!validateRequiredFields(thesis)) {
-            return;
-        }
-        
         try {
             // Check for duplicate
             if (ThesisValidation.existsDuplicate(
@@ -596,16 +595,17 @@ public class MainController {
                     thesis.getFieldOfStudy(), 
                     thesis.getSubmittedDate(), 
                     null)) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle(i18n.getString("main.duplicate.title"));
-                alert.setHeaderText(i18n.getString("main.duplicate.header"));
-                alert.setContentText(i18n.getString("main.duplicate.message"));
-                alert.showAndWait();
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport(
+                        i18n.getString("notification.qrscanner.title"),
+                        "failed",
+                        i18n.getString("main.duplicate.header") + "\n" + i18n.getString("main.duplicate.message")
+                    );
                 return;
             }
             
             // Save to database
-            thesisService.save(thesis);
+            thesisService.saveSanitized(thesis);
             
             statusLabel.setText(i18n.getString("main.thesis.saved", thesis.getStudentId()));
             
@@ -620,77 +620,16 @@ public class MainController {
             }
             
         } catch (Exception e) {
-            LogManager.logSystemError("Error saving scanned thesis: ", e);
-            LogManager.logSystemError("Unexpected error", e);
-            
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle(i18n.getString("main.scan.save.error.title"));
-            alert.setHeaderText(i18n.getString("main.scan.save.error.header"));
-            alert.setContentText(i18n.getString("main.scan.save.error.content", e.getMessage()));
-            alert.setResizable(true);
-            alert.showAndWait();
+            LogManager.logSystemError("Failed to save thesis from scanned data", e);
+
+            app.services.DesktopNotificationService.getInstance()
+                .notifyImportExport(
+                    i18n.getString("notification.qrscanner.title"),
+                    "failed",
+                    i18n.getString("main.scan.save.error.header") + "\n" + i18n.getString("main.scan.save.error.content", e.getMessage())
+                );
             
             statusLabel.setText(i18n.getString("main.scan.save.error.status"));
         }
-    }
-    
-    /**
-     * Validate required fields for thesis using centralized validation
-     */
-    private boolean validateRequiredFields(Thesis thesis) {
-        StringBuilder errors = new StringBuilder();
-        String error;
-        
-        // Validate all required fields using ThesisValidation
-        error = ThesisValidation.validateStudentId(thesis.getStudentId(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateFirstName(thesis.getName(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateSurname(thesis.getSurname(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateUniversityEmail(thesis.getUniEmail(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateDateOfBirth(thesis.getDob(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateBirthPlace(thesis.getBirthPlace(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateDegree(thesis.getDegree(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateFieldOfStudy(thesis.getFieldOfStudy(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateExaminationRegulations(thesis.getExaminationRegulations(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateExaminer(thesis.getExaminer(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateReviewer(thesis.getReviewer(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateTitle(thesis.getTitle(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        error = ThesisValidation.validateStartDate(thesis.getStartDate(), true);
-        if (error != null) errors.append("• ").append(error).append("\n");
-        
-        if (errors.length() > 0) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle(i18n.getString("dialog.scan.validation.title"));
-            alert.setHeaderText(i18n.getString("main.scan.validation.header"));
-            alert.setContentText(i18n.getString("main.scan.validation.content", errors.toString()));
-            alert.setResizable(true);
-            alert.showAndWait();
-            return false;
-        }
-        
-        return true;
     }
 }

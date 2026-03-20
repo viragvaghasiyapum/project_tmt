@@ -2,8 +2,10 @@ package app.services;
 
 import java.io.*;
 import app.config.LogManager;
+import app.utils.I18nManager;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.*;
@@ -26,6 +28,7 @@ public class BackupSchedulerService {
     private ScheduledFuture<?> scheduledTask;
     private ConfigService configService;
     private CsvImportExportService csvService;
+    private I18nManager i18n;
     
     private BackupSchedulerService() {
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -35,6 +38,7 @@ public class BackupSchedulerService {
         });
         this.configService = new ConfigService();
         this.csvService = new CsvImportExportService();
+        this.i18n = I18nManager.getInstance();
     }
     
     public static synchronized BackupSchedulerService getInstance() {
@@ -160,7 +164,7 @@ public class BackupSchedulerService {
             
             // Send desktop notification
             DesktopNotificationService.getInstance().notifyBackup("successful", 
-                "Backup completed successfully\n" + backupInfo);
+                i18n.getString("notification.backup.success", backupInfo));
             
             return new BackupResult(true, backupInfo, null);
             
@@ -169,7 +173,7 @@ public class BackupSchedulerService {
             
             // Send desktop notification
             DesktopNotificationService.getInstance().notifyBackup("failed", 
-                "Backup failed: " + e.getMessage());
+                i18n.getString("notification.backup.failed", e.getMessage()));
             
             return new BackupResult(false, null, e.getMessage());
         }
@@ -227,10 +231,21 @@ public class BackupSchedulerService {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(backupDir, "tmt_*")) {
             for (Path file : stream) {
                 try {
-                    // Get file creation time
+                    // Prefer last-modified time for retention checks (more reliable across filesystems).
+                    // Fall back to creation time when last-modified metadata is unavailable.
                     BasicFileAttributes attrs = Files.readAttributes(file, BasicFileAttributes.class);
+                    FileTime referenceTime = attrs.lastModifiedTime();
+                    if (referenceTime == null || referenceTime.toMillis() <= 0) {
+                        referenceTime = attrs.creationTime();
+                    }
+
+                    if (referenceTime == null || referenceTime.toMillis() <= 0) {
+                        LogManager.logSystemWarning("Could not determine timestamp for backup file " + file.getFileName() + "; skipping retention check.");
+                        continue;
+                    }
+
                     LocalDateTime fileTime = LocalDateTime.ofInstant(
-                        attrs.creationTime().toInstant(), 
+                        referenceTime.toInstant(), 
                         ZoneId.systemDefault()
                     );
                     

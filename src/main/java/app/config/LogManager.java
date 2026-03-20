@@ -28,7 +28,7 @@ public class LogManager {
         try {
             initializeLoggers();
         } catch (IOException e) {
-            System.err.println("Failed to initialize loggers: " + e.getMessage());
+            Logger.getLogger(LogManager.class.getName()).log(Level.SEVERE, "Failed to initialize loggers", e);
         }
     }
     

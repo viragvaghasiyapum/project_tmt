@@ -2,6 +2,7 @@ package app.services;
 
 import app.entities.Thesis;
 import app.config.LogManager;
+import app.utils.I18nManager;
 
 import java.awt.Desktop;
 import java.net.URI;
@@ -18,9 +19,11 @@ public class MailtoLinkService {
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static MailtoLinkService instance;
     private ConfigService configService;
+    private I18nManager i18n;
     
     private MailtoLinkService() {
         this.configService = new ConfigService();
+        this.i18n = I18nManager.getInstance();
     }
     
     public static synchronized MailtoLinkService getInstance() {
@@ -61,8 +64,11 @@ public class MailtoLinkService {
                 // Show success notification
                 javafx.application.Platform.runLater(() -> {
                     app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport("Email Opened", "success", 
-                            "Deadline reminder email opened for " + studentName);
+                        .notifyImportExport(
+                            i18n.getString("notification.email.opened.title"),
+                            "success",
+                            i18n.getString("notification.email.deadline.opened", studentName)
+                        );
                 });
             } catch (Exception e) {
                 LogManager.logSystemError("Failed to open deadline reminder email", e);
@@ -70,8 +76,11 @@ public class MailtoLinkService {
                 // Show error notification
                 javafx.application.Platform.runLater(() -> {
                     app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport("Email Error", "failed", 
-                            "Failed to open email client: " + e.getMessage());
+                        .notifyImportExport(
+                            i18n.getString("notification.email.error.title"),
+                            "failed",
+                            i18n.getString("notification.email.client.failed", e.getMessage())
+                        );
                 });
             }
         }).start();
@@ -112,8 +121,11 @@ public class MailtoLinkService {
                 // Show success notification
                 javafx.application.Platform.runLater(() -> {
                     app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport("Email Opened", "success", 
-                            "Registration confirmation email opened for " + studentName);
+                        .notifyImportExport(
+                            i18n.getString("notification.email.opened.title"),
+                            "success",
+                            i18n.getString("notification.email.registration.opened", studentName)
+                        );
                 });
             } catch (Exception e) {
                 LogManager.logSystemError("Failed to open registration confirmation email", e);
@@ -121,8 +133,11 @@ public class MailtoLinkService {
                 // Show error notification
                 javafx.application.Platform.runLater(() -> {
                     app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport("Email Error", "failed", 
-                            "Failed to open email client: " + e.getMessage());
+                        .notifyImportExport(
+                            i18n.getString("notification.email.error.title"),
+                            "failed",
+                            i18n.getString("notification.email.client.failed", e.getMessage())
+                        );
                 });
             }
         }).start();
@@ -160,8 +175,11 @@ public class MailtoLinkService {
                 // Show success notification
                 javafx.application.Platform.runLater(() -> {
                     app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport("Email Opened", "success", 
-                            "Submission confirmation email opened for " + studentName);
+                        .notifyImportExport(
+                            i18n.getString("notification.email.opened.title"),
+                            "success",
+                            i18n.getString("notification.email.submission.opened", studentName)
+                        );
                 });
             } catch (Exception e) {
                 LogManager.logSystemError("Failed to open submission confirmation email", e);
@@ -169,8 +187,11 @@ public class MailtoLinkService {
                 // Show error notification
                 javafx.application.Platform.runLater(() -> {
                     app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport("Email Error", "failed", 
-                            "Failed to open email client: " + e.getMessage());
+                        .notifyImportExport(
+                            i18n.getString("notification.email.error.title"),
+                            "failed",
+                            i18n.getString("notification.email.client.failed", e.getMessage())
+                        );
                 });
             }
         }).start();

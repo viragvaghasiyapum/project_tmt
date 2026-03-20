@@ -82,36 +82,6 @@ public class DashboardController {
             }
         });
     }
-    
-    
-    private void loadDashboardData() {
-        // Get statistics using optimized query (no full entity loading)
-        long[] stats = thesisService.getDashboardStats();
-        long completed = stats[0];
-        long inProgress = stats[1];
-        long inReview = stats[2];
-        
-        // Update UI
-        completedCount.setText(String.valueOf(completed));
-        inProgressCount.setText(String.valueOf(inProgress));
-        inReviewCount.setText(String.valueOf(inReview));
-    }
-    
-    private void populateDeadlines() {
-        // Get upcoming deadlines using optimized query
-        List<Thesis> upcomingTheses = thesisService.getUpcomingDeadlines();
-        
-        allDeadlines = upcomingTheses.stream()
-            .map(t -> new DeadlineItem(
-                String.valueOf(t.getId()),
-                t.getTitle(),
-                t.getEndDate()
-            ))
-            .collect(Collectors.toList());
-        
-        updateDeadlinesDisplay();
-    }
-    
     private void updateDeadlinesDisplay() {
         deadlinesList.getChildren().clear();
         
@@ -334,44 +304,6 @@ public class DashboardController {
             mainController.showThesisGridWithEmailFilter("any_pending");
         }
     }
-    
-    private void loadPendingEmailCounts() {
-        try {
-            // Get reminder settings
-            int reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
-            LocalDate checkDate = LocalDate.now().plusDays(reminderDays);
-            
-            // Count pending emails for each category using optimized COUNT queries
-            long deadlineCount = thesisService.countThesesNeedingDeadlineEmail(checkDate);
-            long registrationCount = thesisService.countThesesNeedingRegistrationEmail();
-            long submissionCount = thesisService.countThesesNeedingSubmissionEmail();
-            
-            pendingRegistrationCount.setText(String.valueOf(registrationCount));
-            pendingSubmissionCount.setText(String.valueOf(submissionCount));
-            pendingDeadlineCount.setText(String.valueOf(deadlineCount));
-        } catch (Exception e) {
-            // Fallback to 0 if error occurs
-            pendingRegistrationCount.setText("0");
-            pendingSubmissionCount.setText("0");
-            pendingDeadlineCount.setText("0");
-        }
-    }
-    
-    private void populateOverdue() {
-        // Get overdue theses
-        List<Thesis> overdueTheses = thesisService.getOverdueTheses();
-        
-        allOverdue = overdueTheses.stream()
-            .map(t -> new DeadlineItem(
-                String.valueOf(t.getId()),
-                t.getTitle(),
-                t.getEndDate()
-            ))
-            .collect(Collectors.toList());
-        
-        updateOverdueDisplay();
-    }
-    
     private void updateOverdueDisplay() {
         overdueList.getChildren().clear();
         

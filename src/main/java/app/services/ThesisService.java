@@ -3,6 +3,7 @@ package app.services;
 import app.entities.Thesis;
 import app.config.HibernateUtil;
 import app.config.LogManager;
+import app.utils.ThesisValidation;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 import org.hibernate.query.Query;
@@ -214,6 +215,21 @@ public class ThesisService {
     public void save(Thesis thesis) {
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            session.merge(thesis);
+            transaction.commit();
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            LogManager.logSystemError("Error saving thesis: ", e);
+        }
+    }
+
+    public void saveSanitized(Thesis thesis) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            ThesisValidation.sanitizeThesis(thesis);
             transaction = session.beginTransaction();
             session.merge(thesis);
             transaction.commit();
