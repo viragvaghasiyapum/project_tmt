@@ -1,0 +1,64 @@
+## 10. Full Test Inventory Appendix
+This appendix lists all discovered `@Test` methods so the report is self-contained.
+
+| ID | Package | Class | Test Method | Intent (Layman) | Pass Scenario | Fail Scenario |
+|---|---|---|---|---|---|---|
+| TCX-001 | app | MainMethodCoverageTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-002 | app | MainStartTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-003 | app | MainTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-004 | app.config | DatabaseConfigTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-005 | app.config | DatabaseIndexManagerCoverageTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-006 | app.config | DatabaseIndexManagerIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-007 | app.config | HibernateUtilTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-008 | app.config | LogManagerCoverageTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-009 | app.config | SessionManagerTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-010 | app.entities | AppUserAdditionalTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-011 | app.entities | AppUserTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-012 | app.entities | ConfigTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-013 | app.entities | StudentTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-014 | app.entities | ThesisTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-015 | app.serial | ScannerReaderTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-016 | app.services | BackupSchedulerServiceAdditionalIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-017 | app.services | BackupSchedulerServiceDeepIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-018 | app.services | BackupSchedulerServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-019 | app.services | BackupSchedulerServicePathIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-020 | app.services | BackupSchedulerServiceScheduledIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-021 | app.services | ConfigServiceAdditionalIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-022 | app.services | ConfigServiceDropdownAdditionalIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-023 | app.services | ConfigServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-024 | app.services | CsvImportExportServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-025 | app.services | CsvImportExportStressIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-026 | app.services | DataInitializationServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-027 | app.services | DesktopNotificationServiceTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-028 | app.services | EmailSchedulerServiceAdditionalTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-029 | app.services | EmailSchedulerServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-030 | app.services | EmailServiceDeepIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-031 | app.services | EmailServiceInternalExecutionIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-032 | app.services | EmailServiceInternalsTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-033 | app.services | EmailServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-034 | app.services | EmailServiceRoutingIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-035 | app.services | FilterCriteriaCoverageTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-036 | app.services | FilterCriteriaTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-037 | app.services | FullTextSearchServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-038 | app.services | OptimizedThesisServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-039 | app.services | QRScannerServiceAdditionalTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-040 | app.services | QRScannerServiceCoverageTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-041 | app.services | QRScannerServiceHardwareTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-042 | app.services | QRScannerServiceTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-043 | app.services | SearchResultTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-044 | app.services | StudentServiceAdditionalIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-045 | app.services | StudentServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-046 | app.services | StudentServiceMapSortFieldTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-047 | app.services | StudentServiceMoreIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-048 | app.services | ThesisSearchFilterTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-049 | app.services | ThesisServiceFilterCoverageIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-050 | app.services | ThesisServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-051 | app.services | ThesisServiceMapSortFieldTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-052 | app.services | UserServiceAdditionalIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-053 | app.services | UserServiceIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-054 | app.services | UserServiceMoreIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-055 | app.services | UserServiceResetFlowIT | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-056 | app.ui.history | EditHistoryManagerTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-057 | app.ui.history | FieldEditCommandTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-058 | app.utils | ValidationUtilsAdditionalTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
+| TCX-059 | app.utils | ValidationUtilsTest | 127 | 127 | Test passes when the behavior described in the method name is observed and all assertions in that scenario hold true. | 0 |
