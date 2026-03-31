@@ -14,6 +14,7 @@ public class FieldEditCommand<T, V> implements EditCommand {
     private final V oldValue;
     private final V newValue;
     private final BiConsumer<T, V> setter;
+    private final Function<T, V> getter;
     private final Runnable onUpdate;
     
     public FieldEditCommand(T entity, String fieldName, V oldValue, V newValue,
@@ -23,7 +24,7 @@ public class FieldEditCommand<T, V> implements EditCommand {
         this.oldValue = oldValue;
         this.newValue = newValue;
         this.setter = setter;
-        // getter parameter kept for backward compatibility but not stored
+        this.getter = getter;
         this.onUpdate = onUpdate;
     }
     

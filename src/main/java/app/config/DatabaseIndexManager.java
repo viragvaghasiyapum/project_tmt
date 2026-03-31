@@ -14,6 +14,8 @@ public class DatabaseIndexManager {
      * Safe to run multiple times (uses IF NOT EXISTS)
      */
     public static void createSearchIndexes() {
+        System.out.println("Creating database indexes for optimized search...");
+        
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Transaction tx = session.beginTransaction();
             
@@ -42,15 +44,6 @@ public class DatabaseIndexManager {
                 
                 executeIndex(session, "idx_thesis_submitted_date", 
                     "CREATE INDEX IF NOT EXISTS idx_thesis_submitted_date ON thesis(submitted_date)");
-
-                executeIndex(session, "idx_thesis_deadline_pending",
-                    "CREATE INDEX IF NOT EXISTS idx_thesis_deadline_pending ON thesis(submitted_date, end_date, deadline_email_sent)");
-
-                executeIndex(session, "idx_thesis_registration_pending",
-                    "CREATE INDEX IF NOT EXISTS idx_thesis_registration_pending ON thesis(registration_email_sent)");
-
-                executeIndex(session, "idx_thesis_submission_pending",
-                    "CREATE INDEX IF NOT EXISTS idx_thesis_submission_pending ON thesis(submission_email_sent)");
                 
                 executeIndex(session, "idx_thesis_requirement_met", 
                     "CREATE INDEX IF NOT EXISTS idx_thesis_requirement_met ON thesis(requirement_met)");
@@ -85,17 +78,17 @@ public class DatabaseIndexManager {
                     "CREATE INDEX IF NOT EXISTS idx_student_field_of_study ON students(field_of_study)");
                 
                 tx.commit();
-                System.out.println("[OK] Database indexes created successfully");
+                System.out.println("✓ Database indexes created successfully");
                 
             } catch (Exception e) {
                 tx.rollback();
-                LogManager.logSystemError("Error creating indexes: ", e);
-                LogManager.logSystemError("Unexpected error", e);
+                System.err.println("Error creating indexes: " + e.getMessage());
+                e.printStackTrace();
             }
             
         } catch (Exception e) {
-            LogManager.logSystemError("Error opening session for index creation: ", e);
-            LogManager.logSystemError("Unexpected error", e);
+            System.err.println("Error opening session for index creation: " + e.getMessage());
+            e.printStackTrace();
         }
     }
     
@@ -104,11 +97,11 @@ public class DatabaseIndexManager {
      */
     private static void executeIndex(Session session, String indexName, String sql) {
         try {
-            session.createNativeMutationQuery(sql).executeUpdate();
-            System.out.println("  [OK] " + indexName);
+            session.createNativeQuery(sql).executeUpdate();
+            System.out.println("  ✓ " + indexName);
         } catch (Exception e) {
             // Index might already exist or SQL might not be supported
-            System.out.println("  [SKIP] " + indexName + " (skipped: " + e.getMessage() + ")");
+            System.out.println("  ⚠ " + indexName + " (skipped: " + e.getMessage() + ")");
         }
     }
     
@@ -133,7 +126,7 @@ public class DatabaseIndexManager {
             System.out.println("\nTotal indexes: " + results.size());
             
         } catch (Exception e) {
-            LogManager.logSystemError("Error verifying indexes: ", e);
+            System.err.println("Error verifying indexes: " + e.getMessage());
         }
     }
     
@@ -147,19 +140,19 @@ public class DatabaseIndexManager {
             Transaction tx = session.beginTransaction();
             
             try {
-                session.createNativeMutationQuery("ANALYZE TABLE thesis").executeUpdate();
-                session.createNativeMutationQuery("ANALYZE TABLE students").executeUpdate();
+                session.createNativeQuery("ANALYZE TABLE thesis").executeUpdate();
+                session.createNativeQuery("ANALYZE TABLE students").executeUpdate();
                 
                 tx.commit();
-                System.out.println("[OK] Statistics updated");
+                System.out.println("✓ Statistics updated");
                 
             } catch (Exception e) {
                 tx.rollback();
-                LogManager.logSystemError("Error analyzing statistics: ", e);
+                System.err.println("Error analyzing statistics: " + e.getMessage());
             }
             
         } catch (Exception e) {
-            LogManager.logSystemError("Error in statistics analysis: ", e);
+            System.err.println("Error in statistics analysis: " + e.getMessage());
         }
     }
     

@@ -64,8 +64,3 @@ logs/
 # Temporary files
 *.tmp
 *.temp
-logs/
-
-# Packaging build artifacts (large SDKs, fat JARs, installers)
-build-tools/
-dist/

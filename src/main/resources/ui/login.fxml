@@ -24,25 +24,25 @@
                     <javafx.scene.image.Image url="@/icons/philipps-blue.png" />
                 </image>
             </ImageView>
-            <Text text="%app.logo" styleClass="app-logo"/>
-            <Text text="%app.subtitle" styleClass="app-subtitle"/>
+            <Text text="TMT" styleClass="app-logo"/>
+            <Text text="Thesis Management Tool" styleClass="app-subtitle"/>
             <Separator prefWidth="300"/>
         </VBox>
         
         <!-- Login Form -->
         <VBox spacing="20" styleClass="login-form">
             <VBox spacing="8">
-                <Label text="%login.username" styleClass="form-label"/>
+                <Label text="Username" styleClass="form-label"/>
                 <TextField fx:id="usernameField" 
-                          promptText="%login.username.prompt"
+                          promptText="Enter your username"
                           styleClass="form-input"
                           onAction="#handleLogin"/>
             </VBox>
             
             <VBox spacing="8">
-                <Label text="%login.password" styleClass="form-label"/>
+                <Label text="Password" styleClass="form-label"/>
                 <PasswordField fx:id="passwordField" 
-                              promptText="%login.password.prompt"
+                              promptText="Enter your password"
                               styleClass="form-input"
                               onAction="#handleLogin"/>
             </VBox>
@@ -54,9 +54,20 @@
                    visible="false"
                    managed="false"/>
             
+            <!-- Remember Me & Forgot Password -->
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <CheckBox fx:id="rememberMeCheckbox" 
+                         text="Remember me"
+                         styleClass="remember-checkbox"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Hyperlink text="Forgot password?" 
+                          styleClass="forgot-link"
+                          onAction="#handleForgotPassword"/>
+            </HBox>
+            
             <!-- Login Button -->
             <Button fx:id="loginButton"
-                    text="%login.button"
+                    text="Login"
                     styleClass="login-button"
                     onAction="#handleLogin"
                     defaultButton="true"
@@ -70,7 +81,7 @@
                styleClass="loading-overlay">
         <VBox alignment="CENTER" spacing="15" styleClass="loading-box">
             <ProgressIndicator/>
-            <Label text="%login.loading" styleClass="loading-text"/>
+            <Label text="Logging in..." styleClass="loading-text"/>
         </VBox>
     </StackPane>
 </StackPane>

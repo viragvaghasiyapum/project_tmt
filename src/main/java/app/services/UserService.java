@@ -1,7 +1,6 @@
 package app.services;
 
 import app.entities.AppUser;
-import app.config.LogManager;
 import app.config.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -42,7 +41,8 @@ public class UserService {
                 return user;
             }
         } catch (Exception e) {
-            LogManager.logSystemError("Error during authentication: ", e);
+            System.err.println("Error during authentication: " + e.getMessage());
+            e.printStackTrace();
         }
         
         return null;
@@ -64,7 +64,7 @@ public class UserService {
                 .getSingleResult();
             
             if (count > 0) {
-                LogManager.logSystemWarning("Username already exists: " + username);
+                System.err.println("Username already exists: " + username);
                 return false;
             }
             
@@ -80,7 +80,8 @@ public class UserService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            LogManager.logSystemError("Error during registration: ", e);
+            System.err.println("Error during registration: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
     }
@@ -90,7 +91,8 @@ public class UserService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.get(AppUser.class, id);
         } catch (Exception e) {
-            LogManager.logSystemError("Error finding user: ", e);
+            System.err.println("Error finding user: " + e.getMessage());
+            e.printStackTrace();
             return null;
         }
     }
@@ -104,7 +106,8 @@ public class UserService {
                 .setReadOnly(true)
                 .uniqueResult();
         } catch (Exception e) {
-            LogManager.logSystemError("Error finding user by username: ", e);
+            System.err.println("Error finding user by username: " + e.getMessage());
+            e.printStackTrace();
             return null;
         }
     }
@@ -116,7 +119,8 @@ public class UserService {
                 .setReadOnly(true)
                 .getResultList();
         } catch (Exception e) {
-            LogManager.logSystemError("Error fetching users: ", e);
+            System.err.println("Error fetching users: " + e.getMessage());
+            e.printStackTrace();
             return List.of();
         }
     }
@@ -132,7 +136,8 @@ public class UserService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            LogManager.logSystemError("Error updating user: ", e);
+            System.err.println("Error updating user: " + e.getMessage());
+            e.printStackTrace();
         }
     }
     
@@ -147,14 +152,15 @@ public class UserService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            LogManager.logSystemError("Error deleting user: ", e);
+            System.err.println("Error deleting user: " + e.getMessage());
+            e.printStackTrace();
         }
     }
     
     // Change password
     public boolean changePassword(AppUser user, String oldPassword, String newPassword) {
         if (!verifyPassword(oldPassword, user.getPasswordHash())) {
-            LogManager.logSystemWarning("Invalid old password");
+            System.err.println("Invalid old password");
             return false;
         }
         
@@ -175,7 +181,7 @@ public class UserService {
                 .getSingleResult();
             
             if (count > 0) {
-                LogManager.logSystemWarning("Username already exists: " + newUsername);
+                System.err.println("Username already exists: " + newUsername);
                 return false;
             }
             
@@ -192,7 +198,8 @@ public class UserService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            LogManager.logSystemError("Error updating username: ", e);
+            System.err.println("Error updating username: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
     }
@@ -214,7 +221,8 @@ public class UserService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            LogManager.logSystemError("Error updating password: ", e);
+            System.err.println("Error updating password: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
     }
@@ -233,7 +241,7 @@ public class UserService {
                 .getSingleResult();
             
             if (count > 0) {
-                LogManager.logSystemWarning("Email already in use: " + newEmail);
+                System.err.println("Email already in use: " + newEmail);
                 return false;
             }
             
@@ -251,10 +259,11 @@ public class UserService {
                 try {
                     transaction.rollback();
                 } catch (Exception rollbackEx) {
-                    LogManager.logSystemError("Error during rollback", rollbackEx);
+                    System.err.println("Error during rollback: " + rollbackEx.getMessage());
                 }
             }
-            LogManager.logSystemError("Error updating email: ", e);
+            System.err.println("Error updating email: " + e.getMessage());
+            e.printStackTrace();
             return false;
         } finally {
             if (session != null) {
@@ -271,7 +280,8 @@ public class UserService {
                 .setParameter("email", email)
                 .uniqueResult();
         } catch (Exception e) {
-            LogManager.logSystemError("Error finding user by email: ", e);
+            System.err.println("Error finding user by email: " + e.getMessage());
+            e.printStackTrace();
             return null;
         }
     }
@@ -312,8 +322,21 @@ public class UserService {
             throw new Exception("Failed to update password. Please try again or contact support.");
         }
         
-        // Password updated successfully - return the new password
-        // Note: Email sending has been removed. The caller should display the new password to the admin.
-        return newPassword;
+        // Send email with new password
+        try {
+            EmailService emailService = new EmailService();
+            String subject = "Password Reset - Thesis Management Tool";
+            String body = "Hello " + user.getUsername() + ",\n\n" +
+                         "Your password has been reset successfully.\n\n" +
+                         "Your new temporary password is: " + newPassword + "\n\n" +
+                         "Please login and change your password immediately.\n\n" +
+                         "Best regards,\n" +
+                         "Thesis Management Tool";
+            
+            emailService.sendEmail(email, subject, body);
+            return newPassword;
+        } catch (Exception e) {
+            throw new Exception("Failed to send reset email. Please check your email configuration: " + e.getMessage());
+        }
     }
 }

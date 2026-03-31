@@ -1,6 +1,5 @@
 package app.services;
 
-import app.config.LogManager;
 import com.fazecast.jSerialComm.*;
 import javafx.application.Platform;
 import javafx.beans.property.*;
@@ -111,7 +110,7 @@ public class QRScannerService {
             
         } catch (Exception e) {
             updateStatus("Error: " + e.getMessage());
-            LogManager.logSystemError("QR Scanner connection error", e);
+            System.err.println("❌ QR Scanner connection error: " + e.getMessage());
             return false;
         }
     }

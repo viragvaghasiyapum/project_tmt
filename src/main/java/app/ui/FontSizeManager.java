@@ -3,6 +3,7 @@ package app.ui;
 import javafx.scene.Parent;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.scene.text.Text;
 import app.services.ConfigService;
 
@@ -33,7 +34,7 @@ public class FontSizeManager {
      * Load font sizes from configuration
      */
     public void loadFontSizes() {
-        String sizeSetting = configService.getValue("general", "ui_font_size", "OFF");
+        String sizeSetting = configService.getValue("general", "ui_font_size", "Off (Use CSS)");
         fontSize = parseFontSize(sizeSetting);
     }
     
@@ -41,12 +42,8 @@ public class FontSizeManager {
      * Check if font size override is disabled (user selected "Off")
      */
     public boolean isDisabled() {
-        String sizeSetting = configService.getValue("general", "ui_font_size", "OFF");
-        if (sizeSetting == null) return true;
-
-        String trimmed = sizeSetting.trim();
-        String upper = trimmed.toUpperCase();
-        return upper.equals("OFF") || upper.startsWith("OFF") || upper.startsWith("AUS");
+        String sizeSetting = configService.getValue("general", "ui_font_size", "Off (Use CSS)");
+        return sizeSetting != null && sizeSetting.startsWith("Off");
     }
     
     /**
@@ -54,22 +51,6 @@ public class FontSizeManager {
      */
     private double parseFontSize(String setting) {
         if (setting == null) return 13.0;
-
-        String upper = setting.trim().toUpperCase();
-        switch (upper) {
-            case "SMALL":
-                return 11.0;
-            case "MEDIUM":
-                return 13.0;
-            case "LARGE":
-                return 15.0;
-            case "XLARGE":
-                return 17.0;
-            case "OFF":
-                return 13.0;
-            default:
-                break;
-        }
         
         // Extract number from format "Medium (13px)"
         int start = setting.indexOf('(');

@@ -20,9 +20,13 @@
       <VBox.margin>
          <Insets bottom="10.0" />
       </VBox.margin>
-      <Label styleClass="content-title" text="%thesisgrid.title" />
+      <Label styleClass="content-title" text="Thesis Grid">
+         <font>
+            <Font name="System Bold" size="24.0" />
+         </font>
+      </Label>
       <Region HBox.hgrow="ALWAYS" />
-      <Label fx:id="totalRecordsLabel" styleClass="records-info" text="" />
+      <Label fx:id="totalRecordsLabel" styleClass="records-info" text="0 records" />
    </HBox>
    
    <!-- Search and Action Bar -->
@@ -33,7 +37,7 @@
       
       <!-- Full Text Search (50% width) -->
       <HBox alignment="CENTER_LEFT" spacing="5.0" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-         <TextField fx:id="searchField" promptText="%thesisgrid.search.prompt" 
+         <TextField fx:id="searchField" promptText="Search across all fields..." 
                    styleClass="full-search-field" HBox.hgrow="ALWAYS" />
          <Button fx:id="searchBtn" mnemonicParsing="false" onAction="#performSearch" 
                  styleClass="search-btn">
@@ -42,7 +46,7 @@
                   <Image url="@/icons/thesis-search.png" />
                </ImageView>
             </graphic>
-            <tooltip><Tooltip text="%thesisgrid.search.tooltip" /></tooltip>
+            <tooltip><Tooltip text="Search" /></tooltip>
          </Button>
          <Button fx:id="clearSearchBtn" mnemonicParsing="false" onAction="#clearSearch" 
                  styleClass="clear-search-btn">
@@ -51,7 +55,7 @@
                   <Image url="@/icons/close-clear.png" />
                </ImageView>
             </graphic>
-            <tooltip><Tooltip text="%thesisgrid.clear.tooltip" /></tooltip>
+            <tooltip><Tooltip text="Clear" /></tooltip>
          </Button>
       </HBox>
       
@@ -61,10 +65,10 @@
       <HBox spacing="8.0" alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS" maxWidth="Infinity">
          <!-- Bulk Actions Dropdown -->
          <MenuButton fx:id="bulkActionsMenu" mnemonicParsing="false" styleClass="bulk-actions-btn" 
-                     text="%thesisgrid.bulkactions" disable="true">
+                     text="Bulk Actions" disable="true">
             <items>
                <MenuItem fx:id="deleteSelectedMenuItem" mnemonicParsing="false" 
-                        onAction="#deleteSelected" text="%thesisgrid.bulkactions.delete">
+                        onAction="#deleteSelected" text="Delete Selected">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/delete-selected.png" />
@@ -72,7 +76,7 @@
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="exportSelectedMenuItem" mnemonicParsing="false" 
-                        onAction="#exportSelected" text="%thesisgrid.bulkactions.export">
+                        onAction="#exportSelected" text="Export Selected">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/export-selected.png" />
@@ -81,7 +85,7 @@
                </MenuItem>
                <SeparatorMenuItem />
                <MenuItem fx:id="markRegistrationEmailSentMenuItem" mnemonicParsing="false" 
-                        onAction="#markRegistrationEmailSent" text="%thesisgrid.bulkactions.registration.sent">
+                        onAction="#markRegistrationEmailSent" text="Mark Registration Email Sent">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/mark-sent.png" />
@@ -89,7 +93,7 @@
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markSubmissionEmailSentMenuItem" mnemonicParsing="false" 
-                        onAction="#markSubmissionEmailSent" text="%thesisgrid.bulkactions.submission.sent">
+                        onAction="#markSubmissionEmailSent" text="Mark Submission Email Sent">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/mark-sent.png" />
@@ -97,7 +101,7 @@
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markDeadlineEmailSentMenuItem" mnemonicParsing="false" 
-                        onAction="#markDeadlineEmailSent" text="%thesisgrid.bulkactions.deadline.sent">
+                        onAction="#markDeadlineEmailSent" text="Mark Deadline Email Sent">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/mark-sent.png" />
@@ -106,7 +110,7 @@
                </MenuItem>
                <SeparatorMenuItem />
                <MenuItem fx:id="markRegistrationEmailNotSentMenuItem" mnemonicParsing="false" 
-                        onAction="#markRegistrationEmailNotSent" text="%thesisgrid.bulkactions.registration.unsent">
+                        onAction="#markRegistrationEmailNotSent" text="Mark Registration Email Not Sent">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/mark-unsent.png" />
@@ -114,7 +118,7 @@
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markSubmissionEmailNotSentMenuItem" mnemonicParsing="false" 
-                        onAction="#markSubmissionEmailNotSent" text="%thesisgrid.bulkactions.submission.unsent">
+                        onAction="#markSubmissionEmailNotSent" text="Mark Submission Email Not Sent">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/mark-unsent.png" />
@@ -122,24 +126,7 @@
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markDeadlineEmailNotSentMenuItem" mnemonicParsing="false" 
-                        onAction="#markDeadlineEmailNotSent" text="%thesisgrid.bulkactions.deadline.unsent">
-                  <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-unsent.png" />
-                     </ImageView>
-                  </graphic>
-               </MenuItem>
-               <SeparatorMenuItem />
-               <MenuItem fx:id="markCertificateIssuedMenuItem" mnemonicParsing="false" 
-                        onAction="#markCertificateIssued" text="%thesisgrid.bulkactions.certificate.issued">
-                  <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-sent.png" />
-                     </ImageView>
-                  </graphic>
-               </MenuItem>
-               <MenuItem fx:id="markCertificateNotIssuedMenuItem" mnemonicParsing="false" 
-                        onAction="#markCertificateNotIssued" text="%thesisgrid.bulkactions.certificate.notissued">
+                        onAction="#markDeadlineEmailNotSent" text="Mark Deadline Email Not Sent">
                   <graphic>
                      <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
                         <Image url="@/icons/mark-unsent.png" />
@@ -150,57 +137,54 @@
          </MenuButton>
          
          <!-- Filters Button -->
-          <Button fx:id="filtersBtn" mnemonicParsing="false" onAction="#showFilters" 
-             styleClass="filter-btn" text="%thesisgrid.filters.tooltip">
+         <Button fx:id="filtersBtn" mnemonicParsing="false" onAction="#showFilters" 
+                 styleClass="filter-btn" text=" Filters">
             <graphic>
                <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
                   <Image url="@/icons/filters.png" />
                </ImageView>
             </graphic>
-            <tooltip><Tooltip text="%thesisgrid.filters.open" /></tooltip>
+            <tooltip><Tooltip text="Open filter dialog" /></tooltip>
          </Button>
          
          <!-- View Button -->
-          <Button fx:id="viewBtn" mnemonicParsing="false" onAction="#showViewOptions" 
-             styleClass="view-btn" text="%thesisgrid.view.tooltip">
+         <Button fx:id="viewBtn" mnemonicParsing="false" onAction="#showViewOptions" 
+                 styleClass="view-btn" text=" View">
             <graphic>
                <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
                   <Image url="@/icons/view.png" />
                </ImageView>
             </graphic>
-            <tooltip><Tooltip text="%thesisgrid.view.columns" /></tooltip>
+            <tooltip><Tooltip text="Toggle column visibility" /></tooltip>
          </Button>
          
          <!-- Add New Button -->
-          <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
-             styleClass="primary-btn" text="%thesisgrid.add.tooltip">
+         <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
+                 styleClass="primary-btn" text=" Add Thesis">
             <graphic>
                <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
                   <Image url="@/icons/add-thesis.png" />
                </ImageView>
             </graphic>
-            <tooltip><Tooltip text="%thesisgrid.add.tooltip" /></tooltip>
+            <tooltip><Tooltip text="Add new thesis record" /></tooltip>
          </Button>
       </HBox>
    </HBox>
    
-   <!-- Active Filters Display - Two Column Layout -->
-   <HBox fx:id="activeFiltersContainer" visible="false" managed="false" 
-         style="-fx-background-color: #ecf0f1; -fx-background-radius: 8; -fx-border-color: #bdc3c7; -fx-border-width: 1; -fx-border-radius: 8;">
-      <!-- Left Column: Fixed width with label at top and Clear All at bottom -->
-      <VBox alignment="CENTER" minWidth="150.0" maxWidth="150.0" spacing="8.0"
-            style="-fx-padding: 10; -fx-background-color: #dfe6e9; -fx-background-radius: 7 0 0 7; -fx-border-color: #bdc3c7; -fx-border-width: 0 1 0 0;">
-         <Label text="%thesisgrid.activefilters" style="-fx-font-weight: bold; -fx-text-fill: #2d3436; -fx-font-size: 14px;" />
-         <Separator style="-fx-background-color: #b2bec3;" />
-         <Button fx:id="clearAllFiltersBtn" mnemonicParsing="false" onAction="#clearAllFilters" 
-                 text="%thesisgrid.clearfilters"
-                 style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 16; -fx-background-radius: 15; -fx-cursor: hand; -fx-font-size: 13px;" />
-      </VBox>
-      <!-- Right Column: Variable width with scrollable filter tags -->
-      <ScrollPane fx:id="activeFiltersScroll" fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" 
-                  style="-fx-background-color: transparent; -fx-background: transparent;" 
-                  HBox.hgrow="ALWAYS">
-         <HBox fx:id="activeFiltersBox" spacing="8.0" alignment="CENTER_LEFT" style="-fx-padding: 8 12;" />
+   <!-- Active Filters Display -->
+   <HBox fx:id="activeFiltersContainer" spacing="10.0" visible="false" managed="false" 
+         style="-fx-background-color: #ecf0f1; -fx-padding: 12 15; -fx-background-radius: 8; -fx-border-color: #bdc3c7; -fx-border-width: 1; -fx-border-radius: 8;"
+         alignment="CENTER_LEFT">
+      <Button fx:id="clearAllFiltersBtn" mnemonicParsing="false" onAction="#clearAllFilters" 
+              text="✖ Clear All" 
+              style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 16; -fx-background-radius: 15; -fx-cursor: hand; -fx-font-size: 12px;"
+              minWidth="-Infinity" />
+      <Label text="Filters:" style="-fx-font-weight: bold; -fx-text-fill: #34495e; -fx-font-size: 12px; -fx-padding: 6 0;" 
+             minWidth="-Infinity" />
+      <ScrollPane fx:id="activeFiltersScroll" fitToHeight="false" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" 
+                  style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0 0 0 0;" 
+                  HBox.hgrow="ALWAYS" prefHeight="50.0" minHeight="50.0" maxHeight="50.0">
+         <HBox fx:id="activeFiltersBox" spacing="8.0" style="-fx-alignment: center-left; -fx-padding: 0;" />
       </ScrollPane>
    </HBox>
    
@@ -210,46 +194,29 @@
       <TableView fx:id="tableView" VBox.vgrow="ALWAYS" styleClass="main-table">
             <columns>
                <TableColumn fx:id="colCheckbox" prefWidth="50.0" text="" sortable="false" resizable="false" />
-               <TableColumn fx:id="colThesisId" prefWidth="80.0" text="%column.id" />
-               <TableColumn fx:id="colStudentId" prefWidth="80.0" text="%column.studentid" />
-               <TableColumn fx:id="colStudentName" prefWidth="120.0" text="%column.firstname" />
-               <TableColumn fx:id="colStudentSurname" prefWidth="120.0" text="%column.surname" />
-               <TableColumn fx:id="colStudentEmail" prefWidth="180.0" text="%column.uniemail" />
-               <TableColumn fx:id="colPrivateEmail" prefWidth="180.0" text="%column.privateemail" />
-               <TableColumn fx:id="colPhone" prefWidth="120.0" text="%column.phone" />
-               <TableColumn fx:id="colPostalAddress" prefWidth="200.0" text="%column.address" />
-               <TableColumn fx:id="colDob" prefWidth="100.0" text="%column.dob" />
-               <TableColumn fx:id="colBirthPlace" prefWidth="120.0" text="%column.birthplace" />
-               <TableColumn fx:id="colDegree" prefWidth="100.0" text="%column.degree" />
-               <TableColumn fx:id="colFieldOfStudy" prefWidth="150.0" text="%column.fieldofstudy" />
-               <TableColumn fx:id="colExamRegulations" prefWidth="150.0" text="%column.examregulations" />
-               <TableColumn fx:id="colTitle" prefWidth="250.0" text="%column.thesistitle" />
-               <TableColumn fx:id="colExaminer" prefWidth="130.0" text="%column.examiner" />
-               <TableColumn fx:id="colReviewer" prefWidth="130.0" text="%column.reviewer" />
-               <TableColumn fx:id="colStartDate" prefWidth="120.0" text="%column.startdate" />
-               <TableColumn fx:id="colEndDate" prefWidth="120.0" text="%column.enddate" />
-               <TableColumn fx:id="colSubmittedDate" prefWidth="120.0" text="%column.submitted" />
-               <TableColumn fx:id="colRegistrationEmailSent" prefWidth="120.0" text="%column.regemail" />
-               <TableColumn fx:id="colSubmissionEmailSent" prefWidth="120.0" text="%column.subemail" />
-               <TableColumn fx:id="colDeadlineEmailSent" prefWidth="120.0" text="%column.deadlineemail" />
-               <TableColumn fx:id="colPreferredLang" prefWidth="80.0" text="%column.lang" />
-               <TableColumn fx:id="colAlumniPart" prefWidth="80.0" text="%column.alumni" />
-               <TableColumn fx:id="colRequirementMet" prefWidth="100.0" text="%column.reqmet" />
-               <TableColumn fx:id="colComment" prefWidth="200.0" text="%column.comment" />
-               <TableColumn fx:id="colResearchGroup" prefWidth="150.0" text="%column.researchgroup" />
-               <TableColumn fx:id="colExtension1" prefWidth="120.0" text="%column.extension1" />
-               <TableColumn fx:id="colExtension2" prefWidth="120.0" text="%column.extension2" />
-               <TableColumn fx:id="colFirstReviewDeadline" prefWidth="150.0" text="%column.firstreviewdeadline" />
-               <TableColumn fx:id="colFirstReviewReceivedDate" prefWidth="180.0" text="%column.firstreviewreceived" />
-               <TableColumn fx:id="colDefenseDate" prefWidth="120.0" text="%column.defensedate" />
-               <TableColumn fx:id="colDegreeCompletionDate" prefWidth="180.0" text="%column.degreecompletiondate" />
-               <TableColumn fx:id="colCertificateIssued" prefWidth="120.0" text="%column.certificateissued" />
-               <TableColumn fx:id="colCertificateIssueDate" prefWidth="180.0" text="%column.certificateissuedate" />
-               <TableColumn fx:id="colFormVersion" prefWidth="100.0" text="%column.formversion" />
-               <TableColumn fx:id="colIsExternalThesis" prefWidth="120.0" text="%column.externalthesis" />
-               <TableColumn fx:id="colCreatedAt" prefWidth="160.0" text="%column.createdat" />
-               <TableColumn fx:id="colUpdatedAt" prefWidth="160.0" text="%column.updatedat" />
-               <TableColumn fx:id="colActions" prefWidth="120.0" text="%column.actions" />
+               <TableColumn fx:id="colThesisId" prefWidth="80.0" text="ID" />
+               <TableColumn fx:id="colStudentId" prefWidth="80.0" text="Student ID" />
+               <TableColumn fx:id="colStudentName" prefWidth="150.0" text="Student Name" />
+               <TableColumn fx:id="colStudentEmail" prefWidth="180.0" text="Uni Email" />
+               <TableColumn fx:id="colDegree" prefWidth="100.0" text="Degree" />
+               <TableColumn fx:id="colFieldOfStudy" prefWidth="150.0" text="Field of Study" />
+               <TableColumn fx:id="colExamRegulations" prefWidth="150.0" text="Exam Regulations" />
+               <TableColumn fx:id="colTitle" prefWidth="250.0" text="Thesis Title" />
+               <TableColumn fx:id="colExaminer" prefWidth="130.0" text="Examiner" />
+               <TableColumn fx:id="colReviewer" prefWidth="130.0" text="Reviewer" />
+               <TableColumn fx:id="colStartDate" prefWidth="120.0" text="Start Date" />
+               <TableColumn fx:id="colEndDate" prefWidth="120.0" text="End Date" />
+               <TableColumn fx:id="colSubmittedDate" prefWidth="120.0" text="Submitted" />
+               <TableColumn fx:id="colRegistrationEmailSent" prefWidth="120.0" text="Reg. Email" />
+               <TableColumn fx:id="colSubmissionEmailSent" prefWidth="120.0" text="Sub. Email" />
+               <TableColumn fx:id="colDeadlineEmailSent" prefWidth="120.0" text="Deadline Email" />
+               <TableColumn fx:id="colPreferredLang" prefWidth="80.0" text="Lang" />
+               <TableColumn fx:id="colAlumniPart" prefWidth="80.0" text="Alumni" />
+               <TableColumn fx:id="colRequirementMet" prefWidth="100.0" text="Req. Met" />
+               <TableColumn fx:id="colComment" prefWidth="200.0" text="Comment" />
+               <TableColumn fx:id="colCreatedAt" prefWidth="160.0" text="Created At" />
+               <TableColumn fx:id="colUpdatedAt" prefWidth="160.0" text="Updated At" />
+               <TableColumn fx:id="colActions" prefWidth="120.0" text="Actions" />
             </columns>
          </TableView>
    </VBox>
@@ -262,44 +229,44 @@
       
       <!-- Records per page -->
       <HBox alignment="CENTER_LEFT" spacing="5.0">
-         <Label styleClass="pagination-label" text="%thesisgrid.show" />
+         <Label styleClass="pagination-label" text="Show:" />
          <ComboBox fx:id="recordsPerPageCombo" styleClass="records-combo" value="25" />
-         <Label styleClass="pagination-label" text="%thesisgrid.perpage" />
+         <Label styleClass="pagination-label" text="per page" />
       </HBox>
       
       <Region HBox.hgrow="ALWAYS" />
       
       <!-- Page Info -->
-      <Label fx:id="pageInfoLabel" styleClass="page-info" text="" />
+      <Label fx:id="pageInfoLabel" styleClass="page-info" text="Page 1 of 1" />
       
       <Region HBox.hgrow="ALWAYS" />
       
       <!-- Pagination Buttons -->
       <HBox spacing="5.0" alignment="CENTER">
          <Button fx:id="firstPageBtn" mnemonicParsing="false" onAction="#goToFirstPage" 
-                 styleClass="pagination-btn" text="|&lt;">
-            <tooltip><Tooltip text="%thesisgrid.page.first" /></tooltip>
+                 styleClass="pagination-btn" text="⏮️">
+            <tooltip><Tooltip text="First page" /></tooltip>
          </Button>
          <Button fx:id="prevPageBtn" mnemonicParsing="false" onAction="#goToPreviousPage" 
-                 styleClass="pagination-btn" text="&lt;">
-            <tooltip><Tooltip text="%thesisgrid.page.prev" /></tooltip>
+                 styleClass="pagination-btn" text="◀️">
+            <tooltip><Tooltip text="Previous page" /></tooltip>
          </Button>
          
          <HBox fx:id="pageNumbersContainer" spacing="2.0" alignment="CENTER" />
          
          <Button fx:id="nextPageBtn" mnemonicParsing="false" onAction="#goToNextPage" 
-                 styleClass="pagination-btn" text="&gt;">
-            <tooltip><Tooltip text="%thesisgrid.page.next" /></tooltip>
+                 styleClass="pagination-btn" text="▶️">
+            <tooltip><Tooltip text="Next page" /></tooltip>
          </Button>
          <Button fx:id="lastPageBtn" mnemonicParsing="false" onAction="#goToLastPage" 
-                 styleClass="pagination-btn" text="&gt;|">
-            <tooltip><Tooltip text="%thesisgrid.page.last" /></tooltip>
+                 styleClass="pagination-btn" text="⏭️">
+            <tooltip><Tooltip text="Last page" /></tooltip>
          </Button>
       </HBox>
       
       <!-- Selected Items Info -->
       <HBox alignment="CENTER_RIGHT" spacing="5.0">
-         <Label fx:id="selectedItemsLabel" styleClass="selected-info" text="" />
+         <Label fx:id="selectedItemsLabel" styleClass="selected-info" text="0 selected" />
       </HBox>
    </HBox>
    

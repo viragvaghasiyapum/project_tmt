@@ -2,20 +2,12 @@ package app.ui.controllers;
 
 import app.services.CsvImportExportService;
 import app.ui.FontSizeManager;
-import app.ui.StageIconHelper;
-import app.utils.I18nManager;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.effect.DropShadow;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
-import javafx.stage.Modality;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,27 +26,18 @@ public class ImportExportController {
     
     @FXML private RadioButton skipDuplicatesRadio;
     @FXML private RadioButton updateExistingRadio;
-    @FXML private RadioButton generateReportRadio;
     @FXML private ToggleGroup duplicateHandlingGroup;
     @FXML private ProgressBar progressBar;
     @FXML private TextArea logArea;
     @FXML private Label statusLabel;
 
     private CsvImportExportService csvService;
-    private I18nManager i18n;
-    
-    // Progress dialog components
-    private Stage progressDialog;
-    private ProgressBar operationProgressBar;
-    private Label progressPercentLabel;
-    private Label progressStatusLabel;
 
     @FXML
     public void initialize() {
         csvService = new CsvImportExportService();
-        i18n = I18nManager.getInstance();
-        logArea.setText(i18n.getString("importexport.log.initial"));
-        statusLabel.setText(i18n.getString("importexport.status.ready"));
+        logArea.setText("Import/Export operations will be logged here.\n");
+        statusLabel.setText("Ready");
         
         // Set up listener for radio button changes
         exportRangeGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
@@ -90,34 +73,32 @@ public class ImportExportController {
             
             if (fromDate == null || toDate == null) {
                 app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(i18n.getString("dashboard.export.notification.title"), "warning", 
-                        i18n.getString("importexport.validation.daterange.empty"));
+                    .notifyImportExport("Export", "warning", 
+                        "Please select both start and end dates for the date range export.");
                 return;
             }
             
             if (fromDate.isAfter(toDate)) {
                 app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(i18n.getString("dashboard.export.notification.title"), "warning", 
-                        i18n.getString("importexport.validation.daterange.invalid"));
+                    .notifyImportExport("Export", "warning", 
+                        "Start date must be before or equal to end date.");
                 return;
             }
         }
         
         FileChooser chooser = new FileChooser();
-        chooser.setTitle(i18n.getString("importexport.chooser.export.title"));
+        chooser.setTitle("Export Data to CSV");
         chooser.getExtensionFilters().add(
-            new FileChooser.ExtensionFilter(i18n.getString("importexport.chooser.csv.description"), "*.csv")
+            new FileChooser.ExtensionFilter("CSV Files", "*.csv")
         );
-        chooser.setInitialFileName(i18n.getString("importexport.chooser.csv.defaultname"));
+        chooser.setInitialFileName("thesis_data_export.csv");
 
         Stage stage = (Stage) logArea.getScene().getWindow();
         File file = chooser.showSaveDialog(stage);
 
         if (file != null) {
-            // Show progress overlay and freeze UI
-            showProgressDialog(i18n.getString("importexport.progress.export.title"));
             progressBar.setVisible(true);
-            statusLabel.setText(i18n.getString("importexport.status.exporting"));
+            statusLabel.setText("Exporting...");
 
             boolean useAllData = exportAllRadio.isSelected();
             LocalDate fromDate = fromDatePicker.getValue();
@@ -127,48 +108,36 @@ public class ImportExportController {
             new Thread(() -> {
                 try {
                     if (useAllData) {
-                        csvService.exportCombinedToCSV(file, null, null, percentage -> {
-                            updateProgress(percentage, i18n.getString("importexport.progress.export.status"));
-                        });
+                        csvService.exportCombinedToCSV(file);
                         Platform.runLater(() -> {
-                            hideProgressDialog();
-                            logArea.appendText(i18n.getString("importexport.log.export.completed", file.getName()) + "\n");
-                            statusLabel.setText(i18n.getString("importexport.status.completed"));
+                            logArea.appendText("Export completed successfully (All data) to: " + file.getAbsolutePath() + "\n");
+                            statusLabel.setText("Export completed");
                             progressBar.setVisible(false);
                             app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                                i18n.getString("dashboard.export.notification.title"), 
-                                i18n.getString("dashboard.export.notification.status.success"), 
-                                i18n.getString("importexport.log.export.completed", file.getName()));
+                                "Export", "successful", "All data exported to: " + file.getName());
                         });
                     } else {
                         // Convert LocalDate to Instant (start of day for fromDate, end of day for toDate)
                         Instant fromInstant = fromDate.atStartOfDay(ZoneId.systemDefault()).toInstant();
                         Instant toInstant = toDate.atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant();
                         
-                        csvService.exportCombinedToCSV(file, fromInstant, toInstant, percentage -> {
-                            updateProgress(percentage, i18n.getString("importexport.progress.export.status"));
-                        });
+                        csvService.exportCombinedToCSV(file, fromInstant, toInstant);
                         Platform.runLater(() -> {
-                            hideProgressDialog();
-                            logArea.appendText(i18n.getString("importexport.log.export.completed.range", fromDate, toDate, file.getName()) + "\n");
-                            statusLabel.setText(i18n.getString("importexport.status.completed"));
+                            logArea.appendText("Export completed successfully (Date range: " + fromDate + " to " + toDate + 
+                                             ") to: " + file.getAbsolutePath() + "\n");
+                            statusLabel.setText("Export completed");
                             progressBar.setVisible(false);
                             app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                                i18n.getString("dashboard.export.notification.title"), 
-                                i18n.getString("dashboard.export.notification.status.success"), 
-                                i18n.getString("dashboard.export.notification.success", fromDate, toDate, file.getName()));
+                                "Export", "successful", "Data exported (" + fromDate + " to " + toDate + ") to: " + file.getName());
                         });
                     }
                 } catch (IOException e) {
                     Platform.runLater(() -> {
-                        hideProgressDialog();
-                        logArea.appendText(i18n.getString("importexport.log.export.failed", e.getMessage()) + "\n");
-                        statusLabel.setText(i18n.getString("importexport.status.completed"));
+                        logArea.appendText("Export failed: " + e.getMessage() + "\n");
+                        statusLabel.setText("Export failed");
                         progressBar.setVisible(false);
                         app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                            i18n.getString("dashboard.export.notification.title"), 
-                            i18n.getString("dashboard.export.notification.status.failed"), 
-                            i18n.getString("dashboard.export.notification.failed", e.getMessage()));
+                            "Export", "failed", "Export failed: " + e.getMessage());
                     });
                 }
             }).start();
@@ -178,9 +147,9 @@ public class ImportExportController {
     @FXML
     private void handleImport() {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle(i18n.getString("importexport.chooser.import.title"));
+        chooser.setTitle("Import Data from CSV");
         chooser.getExtensionFilters().add(
-            new FileChooser.ExtensionFilter(i18n.getString("importexport.chooser.csv.description"), "*.csv")
+            new FileChooser.ExtensionFilter("CSV Files", "*.csv")
         );
 
         Stage stage = (Stage) logArea.getScene().getWindow();
@@ -188,77 +157,42 @@ public class ImportExportController {
 
         if (file != null) {
             boolean skipDuplicates = skipDuplicatesRadio.isSelected();
-            boolean generateReport = generateReportRadio.isSelected();
             // updateExistingRadio means we DON'T skip duplicates, we update them
 
-            // Show progress overlay and freeze UI
-            showProgressDialog(i18n.getString("importexport.progress.import.title"));
             progressBar.setVisible(true);
-            statusLabel.setText(i18n.getString("importexport.status.importing"));
+            statusLabel.setText("Importing...");
 
             // Run in background thread
             new Thread(() -> {
                 try {
-                    CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(file, skipDuplicates, generateReport, percentage -> {
-                        String status;
-                        if (percentage <= 10) {
-                            status = i18n.getString("importexport.progress.import.parsing");
-                        } else if (percentage < 95) {
-                            status = i18n.getString("importexport.progress.import.processing");
-                        } else {
-                            status = i18n.getString("importexport.progress.import.finalizing");
-                        }
-                        updateProgress(percentage, status);
-                    });
+                    CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(file, skipDuplicates);
                     Platform.runLater(() -> {
-                        hideProgressDialog();
-                        logArea.appendText(i18n.getString("importexport.log.import.completed") + "\n");
-                        logArea.appendText(i18n.getString("importexport.log.import.imported", result.getTotalImported()) + "\n");
-                        logArea.appendText(i18n.getString("importexport.log.import.updated", result.getTotalUpdated()) + "\n");
-                        logArea.appendText(i18n.getString("importexport.log.import.skipped", result.getTotalSkipped()) + "\n");
-                        if (result.getTotalReported() > 0) {
-                            logArea.appendText(i18n.getString("importexport.log.import.duplicates", result.getTotalReported()) + "\n");
-                            if (result.getReportFilePath() != null) {
-                                logArea.appendText(i18n.getString("importexport.log.import.report", result.getReportFilePath()) + "\n");
-                            }
-                        }
+                        logArea.appendText("Import completed:\n");
+                        logArea.appendText("Imported: " + result.getTotalImported() + "\n");
+                        logArea.appendText("Updated: " + result.getTotalUpdated() + "\n");
+                        logArea.appendText("Skipped: " + result.getTotalSkipped() + "\n");
                         if (result.hasErrors()) {
-                            logArea.appendText(i18n.getString("importexport.log.import.errors", result.getTotalErrors()) + "\n");
+                            logArea.appendText("Errors: " + result.getTotalErrors() + "\n");
                             for (String error : result.getErrors()) {
                                 logArea.appendText("  " + error + "\n");
                             }
                         }
-                        statusLabel.setText(result.isSuccess() ? 
-                            i18n.getString("importexport.status.completed") : 
-                            i18n.getString("importexport.status.completed.errors"));
+                        statusLabel.setText(result.isSuccess() ? "Import completed" : "Import completed with errors");
                         progressBar.setVisible(false);
                         
                         // Desktop notification
-                        String details;
-                        String status;
-                        if (result.getTotalReported() > 0 && result.getReportFilePath() != null) {
-                            // Report mode - show report file information
-                            details = i18n.getString("importexport.notify.import.report",
-                                result.getTotalReported(), result.getTotalImported(),
-                                new File(result.getReportFilePath()).getName());
-                            status = result.hasErrors() ? "exception" : "successful";
-                        } else if (result.getTotalReported() > 0) {
-                            // Report mode without file
-                            details = i18n.getString("importexport.notify.import.stats.report",
-                                result.getTotalImported(), result.getTotalUpdated(),
-                                result.getTotalSkipped(), result.getTotalReported(), result.getTotalErrors());
-                            status = result.hasErrors() ? "exception" : "successful";
-                        } else {
-                            // Normal import/update mode
-                            details = i18n.getString("importexport.notify.import.stats",
-                                result.getTotalImported(), result.getTotalUpdated(),
-                                result.getTotalSkipped(), result.getTotalErrors());
-                            status = result.hasErrors() ? "exception" : "successful";
-                        }
+                        String details = String.format("Imported: %d, Updated: %d, Skipped: %d, Errors: %d",
+                            result.getTotalImported(), result.getTotalUpdated(), 
+                            result.getTotalSkipped(), result.getTotalErrors());
+                        String status = result.hasErrors() ? "exception" : "successful";
                         app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                            i18n.getString("importexport.operation.import"), status, details);
+                            "Import", status, details);
                         
-                        // Refresh thesis grid to show imported data (student grid no longer exists)
+                        // Refresh both grids to show imported data
+                        StudentGridController studentController = StudentGridController.getInstance();
+                        if (studentController != null) {
+                            studentController.refreshData();
+                        }
                         ThesisGridController thesisController = ThesisGridController.getInstance();
                         if (thesisController != null) {
                             thesisController.refreshData();
@@ -266,13 +200,11 @@ public class ImportExportController {
                     });
                 } catch (IOException e) {
                     Platform.runLater(() -> {
-                        hideProgressDialog();
-                        logArea.appendText(i18n.getString("importexport.log.import.failed", e.getMessage()) + "\n");
-                        statusLabel.setText(i18n.getString("importexport.status.import.failed"));
+                        logArea.appendText("Import failed: " + e.getMessage() + "\n");
+                        statusLabel.setText("Import failed");
                         progressBar.setVisible(false);
                         app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                            i18n.getString("importexport.operation.import"), "failed",
-                            i18n.getString("importexport.log.import.failed", e.getMessage()));
+                            "Import", "failed", "Import failed: " + e.getMessage());
                     });
                 }
             }).start();
@@ -282,93 +214,6 @@ public class ImportExportController {
     @FXML
     private void handleClearLog() {
         logArea.setText("");
-        statusLabel.setText(i18n.getString("importexport.status.logcleared"));
-    }
-    
-    /**
-     * Show progress dialog and freeze the UI
-     */
-    private void showProgressDialog(String operationTitle) {
-        Platform.runLater(() -> {
-            if (progressDialog == null) {
-                // Create progress dialog
-                progressDialog = new Stage();
-                progressDialog.initModality(Modality.APPLICATION_MODAL);
-                progressDialog.initStyle(StageStyle.UNDECORATED);
-                progressDialog.initOwner(logArea.getScene().getWindow());
-                StageIconHelper.applyAppIcon(progressDialog);
-                
-                // Create content
-                VBox dialogContent = new VBox(15);
-                dialogContent.setAlignment(Pos.CENTER);
-                dialogContent.setStyle("-fx-background-color: white; -fx-padding: 40; -fx-background-radius: 10;");
-                
-                // Drop shadow effect
-                DropShadow shadow = new DropShadow();
-                shadow.setColor(Color.rgb(0, 0, 0, 0.3));
-                shadow.setRadius(10);
-                dialogContent.setEffect(shadow);
-                
-                // Title
-                Label titleLabel = new Label(operationTitle);
-                titleLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
-                
-                // Progress bar
-                operationProgressBar = new ProgressBar(0);
-                operationProgressBar.setPrefWidth(400);
-                operationProgressBar.setMinHeight(25);
-                operationProgressBar.setStyle("-fx-accent: #2196F3;");
-                
-                // Percentage label
-                progressPercentLabel = new Label("0%");
-                progressPercentLabel.setStyle("-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2196F3;");
-                
-                // Status label
-                progressStatusLabel = new Label(i18n.getString("importexport.progress.initializing"));
-                progressStatusLabel.setStyle("-fx-font-size: 15px; -fx-text-fill: #666;");
-                progressStatusLabel.setMaxWidth(400);
-                progressStatusLabel.setWrapText(true);
-                progressStatusLabel.setAlignment(Pos.CENTER);
-                
-                dialogContent.getChildren().addAll(titleLabel, operationProgressBar, progressPercentLabel, progressStatusLabel);
-                
-                // Wrap in StackPane for centering
-                StackPane root = new StackPane(dialogContent);
-                root.setStyle("-fx-background-color: rgba(0, 0, 0, 0.7);");
-                root.setPrefSize(600, 300);
-                
-                javafx.scene.Scene scene = new javafx.scene.Scene(root);
-                scene.setFill(Color.TRANSPARENT);
-                progressDialog.setScene(scene);
-            }
-            
-            progressDialog.show();
-        });
-    }
-    
-    /**
-     * Hide progress dialog and unfreeze the UI
-     */
-    private void hideProgressDialog() {
-        Platform.runLater(() -> {
-            if (progressDialog != null) {
-                progressDialog.close();
-            }
-        });
-    }
-    
-    /**
-     * Update progress dialog with current percentage
-     */
-    private void updateProgress(double percentage, String statusMessage) {
-        Platform.runLater(() -> {
-            if (operationProgressBar != null) {
-                operationProgressBar.setProgress(percentage / 100.0);
-                progressPercentLabel.setText(String.format("%.0f%%", percentage));
-            }
-            if (statusMessage != null && progressStatusLabel != null) {
-                progressStatusLabel.setText(statusMessage);
-            }
-        });
+        statusLabel.setText("Log cleared");
     }
 }

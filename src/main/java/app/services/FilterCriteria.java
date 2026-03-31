@@ -39,34 +39,6 @@ public class FilterCriteria {
     private Boolean registrationEmailSent;
     private Boolean submissionEmailSent;
     private Boolean deadlineEmailSent;
-    private Boolean certificateIssued;
-    private Boolean isExternalThesis;
-    
-    // New thesis fields
-    private String researchGroup;
-    private LocalDate extension1From;
-    private LocalDate extension1To;
-    private LocalDate extension2From;
-    private LocalDate extension2To;
-    private LocalDate firstReviewDeadlineFrom;
-    private LocalDate firstReviewDeadlineTo;
-    private LocalDate firstReviewReceivedDateFrom;
-    private LocalDate firstReviewReceivedDateTo;
-    private LocalDate defenseDateFrom;
-    private LocalDate defenseDateTo;
-    private LocalDate degreeCompletionDateFrom;
-    private LocalDate degreeCompletionDateTo;
-    private LocalDate certificateIssueDateFrom;
-    private LocalDate certificateIssueDateTo;
-    private String formVersion;
-    
-    // Dashboard status filters
-    // thesisStatus: "completed", "in_progress", "in_review"
-    private String thesisStatus;
-    // deadlineStatus: "upcoming", "overdue"
-    private String deadlineStatus;
-    // anyPendingEmail: true = show theses with ANY pending email
-    private Boolean anyPendingEmail;
     
     // Getters and setters
     public String getStudentIdFrom() { return studentIdFrom; }
@@ -150,69 +122,6 @@ public class FilterCriteria {
     public Boolean getDeadlineEmailSent() { return deadlineEmailSent; }
     public void setDeadlineEmailSent(Boolean deadlineEmailSent) { this.deadlineEmailSent = deadlineEmailSent; }
     
-    public Boolean getCertificateIssued() { return certificateIssued; }
-    public void setCertificateIssued(Boolean certificateIssued) { this.certificateIssued = certificateIssued; }
-    
-    public String getResearchGroup() { return researchGroup; }
-    public void setResearchGroup(String researchGroup) { this.researchGroup = researchGroup; }
-    
-    public LocalDate getExtension1From() { return extension1From; }
-    public void setExtension1From(LocalDate extension1From) { this.extension1From = extension1From; }
-    
-    public LocalDate getExtension1To() { return extension1To; }
-    public void setExtension1To(LocalDate extension1To) { this.extension1To = extension1To; }
-    
-    public LocalDate getExtension2From() { return extension2From; }
-    public void setExtension2From(LocalDate extension2From) { this.extension2From = extension2From; }
-    
-    public LocalDate getExtension2To() { return extension2To; }
-    public void setExtension2To(LocalDate extension2To) { this.extension2To = extension2To; }
-    
-    public LocalDate getFirstReviewDeadlineFrom() { return firstReviewDeadlineFrom; }
-    public void setFirstReviewDeadlineFrom(LocalDate firstReviewDeadlineFrom) { this.firstReviewDeadlineFrom = firstReviewDeadlineFrom; }
-    
-    public LocalDate getFirstReviewDeadlineTo() { return firstReviewDeadlineTo; }
-    public void setFirstReviewDeadlineTo(LocalDate firstReviewDeadlineTo) { this.firstReviewDeadlineTo = firstReviewDeadlineTo; }
-    
-    public LocalDate getFirstReviewReceivedDateFrom() { return firstReviewReceivedDateFrom; }
-    public void setFirstReviewReceivedDateFrom(LocalDate firstReviewReceivedDateFrom) { this.firstReviewReceivedDateFrom = firstReviewReceivedDateFrom; }
-    
-    public LocalDate getFirstReviewReceivedDateTo() { return firstReviewReceivedDateTo; }
-    public void setFirstReviewReceivedDateTo(LocalDate firstReviewReceivedDateTo) { this.firstReviewReceivedDateTo = firstReviewReceivedDateTo; }
-    
-    public LocalDate getDefenseDateFrom() { return defenseDateFrom; }
-    public void setDefenseDateFrom(LocalDate defenseDateFrom) { this.defenseDateFrom = defenseDateFrom; }
-    
-    public LocalDate getDefenseDateTo() { return defenseDateTo; }
-    public void setDefenseDateTo(LocalDate defenseDateTo) { this.defenseDateTo = defenseDateTo; }
-    
-    public LocalDate getDegreeCompletionDateFrom() { return degreeCompletionDateFrom; }
-    public void setDegreeCompletionDateFrom(LocalDate degreeCompletionDateFrom) { this.degreeCompletionDateFrom = degreeCompletionDateFrom; }
-    
-    public LocalDate getDegreeCompletionDateTo() { return degreeCompletionDateTo; }
-    public void setDegreeCompletionDateTo(LocalDate degreeCompletionDateTo) { this.degreeCompletionDateTo = degreeCompletionDateTo; }
-    
-    public LocalDate getCertificateIssueDateFrom() { return certificateIssueDateFrom; }
-    public void setCertificateIssueDateFrom(LocalDate certificateIssueDateFrom) { this.certificateIssueDateFrom = certificateIssueDateFrom; }
-    
-    public LocalDate getCertificateIssueDateTo() { return certificateIssueDateTo; }
-    public void setCertificateIssueDateTo(LocalDate certificateIssueDateTo) { this.certificateIssueDateTo = certificateIssueDateTo; }
-    
-    public String getFormVersion() { return formVersion; }
-    public void setFormVersion(String formVersion) { this.formVersion = formVersion; }
-    
-    public Boolean getIsExternalThesis() { return isExternalThesis; }
-    public void setIsExternalThesis(Boolean isExternalThesis) { this.isExternalThesis = isExternalThesis; }
-    
-    public String getThesisStatus() { return thesisStatus; }
-    public void setThesisStatus(String thesisStatus) { this.thesisStatus = thesisStatus; }
-    
-    public String getDeadlineStatus() { return deadlineStatus; }
-    public void setDeadlineStatus(String deadlineStatus) { this.deadlineStatus = deadlineStatus; }
-    
-    public Boolean getAnyPendingEmail() { return anyPendingEmail; }
-    public void setAnyPendingEmail(Boolean anyPendingEmail) { this.anyPendingEmail = anyPendingEmail; }
-    
     /**
      * Check if any filter is set
      */
@@ -226,16 +135,6 @@ public class FilterCriteria {
                submittedDateFrom != null || submittedDateTo != null ||
                preferredLang != null || comment != null ||
                alumniParticipation != null || requirementMet != null ||
-               registrationEmailSent != null || submissionEmailSent != null || deadlineEmailSent != null ||
-               certificateIssued != null || researchGroup != null ||
-               extension1From != null || extension1To != null ||
-               extension2From != null || extension2To != null ||
-               firstReviewDeadlineFrom != null || firstReviewDeadlineTo != null ||
-               firstReviewReceivedDateFrom != null || firstReviewReceivedDateTo != null ||
-               defenseDateFrom != null || defenseDateTo != null ||
-               degreeCompletionDateFrom != null || degreeCompletionDateTo != null ||
-               certificateIssueDateFrom != null || certificateIssueDateTo != null ||
-               formVersion != null || isExternalThesis != null ||
-               thesisStatus != null || deadlineStatus != null || anyPendingEmail != null;
+               registrationEmailSent != null || submissionEmailSent != null || deadlineEmailSent != null;
     }
 }
