@@ -22,54 +22,28 @@ public class Main extends Application {
         initializeDatabase();
         
         // Start automated backup scheduler
-        startBackupScheduler();
+        BackupSchedulerService.getInstance().startScheduler();
         
         // Load login screen first
-        Parent root = loadLoginRoot();
-        Scene scene = createLoginScene(root);
-
-        applyMainStyles(scene);
-        configurePrimaryStage(primaryStage, scene);
-        setCloseHandler(primaryStage);
-        showPrimaryStage(primaryStage);
-    }
-    
-    protected Parent loadLoginRoot() throws Exception {
-        return FXMLLoader.load(getClass().getResource("/ui/login.fxml"));
-    }
-
-    protected Scene createLoginScene(Parent root) {
-        return new Scene(root, 500, 700);
-    }
-
-    protected void applyMainStyles(Scene scene) {
+        Parent root = FXMLLoader.load(getClass().getResource("/ui/login.fxml"));
+        Scene scene = new Scene(root, 500, 700);
+        
+        // Load CSS stylesheet
         scene.getStylesheets().add(getClass().getResource("/styles/main.css").toExternalForm());
-    }
-
-    protected void configurePrimaryStage(Stage primaryStage, Scene scene) {
+        
         primaryStage.setTitle("TMT - Login");
         primaryStage.setScene(scene);
         primaryStage.setResizable(false);
         primaryStage.centerOnScreen();
-    }
-
-    protected void showPrimaryStage(Stage primaryStage) {
         primaryStage.show();
+        
+        // Shutdown backup scheduler on close
+        primaryStage.setOnCloseRequest(event -> {
+            BackupSchedulerService.getInstance().shutdown();
+        });
     }
-
-    protected void setCloseHandler(Stage primaryStage) {
-        primaryStage.setOnCloseRequest(event -> stopBackupScheduler());
-    }
-
-    protected void startBackupScheduler() {
-        BackupSchedulerService.getInstance().startScheduler();
-    }
-
-    protected void stopBackupScheduler() {
-        BackupSchedulerService.getInstance().shutdown();
-    }
-
-    protected void initializeDatabase() {
+    
+    private void initializeDatabase() {
         try {
             DataInitializationService dataInit = new DataInitializationService();
             dataInit.initializeDefaultData();

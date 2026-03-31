@@ -22,11 +22,7 @@ public class EmailService {
     private final ConfigService configService;
     
     public EmailService() {
-        this(new ConfigService());
-    }
-
-    EmailService(ConfigService configService) {
-        this.configService = configService;
+        this.configService = new ConfigService();
     }
     
     /**
@@ -58,7 +54,7 @@ public class EmailService {
      * Internal method to send email - bypasses enabled check
      * Used by Direct methods for manual sends
      */
-    protected boolean sendEmailInternal(String to, String subject, String body, boolean isHtml, File attachment) {
+    private boolean sendEmailInternal(String to, String subject, String body, boolean isHtml, File attachment) {
         try {
             // Get SMTP configuration
             String smtpServer = configService.getValue("email_and_templates", "smtp_server", "smtp.gmail.com");
@@ -85,7 +81,7 @@ public class EmailService {
             }
             
             // Create session with authentication
-            Session session = createMailSession(props, new Authenticator() {
+            Session session = Session.getInstance(props, new Authenticator() {
                 @Override
                 protected PasswordAuthentication getPasswordAuthentication() {
                     return new PasswordAuthentication(fromEmail, password);
@@ -127,7 +123,7 @@ public class EmailService {
             }
             
             // Send message
-            sendMailMessage(message);
+            Transport.send(message);
             
             LogManager.logEmailInfo("Email sent successfully to: " + to);
             return true;
@@ -136,14 +132,6 @@ public class EmailService {
             LogManager.logEmailError("Failed to send email to " + to, e);
             return false;
         }
-    }
-
-    protected Session createMailSession(Properties props, Authenticator authenticator) {
-        return Session.getInstance(props, authenticator);
-    }
-
-    protected void sendMailMessage(Message message) throws MessagingException {
-        Transport.send(message);
     }
     
     /**

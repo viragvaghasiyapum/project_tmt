@@ -34,7 +34,7 @@ public class BackupSchedulerService {
     private CsvImportExportService csvService;
     private EmailService emailService;
     
-    BackupSchedulerService() {
+    private BackupSchedulerService() {
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread thread = new Thread(r, "BackupScheduler");
             thread.setDaemon(true);
@@ -187,7 +187,7 @@ public class BackupSchedulerService {
      * Backup the H2 database file
      */
     private String backupDatabaseFile(Path backupDir, String timestamp) throws IOException {
-        Path sourceDb = Paths.get(getDatabasePath());
+        Path sourceDb = Paths.get(DATABASE_PATH);
         
         if (!Files.exists(sourceDb)) {
             LogManager.logSystemWarning("Database file not found at: " + DATABASE_PATH);
@@ -201,10 +201,6 @@ public class BackupSchedulerService {
         LogManager.logSystemInfo("Database backed up to: " + targetDb);
         
         return targetDb.toString();
-    }
-
-    protected String getDatabasePath() {
-        return DATABASE_PATH;
     }
     
     /**

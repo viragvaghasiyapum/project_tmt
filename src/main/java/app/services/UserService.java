@@ -11,10 +11,6 @@ import java.util.Base64;
 import java.util.List;
 
 public class UserService {
-
-    protected EmailService createEmailService() {
-        return new EmailService();
-    }
     
     // Simple password hashing using SHA-256 (for demo purposes)
     // In production, use BCrypt or similar
@@ -328,7 +324,7 @@ public class UserService {
         
         // Send email with new password
         try {
-            EmailService emailService = createEmailService();
+            EmailService emailService = new EmailService();
             String subject = "Password Reset - Thesis Management Tool";
             String body = "Hello " + user.getUsername() + ",\n\n" +
                          "Your password has been reset successfully.\n\n" +

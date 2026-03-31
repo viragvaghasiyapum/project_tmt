@@ -21,7 +21,7 @@ public class QRScannerService {
     private Consumer<String> onDataReceived;
     private StringBuilder dataBuffer = new StringBuilder();
     
-    QRScannerService() {}
+    private QRScannerService() {}
     
     public static QRScannerService getInstance() {
         if (instance == null) {
@@ -35,10 +35,10 @@ public class QRScannerService {
      */
     public List<String> getAvailablePorts() {
         List<String> ports = new ArrayList<>();
-        SerialPort[] serialPorts = getSerialPorts();
+        SerialPort[] serialPorts = SerialPort.getCommPorts();
         
         for (SerialPort port : serialPorts) {
-            ports.add(getSystemPortName(port) + " - " + getDescriptivePortName(port));
+            ports.add(port.getSystemPortName() + " - " + port.getDescriptivePortName());
         }
         
         if (ports.isEmpty()) {
@@ -54,7 +54,7 @@ public class QRScannerService {
     public boolean connect(String portName) {
         try {
             // If already connected, disconnect first
-            if (comPort != null && isPortOpen(comPort)) {
+            if (comPort != null && comPort.isOpen()) {
                 disconnect();
             }
             
@@ -64,9 +64,9 @@ public class QRScannerService {
             }
             
             // Find and open port
-            SerialPort[] ports = getSerialPorts();
+            SerialPort[] ports = SerialPort.getCommPorts();
             for (SerialPort port : ports) {
-                if (getSystemPortName(port).equals(portName)) {
+                if (port.getSystemPortName().equals(portName)) {
                     comPort = port;
                     break;
                 }
@@ -78,20 +78,30 @@ public class QRScannerService {
             }
             
             // Configure port
-            setBaudRate(comPort, 9600);
-            setNumDataBits(comPort, 8);
-            setNumStopBits(comPort, SerialPort.ONE_STOP_BIT);
-            setParity(comPort, SerialPort.NO_PARITY);
-            setComPortTimeouts(comPort, SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 100, 0);
+            comPort.setBaudRate(9600);
+            comPort.setNumDataBits(8);
+            comPort.setNumStopBits(SerialPort.ONE_STOP_BIT);
+            comPort.setParity(SerialPort.NO_PARITY);
+            comPort.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 100, 0);
             
             // Open port
-            if (!openPort(comPort)) {
+            if (!comPort.openPort()) {
                 updateStatus("Failed to open port: " + portName);
                 return false;
             }
             
             // Add data listener
-            addDataListener(comPort, createDataListener());
+            comPort.addDataListener(new SerialPortDataListener() {
+                @Override
+                public int getListeningEvents() {
+                    return SerialPort.LISTENING_EVENT_DATA_RECEIVED;
+                }
+                
+                @Override
+                public void serialEvent(SerialPortEvent event) {
+                    handleDataReceived(event.getReceivedData());
+                }
+            });
             
             updateStatus("Connected to " + portName);
             connectedProperty.set(true);
@@ -109,9 +119,9 @@ public class QRScannerService {
      * Disconnect from QR scanner
      */
     public void disconnect() {
-        if (comPort != null && isPortOpen(comPort)) {
-            removeDataListener(comPort);
-            closePort(comPort);
+        if (comPort != null && comPort.isOpen()) {
+            comPort.removeDataListener();
+            comPort.closePort();
             comPort = null;
             
             updateStatus("Disconnected");
@@ -124,7 +134,7 @@ public class QRScannerService {
      * Handle received data from scanner
      */
     private void handleDataReceived(byte[] data) {
-        runOnFxThread(() -> {
+        Platform.runLater(() -> {
             scanningProperty.set(true);
             updateStatus("Scanning...");
         });
@@ -142,83 +152,13 @@ public class QRScannerService {
             
             // Notify listener on JavaFX thread
             if (onDataReceived != null) {
-                runOnFxThread(() -> {
+                Platform.runLater(() -> {
                     onDataReceived.accept(completeData);
                     scanningProperty.set(false);
                     updateStatus("Ready");
                 });
             }
         }
-    }
-
-    protected void runOnFxThread(Runnable action) {
-        Platform.runLater(action);
-    }
-
-    protected SerialPort[] getSerialPorts() {
-        return SerialPort.getCommPorts();
-    }
-
-    protected String getSystemPortName(SerialPort port) {
-        return port.getSystemPortName();
-    }
-
-    protected String getDescriptivePortName(SerialPort port) {
-        return port.getDescriptivePortName();
-    }
-
-    protected void setBaudRate(SerialPort port, int baudRate) {
-        port.setBaudRate(baudRate);
-    }
-
-    protected void setNumDataBits(SerialPort port, int bits) {
-        port.setNumDataBits(bits);
-    }
-
-    protected void setNumStopBits(SerialPort port, int stopBits) {
-        port.setNumStopBits(stopBits);
-    }
-
-    protected void setParity(SerialPort port, int parity) {
-        port.setParity(parity);
-    }
-
-    protected void setComPortTimeouts(SerialPort port, int mode, int readTimeout, int writeTimeout) {
-        port.setComPortTimeouts(mode, readTimeout, writeTimeout);
-    }
-
-    protected boolean openPort(SerialPort port) {
-        return port.openPort();
-    }
-
-    protected void addDataListener(SerialPort port, SerialPortDataListener listener) {
-        port.addDataListener(listener);
-    }
-
-    protected boolean isPortOpen(SerialPort port) {
-        return port.isOpen();
-    }
-
-    protected void removeDataListener(SerialPort port) {
-        port.removeDataListener();
-    }
-
-    protected void closePort(SerialPort port) {
-        port.closePort();
-    }
-
-    protected SerialPortDataListener createDataListener() {
-        return new SerialPortDataListener() {
-            @Override
-            public int getListeningEvents() {
-                return SerialPort.LISTENING_EVENT_DATA_RECEIVED;
-            }
-
-            @Override
-            public void serialEvent(SerialPortEvent event) {
-                handleDataReceived(event.getReceivedData());
-            }
-        };
     }
     
     /**
@@ -232,7 +172,7 @@ public class QRScannerService {
      * Update status message
      */
     private void updateStatus(String status) {
-        runOnFxThread(() -> statusProperty.set(status));
+        Platform.runLater(() -> statusProperty.set(status));
     }
     
     /**
@@ -260,15 +200,15 @@ public class QRScannerService {
      * Check if scanner is connected
      */
     public boolean isConnected() {
-        return comPort != null && isPortOpen(comPort);
+        return comPort != null && comPort.isOpen();
     }
     
     /**
      * Get current port name
      */
     public String getCurrentPort() {
-        if (comPort != null && isPortOpen(comPort)) {
-            return getSystemPortName(comPort);
+        if (comPort != null && comPort.isOpen()) {
+            return comPort.getSystemPortName();
         }
         return "None";
     }

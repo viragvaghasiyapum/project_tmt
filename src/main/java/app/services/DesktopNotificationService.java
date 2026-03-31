@@ -14,11 +14,7 @@ public class DesktopNotificationService {
     private ConfigService configService;
     
     private DesktopNotificationService() {
-        this(new ConfigService());
-    }
-
-    DesktopNotificationService(ConfigService configService) {
-        this.configService = configService;
+        this.configService = new ConfigService();
     }
     
     public static DesktopNotificationService getInstance() {
@@ -136,7 +132,7 @@ public class DesktopNotificationService {
     /**
      * Show success notification (green)
      */
-    protected void showSuccessNotification(String title, String message) {
+    private void showSuccessNotification(String title, String message) {
         Platform.runLater(() -> {
             try {
                 Notifications.create()
@@ -154,7 +150,7 @@ public class DesktopNotificationService {
     /**
      * Show error notification (red)
      */
-    protected void showErrorNotification(String title, String message) {
+    private void showErrorNotification(String title, String message) {
         Platform.runLater(() -> {
             try {
                 Notifications.create()
@@ -172,7 +168,7 @@ public class DesktopNotificationService {
     /**
      * Show warning notification (orange)
      */
-    protected void showWarningNotification(String title, String message) {
+    private void showWarningNotification(String title, String message) {
         Platform.runLater(() -> {
             try {
                 Notifications.create()
@@ -190,7 +186,7 @@ public class DesktopNotificationService {
     /**
      * Show info notification (blue)
      */
-    protected void showInfoNotification(String title, String message) {
+    private void showInfoNotification(String title, String message) {
         Platform.runLater(() -> {
             try {
                 Notifications.create()
