@@ -1,17 +1,15 @@
 package app.services;
 
-import app.entities.Student;
-import app.entities.Thesis;
-
 import java.io.*;
+import app.config.LogManager;
+import app.utils.I18nManager;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
 import java.util.concurrent.*;
-import java.util.logging.Logger;
-import app.config.LogManager;
+import java.util.Locale;
 
 /**
  * Automated backup scheduler service that handles:
@@ -23,8 +21,6 @@ import app.config.LogManager;
  */
 public class BackupSchedulerService {
     
-    private static final Logger LOGGER = LogManager.getSystemLogger();
-    private static final String DATABASE_PATH = "./data/tmt.mv.db";
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     
     private static BackupSchedulerService instance;
@@ -32,7 +28,7 @@ public class BackupSchedulerService {
     private ScheduledFuture<?> scheduledTask;
     private ConfigService configService;
     private CsvImportExportService csvService;
-    private EmailService emailService;
+    private I18nManager i18n;
     
     private BackupSchedulerService() {
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -42,7 +38,7 @@ public class BackupSchedulerService {
         });
         this.configService = new ConfigService();
         this.csvService = new CsvImportExportService();
-        this.emailService = new EmailService();
+        this.i18n = I18nManager.getInstance();
     }
     
     public static synchronized BackupSchedulerService getInstance() {
@@ -63,8 +59,15 @@ public class BackupSchedulerService {
             stopScheduler();
             return;
         }
+
+        String backupLocation = configService.getSetting("backup_location", "");
+        if (backupLocation == null || backupLocation.trim().isEmpty()) {
+            LogManager.logSystemWarning("Auto-backup is enabled but backup location is empty. Scheduler will not start.");
+            stopScheduler();
+            return;
+        }
         
-        String frequency = configService.getSetting("backup_frequency", "Daily");
+        String frequency = normalizeFrequencyCode(configService.getSetting("backup_frequency", "DAILY"));
         String time = configService.getSetting("backup_time", "02:00");
         
         // Cancel existing task if any
@@ -128,7 +131,6 @@ public class BackupSchedulerService {
             }
         } catch (Exception e) {
             LogManager.logSystemError("Scheduled backup error: " + e.getMessage());
-            e.printStackTrace();
         }
     }
     
@@ -136,7 +138,7 @@ public class BackupSchedulerService {
      * Core backup logic
      */
     private BackupResult performBackup() {
-        String backupLocation = configService.getValue("backup", "backup_location", "./backups");
+        String backupLocation = configService.getValue("backup", "backup_location", "");
         
         if (backupLocation == null || backupLocation.trim().isEmpty()) {
             return new BackupResult(false, null, "Backup location not configured");
@@ -160,47 +162,50 @@ public class BackupSchedulerService {
             
             String backupInfo = String.format("Database: %s, CSV: %s", dbBackupPath, csvBackupPath);
             
-            // Send email notification if enabled
-            emailService.sendBackupNotification(backupInfo, true);
-            
             // Send desktop notification
             DesktopNotificationService.getInstance().notifyBackup("successful", 
-                "Backup completed successfully\n" + backupInfo);
+                i18n.getString("notification.backup.success", backupInfo));
             
             return new BackupResult(true, backupInfo, null);
             
         } catch (Exception e) {
             LogManager.logSystemError("Backup failed", e);
             
-            // Send failure notification
-            emailService.sendBackupNotification(null, false);
-            
             // Send desktop notification
             DesktopNotificationService.getInstance().notifyBackup("failed", 
-                "Backup failed: " + e.getMessage());
+                i18n.getString("notification.backup.failed", e.getMessage()));
             
             return new BackupResult(false, null, e.getMessage());
         }
     }
     
     /**
-     * Backup the H2 database file
+     * Backup the H2 database file using H2's BACKUP TO command
+     * This ensures a consistent backup without blocking database operations
      */
     private String backupDatabaseFile(Path backupDir, String timestamp) throws IOException {
-        Path sourceDb = Paths.get(DATABASE_PATH);
+        String backupFileName = "tmt_db_" + timestamp + ".zip";
+        Path targetBackup = backupDir.resolve(backupFileName);
         
-        if (!Files.exists(sourceDb)) {
-            LogManager.logSystemWarning("Database file not found at: " + DATABASE_PATH);
-            return "Database file not found";
+        try (org.hibernate.Session session = app.config.HibernateUtil.getSessionFactory().openSession()) {
+            // Use H2's BACKUP TO command for consistent online backup
+            // This creates a consistent snapshot without locking the database
+            String backupPath = targetBackup.toString().replace("\\", "/");
+            String sql = "BACKUP TO '" + backupPath + "'";
+            
+            session.doWork(connection -> {
+                try (java.sql.Statement stmt = connection.createStatement()) {
+                    stmt.execute(sql);
+                }
+            });
+            
+            LogManager.logSystemInfo("Database backed up to: " + targetBackup);
+            return targetBackup.toString();
+            
+        } catch (Exception e) {
+            LogManager.logSystemError("Database backup failed", e);
+            throw new IOException("Failed to backup database: " + e.getMessage(), e);
         }
-        
-        String backupFileName = "tmt_db_" + timestamp + ".mv.db";
-        Path targetDb = backupDir.resolve(backupFileName);
-        
-        Files.copy(sourceDb, targetDb, StandardCopyOption.REPLACE_EXISTING);
-        LogManager.logSystemInfo("Database backed up to: " + targetDb);
-        
-        return targetDb.toString();
     }
     
     /**
@@ -226,10 +231,21 @@ public class BackupSchedulerService {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(backupDir, "tmt_*")) {
             for (Path file : stream) {
                 try {
-                    // Get file creation time
+                    // Prefer last-modified time for retention checks (more reliable across filesystems).
+                    // Fall back to creation time when last-modified metadata is unavailable.
                     BasicFileAttributes attrs = Files.readAttributes(file, BasicFileAttributes.class);
+                    FileTime referenceTime = attrs.lastModifiedTime();
+                    if (referenceTime == null || referenceTime.toMillis() <= 0) {
+                        referenceTime = attrs.creationTime();
+                    }
+
+                    if (referenceTime == null || referenceTime.toMillis() <= 0) {
+                        LogManager.logSystemWarning("Could not determine timestamp for backup file " + file.getFileName() + "; skipping retention check.");
+                        continue;
+                    }
+
                     LocalDateTime fileTime = LocalDateTime.ofInstant(
-                        attrs.creationTime().toInstant(), 
+                        referenceTime.toInstant(), 
                         ZoneId.systemDefault()
                     );
                     
@@ -253,23 +269,24 @@ public class BackupSchedulerService {
         LocalTime targetTime = parseTime(timeStr);
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime nextRun;
+        String frequencyCode = normalizeFrequencyCode(frequency);
         
-        switch (frequency) {
-            case "Daily":
+        switch (frequencyCode) {
+            case "DAILY":
                 nextRun = now.with(targetTime);
                 if (nextRun.isBefore(now) || nextRun.isEqual(now)) {
                     nextRun = nextRun.plusDays(1);
                 }
                 break;
                 
-            case "Weekly":
+            case "WEEKLY":
                 nextRun = now.with(DayOfWeek.MONDAY).with(targetTime);
                 if (nextRun.isBefore(now) || nextRun.isEqual(now)) {
                     nextRun = nextRun.plusWeeks(1);
                 }
                 break;
                 
-            case "Monthly":
+            case "MONTHLY":
                 nextRun = now.withDayOfMonth(1).with(targetTime);
                 if (nextRun.isBefore(now) || nextRun.isEqual(now)) {
                     nextRun = nextRun.plusMonths(1);
@@ -287,16 +304,30 @@ public class BackupSchedulerService {
      * Calculate period in seconds between backups
      */
     private long calculatePeriod(String frequency) {
-        switch (frequency) {
-            case "Daily":
+        String frequencyCode = normalizeFrequencyCode(frequency);
+        switch (frequencyCode) {
+            case "DAILY":
                 return 24 * 60 * 60; // 1 day
-            case "Weekly":
+            case "WEEKLY":
                 return 7 * 24 * 60 * 60; // 7 days
-            case "Monthly":
+            case "MONTHLY":
                 return 30 * 24 * 60 * 60; // 30 days (approximation)
             default:
                 return 24 * 60 * 60; // Default to daily
         }
+    }
+
+    private String normalizeFrequencyCode(String value) {
+        if (value == null) {
+            return "DAILY";
+        }
+
+        String upper = value.trim().toUpperCase(Locale.ROOT);
+        if (upper.equals("DAILY") || upper.equals("WEEKLY") || upper.equals("MONTHLY")) {
+            return upper;
+        }
+
+        return "DAILY";
     }
     
     /**

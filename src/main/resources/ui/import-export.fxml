@@ -18,49 +18,49 @@
     
     <!-- Header -->
     <HBox alignment="CENTER_LEFT" spacing="15" styleClass="page-header">
-        <Label text="Import/Export Data" styleClass="page-title"/>
+        <Label text="%importexport.title" styleClass="page-title"/>
     </HBox>
     
     <Separator/>
     
     <!-- Main Content - Export/Import Cards -->
-    <HBox spacing="20" styleClass="import-export-grid" alignment="TOP_CENTER">
+    <HBox spacing="20" styleClass="import-export-grid" alignment="TOP_CENTER" fillHeight="true">
         
         <!-- Export Section -->
-        <VBox spacing="15" styleClass="section-box" prefWidth="400" minWidth="350" maxWidth="500">
-            <Label text="Export Data" styleClass="section-title"/>
+        <VBox spacing="15" styleClass="section-box" HBox.hgrow="ALWAYS" prefWidth="700" minWidth="420" maxWidth="Infinity">
+            <Label text="%importexport.export.title" styleClass="section-title"/>
             <Separator/>
             
-            <Label text="Export thesis data including student information to a CSV file." styleClass="help-text" wrapText="true"/>
+            <Label text="%importexport.export.description" styleClass="help-text" wrapText="true"/>
             
             <VBox spacing="10" styleClass="export-settings">
-                <Label text="Export Range:" styleClass="section-subtitle"/>
+                <Label text="%importexport.export.range" styleClass="section-subtitle"/>
                 
-                <RadioButton fx:id="exportAllRadio" text="Export All Data" selected="true">
+                <RadioButton fx:id="exportAllRadio" text="%importexport.export.all" selected="true" wrapText="true">
                     <toggleGroup>
                         <ToggleGroup fx:id="exportRangeGroup"/>
                     </toggleGroup>
                 </RadioButton>
                 
-                <RadioButton fx:id="exportDateRangeRadio" text="Export by Date Range" toggleGroup="$exportRangeGroup"/>
+                <RadioButton fx:id="exportDateRangeRadio" text="%importexport.export.daterange" toggleGroup="$exportRangeGroup" wrapText="true"/>
                 
                 <VBox spacing="8" fx:id="dateRangeBox" disable="true">
-                    <Label text="Date Range (based on updated_at):" styleClass="help-text"/>
+                    <Label text="%importexport.export.daterange.label" styleClass="help-text"/>
                     <HBox spacing="10" alignment="CENTER_LEFT">
-                        <Label text="From:"/>
-                        <DatePicker fx:id="fromDatePicker" promptText="Start date" prefWidth="150"/>
-                        <Label text="To:"/>
-                        <DatePicker fx:id="toDatePicker" promptText="End date" prefWidth="150"/>
+                        <Label text="%importexport.export.from" minWidth="45"/>
+                        <DatePicker fx:id="fromDatePicker" promptText="%importexport.export.from.prompt" prefWidth="220" HBox.hgrow="ALWAYS"/>
+                        <Label text="%importexport.export.to" minWidth="30"/>
+                        <DatePicker fx:id="toDatePicker" promptText="%importexport.export.to.prompt" prefWidth="220" HBox.hgrow="ALWAYS"/>
                     </HBox>
                 </VBox>
             </VBox>
             
-            <Label text="The CSV file will contain all database fields from both student and thesis tables in a flat structure." 
+            <Label text="%importexport.export.info" 
                    styleClass="help-text" wrapText="true"/>
             
             <Region VBox.vgrow="ALWAYS" minHeight="5"/>
             
-            <Button text="Export to CSV" onAction="#handleExport" 
+            <Button text="%importexport.export.button" onAction="#handleExport" 
                     styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
                <graphic>
                   <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
@@ -71,28 +71,30 @@
         </VBox>
         
         <!-- Import Section -->
-        <VBox spacing="15" styleClass="section-box" prefWidth="400" minWidth="350" maxWidth="500">
-            <Label text="Import Data" styleClass="section-title"/>
+        <VBox spacing="15" styleClass="section-box" HBox.hgrow="ALWAYS" prefWidth="700" minWidth="420" maxWidth="Infinity">
+            <Label text="%importexport.import.title" styleClass="section-title"/>
             <Separator/>
             
-            <Label text="Import thesis data from a CSV file. The file must match the expected format." 
+            <Label text="%importexport.import.description" 
                    styleClass="help-text" wrapText="true"/>
             
             <VBox spacing="8" styleClass="import-settings">
-                <Label text="Duplicate handling:" styleClass="section-subtitle"/>
+                <Label text="%importexport.import.duplicates" styleClass="section-subtitle"/>
                 
-                <RadioButton fx:id="skipDuplicatesRadio" text="Skip duplicates (ignore existing records)" selected="true">
+                <RadioButton fx:id="generateReportRadio" text="%importexport.import.duplicates.report" selected="true" wrapText="true">
                     <toggleGroup>
                         <ToggleGroup fx:id="duplicateHandlingGroup"/>
                     </toggleGroup>
                 </RadioButton>
                 
-                <RadioButton fx:id="updateExistingRadio" text="Update existing records (overwrite data)" toggleGroup="$duplicateHandlingGroup"/>
+                <RadioButton fx:id="skipDuplicatesRadio" text="%importexport.import.duplicates.skip" toggleGroup="$duplicateHandlingGroup" wrapText="true"/>
+                
+                <RadioButton fx:id="updateExistingRadio" text="%importexport.import.duplicates.update" toggleGroup="$duplicateHandlingGroup" wrapText="true"/>
             </VBox>
             
             <Region VBox.vgrow="ALWAYS" minHeight="20"/>
             
-            <Button text="Import from CSV" onAction="#handleImport" 
+            <Button text="%importexport.import.button" onAction="#handleImport" 
                     styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
                <graphic>
                   <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
@@ -104,18 +106,27 @@
         
     </HBox>
     
+    <!-- Important Warning about Database Backup -->
+    <VBox spacing="5" styleClass="warning-box" style="-fx-background-color: #fff3cd; -fx-border-color: #ffc107; -fx-border-width: 2; -fx-padding: 10; -fx-background-radius: 5; -fx-border-radius: 5;">
+        <Label text="%importexport.import.warning.title" styleClass="warning-title" style="-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #856404;"/>
+        <Label text="%importexport.import.warning.message" 
+               wrapText="true" styleClass="warning-text" style="-fx-font-size: 14px; -fx-text-fill: #856404;"/>
+    </VBox>
+    
     <!-- CSV Format Info -->
     <VBox spacing="10" styleClass="info-box">
-        <Label text="CSV Format Information" styleClass="info-title"/>
+        <Label text="%importexport.csvformat.title" styleClass="info-title"/>
         <Separator/>
         
         <VBox spacing="5">
-            <Label text="Combined CSV Format (all database fields):" styleClass="format-label"/>
-            <Label text="student_id, name, surname, uni_email, private_email, phone, postal_address, dob (YYYY-MM-DD), birth_place, degree, field_of_study, examination_regulations, title, examiner, reviewer, start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), submitted_date (YYYY-MM-DD), preferred_lang, alumni_participation (true/false), requirement_met (true/false), comment" 
+            <Label text="%importexport.csvformat.label" styleClass="format-label"/>
+            <Label text="student_id, name, surname, uni_email, private_email, phone, postal_address, dob, birth_place, degree, field_of_study, examination_regulations, title, examiner, reviewer, start_date, end_date, submitted_date, preferred_lang, alumni_participation, requirement_met, comment, research_group, extension_1, extension_2, first_review_deadline, first_review_received_date, defense_date, degree_completion_date, certificate_issued, certificate_issue_date, form_version, is_external_thesis" 
                    wrapText="true" styleClass="format-detail"/>
+            <Label text="%importexport.csvformat.note1" 
+                   styleClass="help-text" wrapText="true" style="-fx-font-style: italic; -fx-font-size: 13px;"/>
         </VBox>
         
-        <Label text="Note: Files are exported/imported with UTF-8 encoding and include headers. All field names match the database column names." 
+        <Label text="%importexport.csvformat.note2" 
                styleClass="note-text" wrapText="true"/>
     </VBox>
     
@@ -125,9 +136,9 @@
     <!-- Log Area -->
     <VBox spacing="10" VBox.vgrow="ALWAYS" styleClass="log-section">
         <HBox alignment="CENTER_LEFT" spacing="15">
-            <Label text="Import/Export Log" styleClass="section-title"/>
+            <Label text="%importexport.log.title" styleClass="section-title"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="Clear Log" onAction="#handleClearLog" styleClass="secondary-btn"/>
+            <Button text="%importexport.log.clear" onAction="#handleClearLog" styleClass="secondary-btn"/>
         </HBox>
         <Separator/>
         

@@ -1,6 +1,7 @@
 package app.services;
 
 import app.entities.Config;
+import app.config.LogManager;
 import app.config.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -33,8 +34,7 @@ public class ConfigService {
             query.setReadOnly(true);
             return query.getResultList();
         } catch (Exception e) {
-            System.err.println("Error fetching config: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Error fetching config: ", e);
             return List.of();
         }
     }
@@ -43,8 +43,7 @@ public class ConfigService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.get(Config.class, id);
         } catch (Exception e) {
-            System.err.println("Error finding config: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Error finding config: ", e);
             return null;
         }
     }
@@ -52,9 +51,6 @@ public class ConfigService {
     public Config findByKey(String category, String key) {
         // Check cache first for settings categories
         if (isSettingsCategory(category)) {
-            if (!settingsCacheInitialized) {
-                loadSettingsCache();
-            }
             String cacheKey = category + ":" + key;
             if (settingsCache.containsKey(cacheKey)) {
                 // Return Config object from cached value
@@ -64,29 +60,17 @@ public class ConfigService {
                 config.setValue(settingsCache.get(cacheKey));
                 return config;
             }
+
+            // Query only the requested settings key to avoid loading all settings on startup
+            Config result = findByKeyDirect(category, key);
+            if (result != null) {
+                settingsCache.put(cacheKey, result.getValue());
+            }
+            return result;
         }
         
         // Query database for non-cached categories or cache miss
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Query<Config> query = session.createQuery(
-                "FROM Config WHERE category = :category AND key = :key", Config.class);
-            query.setParameter("category", category);
-            query.setParameter("key", key);
-            query.setReadOnly(true);
-            Config result = query.uniqueResult();
-            
-            // Cache the result if it's a settings category
-            if (result != null && isSettingsCategory(category)) {
-                String cacheKey = category + ":" + key;
-                settingsCache.put(cacheKey, result.getValue());
-            }
-            
-            return result;
-        } catch (Exception e) {
-            System.err.println("Error finding config by key: " + e.getMessage());
-            e.printStackTrace();
-            return null;
-        }
+        return findByKeyDirect(category, key);
     }
 
     public List<Config> findByCategory(String category) {
@@ -132,8 +116,7 @@ public class ConfigService {
             
             return results;
         } catch (Exception e) {
-            System.err.println("Error finding configs by category: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Error finding configs by category: ", e);
             return List.of();
         }
     }
@@ -154,8 +137,7 @@ public class ConfigService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            System.err.println("Error saving config: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Error saving config: ", e);
         }
     }
 
@@ -175,20 +157,21 @@ public class ConfigService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            System.err.println("Error deleting config: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Error deleting config: ", e);
         }
     }
 
     public String getValue(String category, String key, String defaultValue) {
         // Check cache first for settings categories
         if (isSettingsCategory(category)) {
-            if (!settingsCacheInitialized) {
-                loadSettingsCache();
-            }
             String cacheKey = category + ":" + key;
             if (settingsCache.containsKey(cacheKey)) {
                 return settingsCache.get(cacheKey);
+            }
+            Config config = findByKeyDirect(category, key);
+            if (config != null) {
+                settingsCache.put(cacheKey, config.getValue());
+                return config.getValue();
             }
             return defaultValue;
         }
@@ -235,8 +218,7 @@ public class ConfigService {
             if (transaction != null && transaction.getStatus().canRollback()) {
                 transaction.rollback();
             }
-            System.err.println("ERROR setting config value for " + category + ":" + key + " - " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("ERROR setting config value for " + category + ":" + key + " - ", e);
             throw new RuntimeException("Failed to save setting: " + category + ":" + key, e);
         } finally {
             if (session != null && session.isOpen()) {
@@ -267,7 +249,7 @@ public class ConfigService {
                     try {
                         return gson.<List<String>>fromJson(config.getValue(), LIST_TYPE);
                     } catch (Exception e) {
-                        System.err.println("Error deserializing dropdown JSON: " + e.getMessage());
+                        LogManager.logSystemError("Error deserializing dropdown JSON: ", e);
                         return new ArrayList<String>();
                     }
                 })
@@ -276,7 +258,7 @@ public class ConfigService {
             dropdownCache.put(dropdownType, new ArrayList<>(values));
             return new ArrayList<>(values);
         } catch (Exception e) {
-            System.err.println("Error fetching dropdown values: " + e.getMessage());
+            LogManager.logSystemError("Error fetching dropdown values: ", e);
             return new ArrayList<>();
         }
     }
@@ -350,17 +332,23 @@ public class ConfigService {
     }
     
     /**
-     * Pre-load all dropdown categories and settings into cache (optional optimization)
+     * Pre-load dropdown categories into cache (optional optimization)
      */
-    public void warmupCache() {
+    public void warmupDropdownCache() {
         if (!cacheInitialized) {
-            // Preload all dropdown types from form_dropdown_values (stored as JSON)
             String[] types = {"examiner", "reviewer", "language", "degree", "field_of_study"};
             for (String type : types) {
                 getDropdownValues(type);
             }
             cacheInitialized = true;
         }
+    }
+
+    /**
+     * Pre-load all dropdown categories and settings into cache (optional optimization)
+     */
+    public void warmupCache() {
+        warmupDropdownCache();
         
         // Load settings cache
         if (!settingsCacheInitialized) {
@@ -432,8 +420,7 @@ public class ConfigService {
             if (transaction != null) {
                 transaction.rollback();
             }
-            System.err.println("Error clearing application settings: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Error clearing application settings: ", e);
         }
     }
     
@@ -487,8 +474,7 @@ public class ConfigService {
             }
             settingsCacheInitialized = true;
         } catch (Exception e) {
-            System.err.println("Error loading settings cache: " + e.getMessage());
-            e.printStackTrace();
+            LogManager.logSystemError("Error loading settings cache: ", e);
         }
     }
     
@@ -505,5 +491,19 @@ public class ConfigService {
      */
     public void reloadSettingsCache() {
         loadSettingsCache();
+    }
+
+    private Config findByKeyDirect(String category, String key) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Query<Config> query = session.createQuery(
+                "FROM Config WHERE category = :category AND key = :key", Config.class);
+            query.setParameter("category", category);
+            query.setParameter("key", key);
+            query.setReadOnly(true);
+            return query.uniqueResult();
+        } catch (Exception e) {
+            LogManager.logSystemError("Error finding config by key: ", e);
+            return null;
+        }
     }
 }

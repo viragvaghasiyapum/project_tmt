@@ -1,10 +1,11 @@
 package app.ui.controllers;
 
 import app.entities.AppUser;
+import app.config.LogManager;
 import app.services.UserService;
 import app.config.SessionManager;
 import app.utils.ValidationUtils;
-import app.ui.FontSizeManager;
+import app.utils.I18nManager;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -20,16 +21,17 @@ public class LoginController {
     
     @FXML private TextField usernameField;
     @FXML private PasswordField passwordField;
-    @FXML private CheckBox rememberMeCheckbox;
     @FXML private Label errorLabel;
     @FXML private Button loginButton;
     @FXML private StackPane loadingPane;
     
     private UserService userService;
+    private I18nManager i18n;
     
     @FXML
     public void initialize() {
         userService = new UserService();
+        i18n = I18nManager.getInstance();
         
         // Focus on username field when loaded
         Platform.runLater(() -> usernameField.requestFocus());
@@ -37,28 +39,12 @@ public class LoginController {
     
     @FXML
     private void handleLogin() {
-        // BYPASS: Auto-login with admin credentials for development
-        Platform.runLater(() -> {
-            // Create a default admin user for bypass
-            AppUser bypassUser = new AppUser();
-            bypassUser.setUsername("admin");
-            bypassUser.setRole("ADMIN");
-            
-            // Set session
-            SessionManager.getInstance().login(bypassUser);
-            
-            // Navigate to main application
-            openMainApplication();
-        });
-        return;
-        
-        /* ORIGINAL LOGIN CODE - COMMENTED OUT
         String username = ValidationUtils.sanitize(usernameField.getText());
         String password = passwordField.getText(); // Don't sanitize passwords
         
         // Validation
         if (username.isEmpty() || password.isEmpty()) {
-            showError("Please enter both username and password");
+            showError(i18n.getString("login.error.empty"));
             return;
         }
         
@@ -84,7 +70,7 @@ public class LoginController {
                         openMainApplication();
                     } else {
                         // Login failed
-                        showError("Invalid username or password");
+                        showError(i18n.getString("login.error.invalid"));
                         passwordField.clear();
                         passwordField.requestFocus();
                     }
@@ -92,69 +78,20 @@ public class LoginController {
             } catch (InterruptedException e) {
                 Platform.runLater(() -> {
                     showLoading(false);
-                    showError("An error occurred during login");
+                    showError(i18n.getString("login.error.general"));
                 });
             }
         }).start();
-        */
-    }
-    
-    @FXML
-    private void handleForgotPassword() {
-        // Show dialog to collect email
-        TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle("Forgot Password");
-        dialog.setHeaderText("Password Recovery");
-        dialog.setContentText("Enter your email address:");
-        FontSizeManager.getInstance().applyToDialog(dialog);
-        
-        dialog.showAndWait().ifPresent(email -> {
-            String sanitizedEmail = ValidationUtils.sanitizeEmail(email);
-            
-            if (sanitizedEmail.isEmpty()) {
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport("Forgot Password", "failed", "Please enter a valid email address.");
-                return;
-            }
-            
-            if (!ValidationUtils.isValidEmail(sanitizedEmail)) {
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport("Forgot Password", "failed", "Please enter a valid email address format.");
-                return;
-            }
-            
-            try {
-                // Attempt to reset password and send email
-                String newPassword = userService.resetPasswordAndSendEmail(sanitizedEmail);
-                
-                if (newPassword != null) {
-                    app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport("Forgot Password", "success", 
-                            "A new password has been generated and sent to your email address. Please check your email.");
-                }
-                
-            } catch (Exception e) {
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport("Forgot Password", "failed", "Password reset failed: " + e.getMessage());
-            }
-        });
     }
     
     @FXML
     private void handleRegister() {
         // Show registration dialog
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Information");
-        alert.setHeaderText("Information");
-        alert.setContentText("This feature is currently disabled.\n\nPlease contact your administrator to create a new account.");
+        alert.setTitle(i18n.getString("login.register.disabled.title"));
+        alert.setHeaderText(i18n.getString("login.register.disabled.title"));
+        alert.setContentText(i18n.getString("login.register.disabled.message"));
         alert.showAndWait();
-        
-        /*
-        // TODO: Implement full registration dialog with all fields
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Register");
-        // Add registration form fields
-        */
     }
     
     private void showError(String message) {
@@ -185,8 +122,9 @@ public class LoginController {
     
     private void openMainApplication() {
         try {
-            // Load main application window
+            // Load main application window with i18n support
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/ui/main.fxml"));
+            loader.setResources(i18n.getBundle());
             Parent root = loader.load();
             
             // Get the current stage
@@ -199,15 +137,15 @@ public class LoginController {
             scene.getStylesheets().add(getClass().getResource("/styles/main.css").toExternalForm());
             
             stage.setScene(scene);
-            stage.setTitle("TMT - Thesis Management Tool - " + SessionManager.getInstance().getCurrentUsername());
+            stage.setTitle(i18n.getString("main.title", SessionManager.getInstance().getCurrentUsername()));
             stage.setMinWidth(800);
             stage.setMinHeight(600);
             stage.setResizable(true);
             stage.centerOnScreen();
             
         } catch (IOException e) {
-            e.printStackTrace();
-            showError("An error occurred");
+            LogManager.logSystemError("Unexpected error", e);
+            showError(i18n.getString("login.error.general"));
         }
     }
 }

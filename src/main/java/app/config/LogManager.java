@@ -14,7 +14,9 @@ import java.util.logging.*;
  */
 public class LogManager {
     
-    private static final String LOG_DIR = "logs";
+    private static String getLogDir() {
+        return System.getProperty("app.home", ".") + java.io.File.separator + "logs";
+    }
     private static final String SYSTEM_LOG_FILE = "system_errors.log";
     private static final String EMAIL_LOG_FILE = "email_errors.log";
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -26,7 +28,7 @@ public class LogManager {
         try {
             initializeLoggers();
         } catch (IOException e) {
-            System.err.println("Failed to initialize loggers: " + e.getMessage());
+            Logger.getLogger(LogManager.class.getName()).log(Level.SEVERE, "Failed to initialize loggers", e);
         }
     }
     
@@ -34,17 +36,18 @@ public class LogManager {
      * Initialize system and email loggers with file handlers
      */
     private static void initializeLoggers() throws IOException {
+        String logDir = getLogDir();
         // Create logs directory if it doesn't exist
-        Path logDir = Paths.get(LOG_DIR);
-        if (!Files.exists(logDir)) {
-            Files.createDirectories(logDir);
+        Path logDirPath = Paths.get(logDir);
+        if (!Files.exists(logDirPath)) {
+            Files.createDirectories(logDirPath);
         }
         
         // Initialize System Logger
         systemLogger = Logger.getLogger("SystemLogger");
         systemLogger.setUseParentHandlers(false);
         
-        FileHandler systemHandler = new FileHandler(LOG_DIR + "/" + SYSTEM_LOG_FILE, true);
+        FileHandler systemHandler = new FileHandler(logDir + "/" + SYSTEM_LOG_FILE, true);
         systemHandler.setFormatter(new CustomFormatter());
         systemLogger.addHandler(systemHandler);
         
@@ -58,7 +61,7 @@ public class LogManager {
         emailLogger = Logger.getLogger("EmailLogger");
         emailLogger.setUseParentHandlers(false);
         
-        FileHandler emailHandler = new FileHandler(LOG_DIR + "/" + EMAIL_LOG_FILE, true);
+        FileHandler emailHandler = new FileHandler(logDir + "/" + EMAIL_LOG_FILE, true);
         emailHandler.setFormatter(new CustomFormatter());
         emailLogger.addHandler(emailHandler);
         
@@ -93,7 +96,7 @@ public class LogManager {
     /**
      * Log system error with exception
      */
-    public static void logSystemError(String message, Exception e) {
+    public static void logSystemError(String message, Throwable e) {
         systemLogger.severe(message + " - " + e.getClass().getSimpleName() + ": " + e.getMessage());
         if (e.getStackTrace().length > 0) {
             StringBuilder stackTrace = new StringBuilder();
@@ -128,7 +131,7 @@ public class LogManager {
     /**
      * Log email error with exception
      */
-    public static void logEmailError(String message, Exception e) {
+    public static void logEmailError(String message, Throwable e) {
         emailLogger.severe(message + " - " + e.getClass().getSimpleName() + ": " + e.getMessage());
         if (e.getStackTrace().length > 0) {
             StringBuilder stackTrace = new StringBuilder();
@@ -171,14 +174,14 @@ public class LogManager {
      * Clear system log file
      */
     public static void clearSystemLog() {
-        clearLogFile(LOG_DIR + "/" + SYSTEM_LOG_FILE);
+        clearLogFile(getLogDir() + "/" + SYSTEM_LOG_FILE);
     }
     
     /**
      * Clear email log file
      */
     public static void clearEmailLog() {
-        clearLogFile(LOG_DIR + "/" + EMAIL_LOG_FILE);
+        clearLogFile(getLogDir() + "/" + EMAIL_LOG_FILE);
     }
     
     /**
@@ -198,13 +201,10 @@ public class LogManager {
      * Get system log file path
      */
     public static String getSystemLogPath() {
-        return LOG_DIR + "/" + SYSTEM_LOG_FILE;
+        return getLogDir() + "/" + SYSTEM_LOG_FILE;
     }
     
-    /**
-     * Get email log file path
-     */
     public static String getEmailLogPath() {
-        return LOG_DIR + "/" + EMAIL_LOG_FILE;
+        return getLogDir() + "/" + EMAIL_LOG_FILE;
     }
 }
