@@ -3,6 +3,7 @@ package app.services;
 import app.entities.Thesis;
 import app.config.HibernateUtil;
 import app.config.LogManager;
+import app.utils.I18nManager;
 import app.utils.ThesisValidation;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -212,33 +213,47 @@ public class ThesisService {
         }
     }
     
-    public void save(Thesis thesis) {
+    public boolean saveWithResult(Thesis thesis) {
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
             session.merge(thesis);
             transaction.commit();
+            return true;
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
             }
             LogManager.logSystemError("Error saving thesis: ", e);
+            notifyPersistenceError("notification.thesis.save.failed", e);
+            return false;
         }
     }
 
-    public void saveSanitized(Thesis thesis) {
+    public void save(Thesis thesis) {
+        saveWithResult(thesis);
+    }
+
+    public boolean saveSanitizedWithResult(Thesis thesis) {
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             ThesisValidation.sanitizeThesis(thesis);
             transaction = session.beginTransaction();
             session.merge(thesis);
             transaction.commit();
+            return true;
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
             }
             LogManager.logSystemError("Error saving thesis: ", e);
+            notifyPersistenceError("notification.thesis.save.failed", e);
+            return false;
         }
+    }
+
+    public void saveSanitized(Thesis thesis) {
+        saveSanitizedWithResult(thesis);
     }
     
     public void delete(Thesis thesis) {
@@ -252,7 +267,17 @@ public class ThesisService {
                 transaction.rollback();
             }
             LogManager.logSystemError("Error deleting thesis: ", e);
+            notifyPersistenceError("notification.thesis.delete.failed", e);
         }
+    }
+
+    private void notifyPersistenceError(String messageKey, Exception e) {
+        I18nManager i18n = I18nManager.getInstance();
+        DesktopNotificationService.getInstance().notify(
+            i18n.getString("notification.thesis.title"),
+            "failed",
+            i18n.getString(messageKey, e.getMessage())
+        );
     }
     
     /**
@@ -959,9 +984,9 @@ public class ThesisService {
      * Bulk update registration email status for multiple thesis records
      * Optimized: Uses single UPDATE query instead of N entity updates
      */
-    public void bulkUpdateRegistrationEmailSent(List<Thesis> theses, boolean sent) {
+    public int bulkUpdateRegistrationEmailSent(List<Thesis> theses, boolean sent) {
         if (theses == null || theses.isEmpty()) {
-            return;
+            return 0;
         }
         
         // Extract IDs from thesis objects
@@ -971,7 +996,7 @@ public class ThesisService {
             .collect(java.util.stream.Collectors.toList());
         
         if (thesisIds.isEmpty()) {
-            return;
+            return 0;
         }
         
         Transaction transaction = null;
@@ -986,12 +1011,14 @@ public class ThesisService {
                 .executeUpdate();
             
             transaction.commit();
-            System.out.println("Bulk updated registration email status for " + updatedCount + " thesis records");
+            LogManager.logSystemInfo("Bulk updated registration email status for " + updatedCount + " thesis records");
+            return updatedCount;
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
             }
             LogManager.logSystemError("Error bulk updating registration email status: ", e);
+            return -1;
         }
     }
     
@@ -999,9 +1026,9 @@ public class ThesisService {
      * Bulk update submission email status for multiple thesis records
      * Optimized: Uses single UPDATE query instead of N entity updates
      */
-    public void bulkUpdateSubmissionEmailSent(List<Thesis> theses, boolean sent) {
+    public int bulkUpdateSubmissionEmailSent(List<Thesis> theses, boolean sent) {
         if (theses == null || theses.isEmpty()) {
-            return;
+            return 0;
         }
         
         // Extract IDs from thesis objects
@@ -1011,7 +1038,7 @@ public class ThesisService {
             .collect(java.util.stream.Collectors.toList());
         
         if (thesisIds.isEmpty()) {
-            return;
+            return 0;
         }
         
         Transaction transaction = null;
@@ -1026,12 +1053,14 @@ public class ThesisService {
                 .executeUpdate();
             
             transaction.commit();
-            System.out.println("Bulk updated submission email status for " + updatedCount + " thesis records");
+            LogManager.logSystemInfo("Bulk updated submission email status for " + updatedCount + " thesis records");
+            return updatedCount;
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
             }
             LogManager.logSystemError("Error bulk updating submission email status: ", e);
+            return -1;
         }
     }
     
@@ -1039,9 +1068,9 @@ public class ThesisService {
      * Bulk update deadline email status for multiple thesis records
      * Optimized: Uses single UPDATE query instead of N entity updates
      */
-    public void bulkUpdateDeadlineEmailSent(List<Thesis> theses, boolean sent) {
+    public int bulkUpdateDeadlineEmailSent(List<Thesis> theses, boolean sent) {
         if (theses == null || theses.isEmpty()) {
-            return;
+            return 0;
         }
         
         // Extract IDs from thesis objects
@@ -1051,7 +1080,7 @@ public class ThesisService {
             .collect(java.util.stream.Collectors.toList());
         
         if (thesisIds.isEmpty()) {
-            return;
+            return 0;
         }
         
         Transaction transaction = null;
@@ -1066,12 +1095,14 @@ public class ThesisService {
                 .executeUpdate();
             
             transaction.commit();
-            System.out.println("Bulk updated deadline email status for " + updatedCount + " thesis records");
+            LogManager.logSystemInfo("Bulk updated deadline email status for " + updatedCount + " thesis records");
+            return updatedCount;
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
             }
             LogManager.logSystemError("Error bulk updating deadline email status: ", e);
+            return -1;
         }
     }
     

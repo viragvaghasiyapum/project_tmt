@@ -605,7 +605,18 @@ public class MainController {
             }
             
             // Save to database
-            thesisService.saveSanitized(thesis);
+            boolean saved = thesisService.saveSanitizedWithResult(thesis);
+            if (!saved) {
+                app.services.DesktopNotificationService.getInstance()
+                    .notifyImportExport(
+                        i18n.getString("notification.qrscanner.title"),
+                        "failed",
+                        i18n.getString("main.scan.save.error.header") + "\n" +
+                            i18n.getString("main.scan.save.error.content", i18n.getString("main.scan.save.error.persistence"))
+                    );
+                statusLabel.setText(i18n.getString("main.scan.save.error.status"));
+                return;
+            }
             
             statusLabel.setText(i18n.getString("main.thesis.saved", thesis.getStudentId()));
             

@@ -85,7 +85,7 @@ public class DatabaseIndexManager {
                     "CREATE INDEX IF NOT EXISTS idx_student_field_of_study ON students(field_of_study)");
                 
                 tx.commit();
-                System.out.println("[OK] Database indexes created successfully");
+                LogManager.logSystemInfo("Database indexes created successfully");
                 
             } catch (Exception e) {
                 tx.rollback();
@@ -105,10 +105,10 @@ public class DatabaseIndexManager {
     private static void executeIndex(Session session, String indexName, String sql) {
         try {
             session.createNativeMutationQuery(sql).executeUpdate();
-            System.out.println("  [OK] " + indexName);
+            LogManager.logSystemInfo("Index ensured: " + indexName);
         } catch (Exception e) {
             // Index might already exist or SQL might not be supported
-            System.out.println("  [SKIP] " + indexName + " (skipped: " + e.getMessage() + ")");
+            LogManager.logSystemWarning("Index skipped: " + indexName + " (reason: " + e.getMessage() + ")");
         }
     }
     
@@ -116,7 +116,7 @@ public class DatabaseIndexManager {
      * Check if indexes exist and report status
      */
     public static void verifyIndexes() {
-        System.out.println("\nVerifying database indexes...");
+        LogManager.logSystemInfo("Verifying database indexes...");
         
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             String sql = "SELECT TABLE_NAME, INDEX_NAME FROM INFORMATION_SCHEMA.INDEXES " +
@@ -125,12 +125,12 @@ public class DatabaseIndexManager {
             
             var results = session.createNativeQuery(sql, Object[].class).getResultList();
             
-            System.out.println("\nExisting indexes:");
+            LogManager.logSystemInfo("Existing indexes:");
             for (Object[] row : results) {
-                System.out.println("  " + row[0] + "." + row[1]);
+                LogManager.logSystemInfo("  " + row[0] + "." + row[1]);
             }
             
-            System.out.println("\nTotal indexes: " + results.size());
+            LogManager.logSystemInfo("Total indexes: " + results.size());
             
         } catch (Exception e) {
             LogManager.logSystemError("Error verifying indexes: ", e);
@@ -141,7 +141,7 @@ public class DatabaseIndexManager {
      * Analyze table statistics for query optimizer
      */
     public static void analyzeStatistics() {
-        System.out.println("\nAnalyzing table statistics...");
+        LogManager.logSystemInfo("Analyzing table statistics...");
         
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Transaction tx = session.beginTransaction();
@@ -151,7 +151,7 @@ public class DatabaseIndexManager {
                 session.createNativeMutationQuery("ANALYZE TABLE students").executeUpdate();
                 
                 tx.commit();
-                System.out.println("[OK] Statistics updated");
+                LogManager.logSystemInfo("Statistics updated");
                 
             } catch (Exception e) {
                 tx.rollback();

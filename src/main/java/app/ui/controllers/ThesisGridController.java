@@ -3401,18 +3401,33 @@ public class ThesisGridController {
         confirmAlert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
                 // Update certificate status
+                int successCount = 0;
                 for (Thesis thesis : selectedItems) {
+                    Boolean previousIssued = thesis.getCertificateIssued();
                     thesis.setCertificateIssued(issued);
-                    thesisService.save(thesis);
+                    if (thesisService.saveWithResult(thesis)) {
+                        successCount++;
+                    } else {
+                        thesis.setCertificateIssued(previousIssued);
+                    }
                 }
                 
                 // Refresh table view
                 tableView.refresh();
-                
-                // Show success notification
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(i18n.getString("thesisgrid.bulk.certificate.updated"), "success", 
-                        i18n.getString("thesisgrid.bulk.certificate.updated.message", selectedItems.size(), action));
+
+                if (successCount == selectedItems.size()) {
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport(i18n.getString("thesisgrid.bulk.certificate.updated"), "success",
+                            i18n.getString("thesisgrid.bulk.certificate.updated.message", successCount, action));
+                } else if (successCount > 0) {
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport(i18n.getString("thesisgrid.bulk.certificate.updated"), "warning",
+                            i18n.getString("thesisgrid.bulk.certificate.partial", successCount, selectedItems.size()));
+                } else {
+                    app.services.DesktopNotificationService.getInstance()
+                        .notifyImportExport(i18n.getString("thesisgrid.bulk.certificate.updated"), "failed",
+                            i18n.getString("thesisgrid.bulk.certificate.failed"));
+                }
             }
         });
     }
@@ -3443,31 +3458,53 @@ public class ThesisGridController {
         confirmAlert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
                 // Update email status based on type
+                int updatedCount;
                 switch (emailType) {
                     case "registration":
-                        thesisService.bulkUpdateRegistrationEmailSent(selectedItems, sent);
-                        // Update local objects
-                        selectedItems.forEach(thesis -> thesis.setRegistrationEmailSent(sent));
+                        updatedCount = thesisService.bulkUpdateRegistrationEmailSent(selectedItems, sent);
                         break;
                     case "submission":
-                        thesisService.bulkUpdateSubmissionEmailSent(selectedItems, sent);
-                        // Update local objects
-                        selectedItems.forEach(thesis -> thesis.setSubmissionEmailSent(sent));
+                        updatedCount = thesisService.bulkUpdateSubmissionEmailSent(selectedItems, sent);
                         break;
                     case "deadline":
-                        thesisService.bulkUpdateDeadlineEmailSent(selectedItems, sent);
-                        // Update local objects
-                        selectedItems.forEach(thesis -> thesis.setDeadlineEmailSent(sent));
+                        updatedCount = thesisService.bulkUpdateDeadlineEmailSent(selectedItems, sent);
                         break;
+                    default:
+                        LogManager.logSystemWarning("Unknown bulk email type: " + emailType);
+                        app.services.DesktopNotificationService.getInstance()
+                            .notify(i18n.getString("thesisgrid.bulk.complete"), "failed",
+                                i18n.getString("thesisgrid.bulk.complete.failed", emailTypeName));
+                        return;
                 }
-                
-                // Refresh table view
-                tableView.refresh();
-                
-                // Show success notification
-                app.services.DesktopNotificationService.getInstance()
-                    .notify(i18n.getString("thesisgrid.bulk.complete"), "success", 
-                        i18n.getString("thesisgrid.bulk.complete.message", selectedItems.size(), emailTypeName, action));
+
+                if (updatedCount >= 0) {
+                    // Update local objects only after successful DB operation
+                    switch (emailType) {
+                        case "registration":
+                            selectedItems.forEach(thesis -> thesis.setRegistrationEmailSent(sent));
+                            break;
+                        case "submission":
+                            selectedItems.forEach(thesis -> thesis.setSubmissionEmailSent(sent));
+                            break;
+                        case "deadline":
+                            selectedItems.forEach(thesis -> thesis.setDeadlineEmailSent(sent));
+                            break;
+                        default:
+                            break;
+                    }
+
+                    // Refresh table view
+                    tableView.refresh();
+
+                    // Show success notification
+                    app.services.DesktopNotificationService.getInstance()
+                        .notify(i18n.getString("thesisgrid.bulk.complete"), "success",
+                            i18n.getString("thesisgrid.bulk.complete.message", updatedCount, emailTypeName, action));
+                } else {
+                    app.services.DesktopNotificationService.getInstance()
+                        .notify(i18n.getString("thesisgrid.bulk.complete"), "failed",
+                            i18n.getString("thesisgrid.bulk.complete.failed", emailTypeName));
+                }
             }
         });
     }
