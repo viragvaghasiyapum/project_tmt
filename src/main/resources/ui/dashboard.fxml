@@ -18,20 +18,16 @@
       <VBox.margin>
          <Insets bottom="10.0" />
       </VBox.margin>
-      <Label styleClass="content-title" text="Dashboard">
-         <font>
-            <Font name="System Bold" size="24.0" />
-         </font>
-      </Label>
+      <Label styleClass="content-title" text="%dashboard.title" />
       <Region HBox.hgrow="ALWAYS" />
       <Button mnemonicParsing="false" onAction="#refreshDashboard" 
-              styleClass="header-btn-secondary" text=" Refresh">
+            styleClass="header-btn-secondary" text="%common.refresh">
          <graphic>
             <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
                <Image url="@/icons/refresh.png" />
             </ImageView>
          </graphic>
-         <tooltip><Tooltip text="Refresh dashboard data" /></tooltip>
+         <tooltip><Tooltip text="%dashboard.refresh.tooltip" /></tooltip>
       </Button>
    </HBox>
    
@@ -52,8 +48,9 @@
          <!-- LEFT COLUMN - ROW 1: Three Status Columns -->
          <HBox spacing="20.0" VBox.vgrow="NEVER" minHeight="180">
             <!-- Completed Tile -->
-            <VBox styleClass="dashboard-tile, tile-completed" spacing="16.0" HBox.hgrow="ALWAYS" 
-                  minWidth="100" maxWidth="Infinity" minHeight="180">
+            <VBox fx:id="completedTile" styleClass="dashboard-tile, tile-completed, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS" 
+                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  onMouseClicked="#onCompletedTileClick">
                <padding>
                   <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
                </padding>
@@ -61,15 +58,16 @@
                   <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
                      <Image url="@/icons/completed.png" />
                   </ImageView>
-                  <Label styleClass="tile-title" text="Completed" />
+                  <Label styleClass="tile-title" text="%dashboard.tile.completed" />
                </HBox>
                <Label fx:id="completedCount" styleClass="tile-number" text="1" />
-               <Label styleClass="tile-subtitle" text="Theses Completed" />
+               <Label styleClass="tile-subtitle" text="%dashboard.tile.completed.subtitle" />
             </VBox>
             
             <!-- In Progress Tile -->
-            <VBox styleClass="dashboard-tile, tile-in-progress" spacing="16.0" HBox.hgrow="ALWAYS" 
-                  minWidth="100" maxWidth="Infinity" minHeight="180">
+            <VBox fx:id="inProgressTile" styleClass="dashboard-tile, tile-in-progress, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS" 
+                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  onMouseClicked="#onInProgressTileClick">
                <padding>
                   <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
                </padding>
@@ -77,15 +75,16 @@
                   <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
                      <Image url="@/icons/in-progress.png" />
                   </ImageView>
-                  <Label styleClass="tile-title" text="In Progress" />
+                  <Label styleClass="tile-title" text="%dashboard.tile.inprogress" />
                </HBox>
                <Label fx:id="inProgressCount" styleClass="tile-number" text="2" />
-               <Label styleClass="tile-subtitle" text="Theses in Progress" />
+               <Label styleClass="tile-subtitle" text="%dashboard.tile.inprogress.subtitle" />
             </VBox>
             
             <!-- In Review Tile -->
-            <VBox styleClass="dashboard-tile, tile-in-review" spacing="16.0" HBox.hgrow="ALWAYS" 
-                  minWidth="100" maxWidth="Infinity" minHeight="180">
+            <VBox fx:id="inReviewTile" styleClass="dashboard-tile, tile-in-review, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS" 
+                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  onMouseClicked="#onInReviewTileClick">
                <padding>
                   <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
                </padding>
@@ -93,14 +92,14 @@
                   <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
                      <Image url="@/icons/in-review.png" />
                   </ImageView>
-                  <Label styleClass="tile-title" text="In Review" />
+                  <Label styleClass="tile-title" text="%dashboard.tile.inreview" />
                </HBox>
                <Label fx:id="inReviewCount" styleClass="tile-number" text="3" />
-               <Label styleClass="tile-subtitle" text="Theses in Review" />
+               <Label styleClass="tile-subtitle" text="%dashboard.tile.inreview.subtitle" />
             </VBox>
          </HBox>
          
-         <!-- LEFT COLUMN - ROW 2: Email Scheduler -->
+         <!-- LEFT COLUMN - ROW 2: Email Status -->
          <VBox styleClass="dashboard-tile, tile-scheduler" spacing="18.0" VBox.vgrow="NEVER" 
                minHeight="0" maxHeight="Infinity">
             <padding>
@@ -110,50 +109,58 @@
                <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
                   <Image url="@/icons/scheduler.png" />
                </ImageView>
-               <Label styleClass="tile-title" text="Email Scheduler" />
+               <Label styleClass="tile-title" text="%dashboard.tile.pendingemails" />
             </HBox>
             
             <HBox spacing="16.0" alignment="CENTER_LEFT" minHeight="0">
-               <!-- Next Execution Card -->
+               <!-- View Records Card -->
                <VBox styleClass="scheduler-card" spacing="6.0" HBox.hgrow="ALWAYS" 
-                     minWidth="100" maxWidth="Infinity">
+                     minWidth="100" maxWidth="400" alignment="CENTER_LEFT"
+                     onMouseClicked="#onViewAnyPendingClick">
                   <padding>
-                     <Insets bottom="14.0" left="14.0" right="14.0" top="14.0" />
+                     <Insets bottom="14.0" left="30.0" right="14.0" top="14.0" />
                   </padding>
-                  <Label text="Next Execution" styleClass="scheduler-card-label" />
-                  <Label fx:id="nextExecutionLabel" styleClass="scheduler-time" text="Not scheduled" wrapText="true" />
+                  <HBox alignment="CENTER_LEFT" spacing="10.0">
+                     <Label text="%dashboard.email.view" styleClass="view-records-label" />
+                     <ImageView fitHeight="26" fitWidth="26" preserveRatio="true" styleClass="view-records-arrow" translateY="1.0">
+                        <Image url="@/icons/chevron-right.png" />
+                     </ImageView>
+                  </HBox>
                </VBox>
                
                <!-- Pending Emails Section -->
                <HBox spacing="10.0" alignment="CENTER" HBox.hgrow="ALWAYS" minWidth="0">
                   <!-- Registration Card -->
-                  <VBox styleClass="email-count-card, email-card-registration" spacing="6.0" 
-                        alignment="CENTER" HBox.hgrow="ALWAYS" minWidth="60" maxWidth="Infinity">
+                  <VBox styleClass="email-count-card, email-card-registration, clickable-tile" spacing="6.0" 
+                        alignment="CENTER" HBox.hgrow="ALWAYS" minWidth="60" maxWidth="Infinity"
+                        onMouseClicked="#onRegistrationEmailClick">
                      <padding>
                         <Insets bottom="14.0" left="10.0" right="10.0" top="14.0" />
                      </padding>
-                     <Label fx:id="pendingRegistrationCount" styleClass="email-count-number" text="1" />
-                     <Label text="Registration" styleClass="email-count-label" wrapText="true" textAlignment="CENTER" />
+                     <Label fx:id="pendingRegistrationCount" styleClass="email-count-number" text="0" />
+                     <Label text="%dashboard.email.registration" styleClass="email-count-label" wrapText="true" textAlignment="CENTER" />
                   </VBox>
                   
                   <!-- Submission Card -->
-                  <VBox styleClass="email-count-card, email-card-submission" spacing="6.0" 
-                        alignment="CENTER" HBox.hgrow="ALWAYS" minWidth="60" maxWidth="Infinity">
+                  <VBox styleClass="email-count-card, email-card-submission, clickable-tile" spacing="6.0" 
+                        alignment="CENTER" HBox.hgrow="ALWAYS" minWidth="60" maxWidth="Infinity"
+                        onMouseClicked="#onSubmissionEmailClick">
                      <padding>
                         <Insets bottom="14.0" left="10.0" right="10.0" top="14.0" />
                      </padding>
-                     <Label fx:id="pendingSubmissionCount" styleClass="email-count-number" text="2" />
-                     <Label text="Submission" styleClass="email-count-label" wrapText="true" textAlignment="CENTER" />
+                     <Label fx:id="pendingSubmissionCount" styleClass="email-count-number" text="0" />
+                     <Label text="%dashboard.email.submission" styleClass="email-count-label" wrapText="true" textAlignment="CENTER" />
                   </VBox>
                   
                   <!-- Deadline Card -->
-                  <VBox styleClass="email-count-card, email-card-deadline" spacing="6.0" 
-                        alignment="CENTER" HBox.hgrow="ALWAYS" minWidth="60" maxWidth="Infinity">
+                  <VBox styleClass="email-count-card, email-card-deadline, clickable-tile" spacing="6.0" 
+                        alignment="CENTER" HBox.hgrow="ALWAYS" minWidth="60" maxWidth="Infinity"
+                        onMouseClicked="#onDeadlineEmailClick">
                      <padding>
                         <Insets bottom="14.0" left="10.0" right="10.0" top="14.0" />
                      </padding>
-                     <Label fx:id="pendingDeadlineCount" styleClass="email-count-number" text="3" />
-                     <Label text="Deadline" styleClass="email-count-label" wrapText="true" textAlignment="CENTER" />
+                     <Label fx:id="pendingDeadlineCount" styleClass="email-count-number" text="0" />
+                     <Label text="%dashboard.email.deadline" styleClass="email-count-label" wrapText="true" textAlignment="CENTER" />
                   </VBox>
                </HBox>
             </HBox>
@@ -169,7 +176,7 @@
                <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
                   <Image url="@/icons/export-selected.png" />
                </ImageView>
-               <Label styleClass="tile-title" text="Quick Export" />
+               <Label styleClass="tile-title" text="%dashboard.tile.quickexport" />
             </HBox>
             
             <HBox spacing="12.0" alignment="CENTER" VBox.vgrow="ALWAYS" minHeight="0">
@@ -181,7 +188,7 @@
                         <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
                            <Image url="@/icons/calendar-today.png" />
                         </ImageView>
-                        <Label text="Today" styleClass="export-btn-title" />
+                        <Label text="%dashboard.export.today" styleClass="export-btn-title" />
                      </VBox>
                   </graphic>
                </Button>
@@ -194,7 +201,7 @@
                         <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
                            <Image url="@/icons/calendar-week.png" />
                         </ImageView>
-                        <Label text="This Week" styleClass="export-btn-title" />
+                        <Label text="%dashboard.export.week" styleClass="export-btn-title" />
                      </VBox>
                   </graphic>
                </Button>
@@ -207,7 +214,7 @@
                         <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
                            <Image url="@/icons/calendar-month.png" />
                         </ImageView>
-                        <Label text="This Month" styleClass="export-btn-title" />
+                        <Label text="%dashboard.export.month" styleClass="export-btn-title" />
                      </VBox>
                   </graphic>
                </Button>
@@ -223,8 +230,9 @@
          </HBox.margin>
          
          <!-- RIGHT COLUMN - ROW 1: Approaching Deadlines -->
-         <VBox styleClass="dashboard-tile, tile-deadline" spacing="12.0" VBox.vgrow="ALWAYS" 
-               minHeight="280" maxHeight="Infinity">
+         <VBox fx:id="deadlineTile" styleClass="dashboard-tile, tile-deadline, clickable-tile" spacing="12.0" VBox.vgrow="ALWAYS" 
+               minHeight="280" maxHeight="Infinity"
+               onMouseClicked="#onDeadlineTileClick">
             <padding>
                <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
             </padding>
@@ -232,9 +240,11 @@
                <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
                   <Image url="@/icons/deadline.png" />
                </ImageView>
-               <Label styleClass="tile-title" text="Deadline" />
+               <Label styleClass="tile-title" text="%dashboard.deadline.title" />
                <Region HBox.hgrow="ALWAYS" />
-               <Label fx:id="deadlineArrowIcon" text="↗" styleClass="tile-arrow-icon" />
+               <ImageView fx:id="deadlineArrowIcon" fitHeight="34" fitWidth="34" preserveRatio="true" styleClass="tile-arrow-icon">
+                  <Image url="@/icons/arrow-top-right-thin-circle-outline.png" />
+               </ImageView>
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
@@ -248,8 +258,9 @@
          </VBox>
          
          <!-- RIGHT COLUMN - ROW 2: Overdue Theses -->
-         <VBox styleClass="dashboard-tile, tile-overdue" spacing="12.0" VBox.vgrow="ALWAYS" 
-               minHeight="280" maxHeight="Infinity">
+         <VBox fx:id="overdueTile" styleClass="dashboard-tile, tile-overdue, clickable-tile" spacing="12.0" VBox.vgrow="ALWAYS" 
+               minHeight="280" maxHeight="Infinity"
+               onMouseClicked="#onOverdueTileClick">
             <padding>
                <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
             </padding>
@@ -257,9 +268,11 @@
                <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
                   <Image url="@/icons/overdue.png" />
                </ImageView>
-               <Label styleClass="tile-title" text="Overdue" />
+               <Label styleClass="tile-title" text="%dashboard.overdue.title" />
                <Region HBox.hgrow="ALWAYS" />
-               <Label fx:id="overdueArrowIcon" text="↗" styleClass="tile-arrow-icon" />
+               <ImageView fx:id="overdueArrowIcon" fitHeight="34" fitWidth="34" preserveRatio="true" styleClass="tile-arrow-icon">
+                  <Image url="@/icons/arrow-top-right-thin-circle-outline.png" />
+               </ImageView>
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
