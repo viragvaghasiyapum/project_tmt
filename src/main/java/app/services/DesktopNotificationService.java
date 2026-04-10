@@ -5,6 +5,7 @@ import app.utils.I18nManager;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
+import java.awt.RenderingHints;
 import java.awt.SystemTray;
 import java.awt.TrayIcon;
 import java.awt.image.BufferedImage;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
 
@@ -31,13 +33,14 @@ import org.controlsfx.control.Notifications;
 public class DesktopNotificationService {
 
     private static final String APP_NAME = "TMT";
-    private static final String APP_ICON_PNG_RESOURCE = "/icons/philipps-blue.png";
+    private static final String APP_ICON_PNG_RESOURCE = "/icons/philipps-blue-installer.png";
     private static final String APP_ICON_ICO_RESOURCE = "/icons/philipps-blue.ico";
     private static final ExecutorService NOTIFICATION_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "tmt-notification-dispatcher");
         thread.setDaemon(true);
         return thread;
     });
+    private static final int COMMAND_TIMEOUT_MS = 5000;
     
     private static DesktopNotificationService instance;
     private ConfigService configService;
@@ -257,7 +260,16 @@ public class DesktopNotificationService {
         }
 
         if (osName.contains("win")) {
-            return tryWindowsNotification(title, message, level);
+            // Use WinRT toast API for native Windows notifications with app attribution.
+            if (tryWindowsToastNotification(title, message, level)) {
+                return true;
+            }
+
+            // Legacy balloon fallback can be enabled for troubleshooting only.
+            if (Boolean.getBoolean("tmt.notifications.windows.legacyBalloon")) {
+                return tryWindowsNotification(title, message, level);
+            }
+            return false;
         }
 
         return false;
@@ -313,10 +325,21 @@ public class DesktopNotificationService {
 
     private boolean tryMacNotification(String title, String message, NotificationLevel level) {
         String soundName = toMacSoundName(level);
-        String script = "display notification \"" + escapeForAppleScript(message)
-            + "\" with title \"" + escapeForAppleScript(title) + "\""
-            + " sound name \"" + escapeForAppleScript(soundName) + "\"";
-        return runCommand(List.of("osascript", "-e", script));
+        String subtitle = title;
+
+        String script;
+        if (subtitle == null || subtitle.isBlank() || subtitle.equalsIgnoreCase(APP_NAME)) {
+            script = "display notification \"" + escapeForAppleScript(message)
+                + "\" with title \"" + escapeForAppleScript(APP_NAME) + "\""
+                + " sound name \"" + escapeForAppleScript(soundName) + "\"";
+        } else {
+            script = "display notification \"" + escapeForAppleScript(message)
+                + "\" with title \"" + escapeForAppleScript(APP_NAME) + "\""
+                + " subtitle \"" + escapeForAppleScript(subtitle) + "\""
+                + " sound name \"" + escapeForAppleScript(soundName) + "\"";
+        }
+
+        return runCommandAndWait(List.of("osascript", "-e", script), COMMAND_TIMEOUT_MS);
     }
 
     private String toMacSoundName(NotificationLevel level) {
@@ -335,6 +358,96 @@ public class DesktopNotificationService {
 
     private String escapeForAppleScript(String value) {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private boolean tryWindowsToastNotification(String title, String message, NotificationLevel level) {
+        String appId = getWindowsAppId();
+        String iconUri = getWindowsIconUri();
+        String toastSound = toWindowsToastSound(level);
+        String xml = buildWindowsToastXml(title, message, toastSound, iconUri);
+
+        String script = "$ErrorActionPreference='Stop'; "
+            + "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; "
+            + "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null; "
+            + "$xml = @'" + xml + "'@; "
+            + "$doc = New-Object Windows.Data.Xml.Dom.XmlDocument; "
+            + "$doc.LoadXml($xml); "
+            + "$toast = [Windows.UI.Notifications.ToastNotification]::new($doc); "
+            + "$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('"
+            + escapeForPowerShell(appId) + "'); "
+            + "$notifier.Show($toast);";
+
+        List<String> command = new ArrayList<>();
+        command.add("powershell");
+        command.add("-NoProfile");
+        command.add("-ExecutionPolicy");
+        command.add("Bypass");
+        command.add("-Command");
+        command.add(script);
+        return runCommandAndWait(command, COMMAND_TIMEOUT_MS);
+    }
+
+    private String getWindowsAppId() {
+        String customAppId = System.getProperty("tmt.windows.aumid", "").trim();
+        if (!customAppId.isEmpty()) {
+            return customAppId;
+        }
+        return APP_NAME;
+    }
+
+    private String getWindowsIconUri() {
+        String iconPath = getWindowsIconPath();
+        if (iconPath == null || iconPath.isBlank()) {
+            return null;
+        }
+
+        try {
+            return Path.of(iconPath).toUri().toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String buildWindowsToastXml(String title, String message, String sound, String iconUri) {
+        String safeTitle = escapeForXml(sanitize(title, APP_NAME));
+        String safeMessage = escapeForXml(sanitize(message, ""));
+        String safeSound = escapeForXml(sound);
+
+        StringBuilder xmlBuilder = new StringBuilder();
+        xmlBuilder.append("<toast><visual><binding template='ToastGeneric'>");
+        xmlBuilder.append("<text>").append(safeTitle).append("</text>");
+        xmlBuilder.append("<text>").append(safeMessage).append("</text>");
+        if (iconUri != null && !iconUri.isBlank()) {
+            xmlBuilder.append("<image placement='appLogoOverride' src='")
+                .append(escapeForXml(iconUri))
+                .append("' hint-crop='circle'/>");
+        }
+        xmlBuilder.append("</binding></visual>");
+        xmlBuilder.append("<audio src='").append(safeSound).append("'/>");
+        xmlBuilder.append("</toast>");
+        return xmlBuilder.toString();
+    }
+
+    private String toWindowsToastSound(NotificationLevel level) {
+        switch (level) {
+            case ERROR:
+                return "ms-winsoundevent:Notification.Looping.Alarm2";
+            case WARNING:
+                return "ms-winsoundevent:Notification.Looping.Call2";
+            case SUCCESS:
+            case INFO:
+            default:
+                return "ms-winsoundevent:Notification.Default";
+        }
+    }
+
+    private String escapeForXml(String value) {
+        return value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;");
     }
 
     private boolean tryWindowsNotification(String title, String message, NotificationLevel level) {
@@ -412,6 +525,24 @@ public class DesktopNotificationService {
         }
     }
 
+    private boolean runCommandAndWait(List<String> command, int timeoutMs) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).start();
+            boolean finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                return false;
+            }
+            return process.exitValue() == 0;
+        } catch (Exception e) {
+            if (process != null) {
+                process.destroyForcibly();
+            }
+            return false;
+        }
+    }
+
     private boolean trySystemTrayNotification(String title, String message, NotificationLevel level) {
         try {
             if (GraphicsEnvironment.isHeadless() || !SystemTray.isSupported()) {
@@ -465,7 +596,20 @@ public class DesktopNotificationService {
                 return null;
             }
 
-            return sourceImage.getScaledInstance(16, 16, Image.SCALE_SMOOTH);
+            int targetSize = 16;
+            if (SystemTray.isSupported()) {
+                targetSize = Math.max(16, SystemTray.getSystemTray().getTrayIconSize().width);
+            }
+
+            BufferedImage scaledImage = new BufferedImage(targetSize, targetSize, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = scaledImage.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            graphics.drawImage(sourceImage, 0, 0, targetSize, targetSize, null);
+            graphics.dispose();
+
+            return scaledImage;
         } catch (Exception e) {
             return null;
         }

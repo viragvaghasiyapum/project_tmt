@@ -192,6 +192,10 @@ jobs:
             --java-options "--add-opens java.base/java.time=ALL-UNNAMED" `
             --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" `
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" `
+            --java-options "-Dprism.lcdtext=true" `
+            --java-options "-Dprism.allowhidpi=true" `
+            --java-options "-Dglass.win.minHiDPI=1.0" `
+            --java-options "-Dtmt.windows.aumid=UniMarburg.TMT" `
             --icon "src\main\resources\icons\philipps-blue.ico" `
             --win-dir-chooser `
             --win-menu `
@@ -267,6 +271,7 @@ jobs:
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" \
             --icon src/main/resources/icons/philipps-blue.icns \
             --mac-package-name TMT \
+            --mac-package-identifier de.unimarburg.tmt \
             --dest dist
 
       - name: Upload .dmg artifact

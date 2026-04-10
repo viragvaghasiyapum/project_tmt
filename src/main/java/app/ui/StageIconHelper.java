@@ -5,12 +5,16 @@ import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class StageIconHelper {
 
-    private static final String APP_ICON_RESOURCE = "/icons/philipps-blue.png";
-    private static Image appIcon;
+    private static final String APP_ICON_RESOURCE = "/icons/philipps-blue-installer.png";
+    private static final double[] ICON_SIZES = {16, 20, 24, 32, 40, 48, 64, 96, 128, 256};
+    private static List<Image> appIcons;
 
     private StageIconHelper() {
     }
@@ -26,9 +30,9 @@ public final class StageIconHelper {
             return;
         }
 
-        Image icon = getAppIcon();
-        if (icon != null) {
-            stage.getIcons().add(icon);
+        List<Image> icons = getAppIcons();
+        if (!icons.isEmpty()) {
+            stage.getIcons().addAll(icons);
         }
     }
 
@@ -48,18 +52,25 @@ public final class StageIconHelper {
         }
     }
 
-    private static Image getAppIcon() {
-        if (appIcon != null) {
-            return appIcon;
+    private static List<Image> getAppIcons() {
+        if (appIcons != null) {
+            return appIcons;
         }
+
+        List<Image> loadedIcons = new ArrayList<>();
 
         try (InputStream is = StageIconHelper.class.getResourceAsStream(APP_ICON_RESOURCE)) {
             if (is != null) {
-                appIcon = new Image(is);
+                byte[] iconBytes = is.readAllBytes();
+                for (double size : ICON_SIZES) {
+                    loadedIcons.add(new Image(new ByteArrayInputStream(iconBytes), size, size, true, true));
+                }
+                loadedIcons.add(new Image(new ByteArrayInputStream(iconBytes)));
             }
         } catch (Exception ignored) {
         }
 
-        return appIcon;
+        appIcons = loadedIcons;
+        return appIcons;
     }
 }

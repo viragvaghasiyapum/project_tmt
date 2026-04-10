@@ -156,6 +156,7 @@ jpackage \
     --add-modules "javafx.controls,javafx.fxml,javafx.base,javafx.graphics,javafx.media,javafx.web,jdk.unsupported,java.sql,java.naming,java.management,java.desktop,java.net.http,java.xml,jdk.localedata,jdk.charsets,jdk.crypto.ec,jdk.zipfs" \
     "${JAVA_OPTS_ARGS[@]}" \
     --icon "$ICON" \
+    --mac-package-identifier "de.unimarburg.tmt" \
     --dest "$DIST_DIR"
 
 echo ""
