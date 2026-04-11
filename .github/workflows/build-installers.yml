@@ -177,7 +177,7 @@ jobs:
             --type exe `
             --name TMT `
             --app-version 1.0 `
-            --description "Thesis Management Tool - Universitaet Marburg" `
+            --description "TMT" `
             --vendor "Uni Marburg" `
             --input "build-tools\jpackage-input" `
             --main-jar app.jar `
@@ -192,9 +192,7 @@ jobs:
             --java-options "--add-opens java.base/java.time=ALL-UNNAMED" `
             --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" `
             --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" `
-            --java-options "-Dprism.lcdtext=true" `
-            --java-options "-Dprism.allowhidpi=true" `
-            --java-options "-Dglass.win.minHiDPI=1.0" `
+            --java-options "-Dprism.lcdtext=false" `
             --java-options "-Dtmt.windows.aumid=UniMarburg.TMT" `
             --icon "src\main\resources\icons\philipps-blue.ico" `
             --win-dir-chooser `

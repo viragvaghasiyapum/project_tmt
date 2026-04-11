@@ -143,6 +143,8 @@ public class Main extends Application {
     }
 
     public static void main(String[] args) {
+        configureWindowsTextRendering();
+
         // Establish a user-writable data directory before any class that writes files is loaded
         String appHome = Paths.get(System.getProperty("user.home"), ".tmt").toString();
         System.setProperty("app.home", appHome);
@@ -153,6 +155,18 @@ public class Main extends Application {
             LogManager.logSystemWarning("Could not create app directories: " + e.getMessage());
         }
         launch(args);
+    }
+
+    private static void configureWindowsTextRendering() {
+        String osName = System.getProperty("os.name", "").toLowerCase();
+        if (!osName.contains("win")) {
+            return;
+        }
+
+        // Prevent subpixel LCD antialiasing artifacts on some Windows HiDPI setups.
+        if (System.getProperty("prism.lcdtext") == null) {
+            System.setProperty("prism.lcdtext", "false");
+        }
     }
 
     private void registerGlobalStageIconPropagation() {

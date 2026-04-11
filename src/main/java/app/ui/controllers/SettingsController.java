@@ -83,10 +83,8 @@ public class SettingsController {
         );
         ui_font_size.getItems().setAll(
             "OFF",
-            "SMALL",
             "MEDIUM",
-            "LARGE",
-            "XLARGE"
+            "LARGE"
         );
         backup_frequency.getItems().setAll(
             "DAILY",
@@ -101,7 +99,7 @@ public class SettingsController {
         language.setValue((storedLanguage == null || storedLanguage.isBlank()) ? "DE" : storedLanguage.trim());
 
         String storedFontSize = configService.getValue("general", "ui_font_size", "OFF");
-        ui_font_size.setValue((storedFontSize == null || storedFontSize.isBlank()) ? "OFF" : storedFontSize.trim());
+        ui_font_size.setValue(normalizeFontSizeOption(storedFontSize));
 
         notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
         notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));
@@ -205,9 +203,7 @@ public class SettingsController {
                 ? "DE"
                 : selectedLanguage.trim();
             String selectedFontSize = ui_font_size.getValue();
-            String fontSizeCode = (selectedFontSize == null || selectedFontSize.trim().isEmpty())
-                ? "OFF"
-                : selectedFontSize.trim();
+            String fontSizeCode = normalizeFontSizeOption(selectedFontSize);
             String selectedBackupFrequency = backup_frequency.getValue();
             String backupFrequencyCode = (selectedBackupFrequency == null || selectedBackupFrequency.trim().isEmpty())
                 ? "DAILY"
@@ -264,6 +260,30 @@ public class SettingsController {
             app.services.DesktopNotificationService.getInstance()
                 .notifyImportExport(i18n.getString("settings.title"), "failed", 
                     i18n.getString("notification.settings.failed", e.getMessage()));
+        }
+    }
+
+    private String normalizeFontSizeOption(String value) {
+        if (value == null || value.isBlank()) {
+            return "OFF";
+        }
+
+        String upper = value.trim().toUpperCase();
+        switch (upper) {
+            case "OFF":
+            case "AUS":
+                return "OFF";
+            case "MEDIUM":
+                return "MEDIUM";
+            case "LARGE":
+                return "LARGE";
+            // Legacy values are mapped to the nearest currently supported option.
+            case "SMALL":
+                return "MEDIUM";
+            case "XLARGE":
+                return "LARGE";
+            default:
+                return "OFF";
         }
     }
 

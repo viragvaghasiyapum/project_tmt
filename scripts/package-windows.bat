@@ -85,7 +85,7 @@ jpackage ^
     --type exe ^
     --name "%APP_NAME%" ^
     --app-version "%APP_VERSION%" ^
-    --description "Thesis Management Tool - Universitaet Marburg" ^
+    --description "TMT" ^
     --vendor "Uni Marburg" ^
     --copyright "Universitaet Marburg" ^
     --input "%INPUT_DIR%" ^
@@ -101,9 +101,7 @@ jpackage ^
     --java-options "--add-opens java.base/java.time=ALL-UNNAMED" ^
     --java-options "--add-opens java.base/java.lang.reflect=ALL-UNNAMED" ^
     --java-options "--add-exports jdk.unsupported/sun.misc=ALL-UNNAMED" ^
-    --java-options "-Dprism.lcdtext=true" ^
-    --java-options "-Dprism.allowhidpi=true" ^
-    --java-options "-Dglass.win.minHiDPI=1.0" ^
+    --java-options "-Dprism.lcdtext=false" ^
     --java-options "-Dtmt.windows.aumid=UniMarburg.TMT" ^
     --icon "%ICON%" ^
     --win-dir-chooser ^
