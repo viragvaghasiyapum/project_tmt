@@ -25,7 +25,7 @@ public class Thesis {
     private Long id;
 
     // Student information (merged from Student entity)
-    @Column(name = "student_id", nullable = false, unique = true)
+    @Column(name = "student_id", nullable = false)
     private String studentId;
 
     @Column(name = "name", nullable = false)

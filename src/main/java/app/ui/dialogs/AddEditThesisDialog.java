@@ -648,14 +648,16 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         }
 
         // Duplicate check (for both add and edit modes)
-        String duplicateError = ThesisValidation.checkDuplicateThesis(
+        boolean duplicateExists = ThesisValidation.existsDuplicate(
             thesisToValidate.getStudentId(),
             thesisToValidate.getDegree(),
             thesisToValidate.getFieldOfStudy(),
             thesisToValidate.getSubmittedDate(),
-            isEditMode ? existingThesis.getId() : null,
-            thesisService);
-        if (duplicateError != null) errors.append("• ").append(duplicateError).append("\n");
+            isEditMode ? existingThesis.getId() : null
+        );
+        if (duplicateExists) {
+            errors.append("• ").append(i18n.getString("validation.error.duplicate.combination")).append("\n");
+        }
         
         if (errors.length() > 0) {
             app.services.DesktopNotificationService.getInstance()
