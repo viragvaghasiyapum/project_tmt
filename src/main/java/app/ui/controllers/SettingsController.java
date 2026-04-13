@@ -8,7 +8,6 @@ import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.services.UserService;
 import app.entities.AppUser;
-import app.config.DatabaseIndexManager;
 import app.utils.ValidationUtils;
 import app.utils.I18nManager;
 import app.ui.FontSizeManager;
@@ -297,33 +296,6 @@ public class SettingsController {
         }
     }
     
-    
-    @FXML
-    private void handleOptimizeDatabase() {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle(i18n.getString("settings.backup.optimize.title"));
-        confirm.setHeaderText(i18n.getString("settings.backup.optimize.header"));
-        confirm.setContentText(i18n.getString("settings.backup.optimize.message"));
-        FontSizeManager.getInstance().applyToAlert(confirm);
-        
-        confirm.showAndWait().ifPresent(response -> {
-            if (response == ButtonType.OK) {
-                try {
-                    // Run database optimization
-                    DatabaseIndexManager.createSearchIndexes();
-                    DatabaseIndexManager.analyzeStatistics();
-                    
-                    app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport(i18n.getString("settings.backup.optimize.title"), "success", 
-                            i18n.getString("notification.backup.optimize.success"));
-                } catch (Exception e) {
-                    app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport(i18n.getString("settings.backup.optimize.title"), "failed", 
-                            i18n.getString("notification.backup.optimize.failed", e.getMessage()));
-                }
-            }
-        });
-    }
     
     // Dropdown Management Methods
     

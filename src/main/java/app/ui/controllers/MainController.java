@@ -588,22 +588,6 @@ public class MainController {
         ThesisService thesisService = new ThesisService();
         
         try {
-            // Check for duplicate
-            if (ThesisValidation.existsDuplicate(
-                    thesis.getStudentId(), 
-                    thesis.getDegree(), 
-                    thesis.getFieldOfStudy(), 
-                    thesis.getSubmittedDate(), 
-                    null)) {
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(
-                        i18n.getString("notification.qrscanner.title"),
-                        "failed",
-                        i18n.getString("main.duplicate.header") + "\n" + i18n.getString("main.duplicate.message")
-                    );
-                return;
-            }
-            
             // Save to database
             boolean saved = thesisService.saveSanitizedWithResult(thesis);
             if (!saved) {

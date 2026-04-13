@@ -101,9 +101,9 @@ public class DataInitializationService {
 
     public boolean isDatabaseEmpty() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Long userCount = session.createQuery("SELECT COUNT(u) FROM AppUser u", Long.class)
+            Long thesisCount = session.createQuery("SELECT COUNT(t) FROM Thesis t", Long.class)
                     .getSingleResult();
-            return userCount == null || userCount == 0;
+            return thesisCount == null || thesisCount == 0;
         } catch (Exception e) {
             LogManager.logSystemError("Error checking database: ", e);
             return true;

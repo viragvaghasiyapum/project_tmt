@@ -2,9 +2,6 @@ package app.utils;
 
 import app.entities.Thesis;
 import app.services.ConfigService;
-import app.config.LogManager;
-import app.config.HibernateUtil;
-import org.hibernate.Session;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -762,65 +759,6 @@ public class ThesisValidation {
         if (extensionError != null) errors.add(extensionError);
         
         return errors;
-    }
-    
-    // ========== Duplicate Check ==========
-    
-    /**
-     * Check if a thesis with the same combination of student_id, degree, field_of_study, and submitted_date already exists.
-     * This is used to prevent duplicate thesis records.
-     * 
-     * @param studentId The student ID
-     * @param degree The degree program
-     * @param fieldOfStudy The field of study
-     * @param submittedDate The submission date (can be null)
-     * @param excludeThesisId The thesis ID to exclude from the check (for edit mode), can be null for new records
-     * @return true if a duplicate exists, false otherwise
-     */
-    public static boolean existsDuplicate(String studentId, String degree, String fieldOfStudy, LocalDate submittedDate, Long excludeThesisId) {
-        String sanitizedStudentId = ValidationUtils.sanitize(studentId);
-        String sanitizedDegree = ValidationUtils.sanitize(degree);
-        String sanitizedFieldOfStudy = ValidationUtils.sanitize(fieldOfStudy);
-
-        if (!ValidationUtils.isNotEmpty(sanitizedStudentId) ||
-            !ValidationUtils.isNotEmpty(sanitizedDegree) ||
-            !ValidationUtils.isNotEmpty(sanitizedFieldOfStudy)) {
-            return false;
-        }
-
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            StringBuilder hql = new StringBuilder("SELECT 1 FROM Thesis t WHERE t.studentId = :studentId AND t.degree = :degree AND t.fieldOfStudy = :fieldOfStudy");
-            
-            if (submittedDate != null) {
-                hql.append(" AND t.submittedDate = :submittedDate");
-            } else {
-                hql.append(" AND t.submittedDate IS NULL");
-            }
-            
-            if (excludeThesisId != null) {
-                hql.append(" AND t.id != :excludeId");
-            }
-            
-            var query = session.createQuery(hql.toString(), Integer.class)
-                .setParameter("studentId", sanitizedStudentId)
-                .setParameter("degree", sanitizedDegree)
-                .setParameter("fieldOfStudy", sanitizedFieldOfStudy)
-                .setMaxResults(1);  // Stop at first match - much faster
-            
-            if (submittedDate != null) {
-                query.setParameter("submittedDate", submittedDate);
-            }
-            
-            if (excludeThesisId != null) {
-                query.setParameter("excludeId", excludeThesisId);
-            }
-            
-            return query.uniqueResultOptional().isPresent();
-        } catch (Exception e) {
-            LogManager.logSystemError("Error checking for duplicate thesis: ", e);
-            LogManager.logSystemError("Unexpected error", e);
-            return false;
-        }
     }
     
 }

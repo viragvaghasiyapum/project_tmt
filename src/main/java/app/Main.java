@@ -106,7 +106,6 @@ public class Main extends Application {
     private void initializeDeferredServices() {
         try {
             // Create search performance indexes
-            // DatabaseIndexManager.optimizeDatabase();
 
             // Initialize H2 full-text search
             FullTextSearchService.initializeFullTextIndexes();

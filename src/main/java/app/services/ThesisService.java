@@ -7,8 +7,10 @@ import app.utils.I18nManager;
 import app.utils.ThesisValidation;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
+import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.query.Query;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.ArrayList;
@@ -273,11 +275,48 @@ public class ThesisService {
 
     private void notifyPersistenceError(String messageKey, Exception e) {
         I18nManager i18n = I18nManager.getInstance();
+
+        if (isDuplicateConstraintViolation(e)) {
+            DesktopNotificationService.getInstance().notify(
+                i18n.getString("notification.thesis.title"),
+                "failed",
+                i18n.getString("validation.error.duplicate.combination")
+            );
+            return;
+        }
+
         DesktopNotificationService.getInstance().notify(
             i18n.getString("notification.thesis.title"),
             "failed",
             i18n.getString(messageKey, e.getMessage())
         );
+    }
+
+    private boolean isDuplicateConstraintViolation(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof ConstraintViolationException) {
+                return true;
+            }
+
+            if (current instanceof java.sql.SQLIntegrityConstraintViolationException) {
+                return true;
+            }
+
+            if (current instanceof SQLException sqlException) {
+                if ("23505".equals(sqlException.getSQLState())) {
+                    return true;
+                }
+            }
+
+            String message = current.getMessage();
+            if (message != null && message.toLowerCase().contains("uq_thesis_duplicate_key_norm")) {
+                return true;
+            }
+
+            current = current.getCause();
+        }
+        return false;
     }
     
     /**

@@ -248,19 +248,6 @@ public class ThesisGridController {
         colStudentId.setCellValueFactory(new PropertyValueFactory<>("studentId"));
         setupEditableTextColumn(colStudentId, (thesis, newValue) -> {
             String oldValue = thesis.getStudentId();
-            String degree = thesis.getDegree();
-            String fieldOfStudy = thesis.getFieldOfStudy();
-            java.time.LocalDate submittedDate = thesis.getSubmittedDate();
-            Long excludeId = thesis.getId();
-            // Check for duplicate before allowing change
-            if (ThesisValidation.existsDuplicate(newValue, degree, fieldOfStudy, submittedDate, excludeId)) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle(i18n.getString("thesisgrid.duplicate.title"));
-                alert.setHeaderText(i18n.getString("thesisgrid.duplicate.header"));
-                alert.setContentText(i18n.getString("thesisgrid.duplicate.message"));
-                alert.showAndWait();
-                return;
-            }
             FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.studentid"), oldValue, newValue,
                 Thesis::setStudentId, Thesis::getStudentId,
@@ -362,19 +349,6 @@ public class ThesisGridController {
         colDegree.setCellValueFactory(new PropertyValueFactory<>("degree"));
         setupEditableComboBoxColumn(colDegree, "degree", (thesis, newValue) -> {
             String oldValue = thesis.getDegree();
-            String studentId = thesis.getStudentId();
-            String fieldOfStudy = thesis.getFieldOfStudy();
-            java.time.LocalDate submittedDate = thesis.getSubmittedDate();
-            Long excludeId = thesis.getId();
-            // Check for duplicate before allowing change
-            if (ThesisValidation.existsDuplicate(studentId, newValue, fieldOfStudy, submittedDate, excludeId)) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle(i18n.getString("thesisgrid.duplicate.title"));
-                alert.setHeaderText(i18n.getString("thesisgrid.duplicate.header"));
-                alert.setContentText(i18n.getString("thesisgrid.duplicate.message"));
-                alert.showAndWait();
-                return;
-            }
             FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.degree"), oldValue, newValue,
                 Thesis::setDegree, Thesis::getDegree,
@@ -386,19 +360,6 @@ public class ThesisGridController {
         colFieldOfStudy.setCellValueFactory(new PropertyValueFactory<>("fieldOfStudy"));
         setupEditableComboBoxColumn(colFieldOfStudy, "field_of_study", (thesis, newValue) -> {
             String oldValue = thesis.getFieldOfStudy();
-            String studentId = thesis.getStudentId();
-            String degree = thesis.getDegree();
-            java.time.LocalDate submittedDate = thesis.getSubmittedDate();
-            Long excludeId = thesis.getId();
-            // Check for duplicate before allowing change
-            if (ThesisValidation.existsDuplicate(studentId, degree, newValue, submittedDate, excludeId)) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle(i18n.getString("thesisgrid.duplicate.title"));
-                alert.setHeaderText(i18n.getString("thesisgrid.duplicate.header"));
-                alert.setContentText(i18n.getString("thesisgrid.duplicate.message"));
-                alert.showAndWait();
-                return;
-            }
             FieldEditCommand<Thesis, String> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.fieldofstudy"), oldValue, newValue,
                 Thesis::setFieldOfStudy, Thesis::getFieldOfStudy,
@@ -486,19 +447,6 @@ public class ThesisGridController {
         colSubmittedDate.setCellValueFactory(new PropertyValueFactory<>("submittedDate"));
         setupEditableDateColumnWithValidation(colSubmittedDate, (thesis, newValue) -> {
             LocalDate oldValue = thesis.getSubmittedDate();
-            String studentId = thesis.getStudentId();
-            String degree = thesis.getDegree();
-            String fieldOfStudy = thesis.getFieldOfStudy();
-            Long excludeId = thesis.getId();
-            // Check for duplicate before allowing change
-            if (ThesisValidation.existsDuplicate(studentId, degree, fieldOfStudy, newValue, excludeId)) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle(i18n.getString("thesisgrid.duplicate.title"));
-                alert.setHeaderText(i18n.getString("thesisgrid.duplicate.header"));
-                alert.setContentText(i18n.getString("thesisgrid.duplicate.message"));
-                alert.showAndWait();
-                return;
-            }
             FieldEditCommand<Thesis, LocalDate> command = new FieldEditCommand<>(
                 thesis, i18n.getString("column.submitted"), oldValue, newValue,
                 Thesis::setSubmittedDate, Thesis::getSubmittedDate,

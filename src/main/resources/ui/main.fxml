@@ -152,7 +152,7 @@
    
    <!-- Status Bar -->
    <bottom>
-      <HBox alignment="CENTER_LEFT" prefHeight="30.0" styleClass="status-bar" spacing="10.0">
+      <HBox alignment="CENTER_LEFT" prefHeight="30.0" styleClass="status-bar" spacing="10.0" visible="false" managed="false">
          <padding>
             <Insets left="15.0" right="15.0" />
          </padding>
