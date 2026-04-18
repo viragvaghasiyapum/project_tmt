@@ -1868,11 +1868,8 @@ public class ThesisGridController {
         String statusColor = "#34495e";  // Dark gray for status filters
         
         // Student filters
-        if (currentFilters.getStudentIdFrom() != null && !currentFilters.getStudentIdFrom().trim().isEmpty()) {
-            addFilterTag(i18n.getString("thesisgrid.filter.tag.idfrom") + currentFilters.getStudentIdFrom(), studentColor, "studentIdFrom");
-        }
-        if (currentFilters.getStudentIdTo() != null && !currentFilters.getStudentIdTo().trim().isEmpty()) {
-            addFilterTag(i18n.getString("thesisgrid.filter.tag.idto") + currentFilters.getStudentIdTo(), studentColor, "studentIdTo");
+        if (currentFilters.getStudentId() != null && !currentFilters.getStudentId().trim().isEmpty()) {
+            addFilterTag(i18n.getString("thesisgrid.filter.tag.id") + currentFilters.getStudentId(), studentColor, "studentId");
         }
         if (currentFilters.getStudentName() != null && !currentFilters.getStudentName().trim().isEmpty()) {
             addFilterTag(i18n.getString("thesisgrid.filter.tag.name") + truncateText(currentFilters.getStudentName(), 20), studentColor, "studentName");
@@ -2022,8 +2019,7 @@ public class ThesisGridController {
         
         // Clear the specific filter field
         switch (filterField) {
-            case "studentIdFrom": currentFilters.setStudentIdFrom(null); filterValues.remove("studentIdFrom"); break;
-            case "studentIdTo": currentFilters.setStudentIdTo(null); filterValues.remove("studentIdTo"); break;
+            case "studentId": currentFilters.setStudentId(null); filterValues.remove("studentId"); break;
             case "studentName": currentFilters.setStudentName(null); filterValues.remove("studentName"); break;
             case "studentEmail": currentFilters.setStudentEmail(null); filterValues.remove("studentEmail"); break;
             case "degree": currentFilters.setDegree(null); filterValues.remove("degree"); break;
@@ -2072,6 +2068,14 @@ public class ThesisGridController {
         if (text.length() <= maxLength) return text;
         return text.substring(0, maxLength) + "...";
     }
+
+    private List<String> getCombinedFilterValues(String configKey, String distinctFieldKey) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        values.addAll(configService.getDropdownValues(configKey));
+        values.addAll(thesisService.getDistinctFieldValues(distinctFieldKey));
+        return new ArrayList<>(values);
+    }
+
     @FXML private void showFilters() {
         // Create dialog
         Dialog<Void> dialog = new Dialog<>();
@@ -2097,27 +2101,18 @@ public class ThesisGridController {
         studentContent.setPadding(new Insets(20));
         studentContent.setStyle("-fx-background-color: #fafafa;");
         
-        // Student ID Range
+        // Student ID (partial match)
         VBox studentIdBox = new VBox(8);
-        Label studentIdLabel = new Label(i18n.getString("thesisgrid.filters.student.idrange"));
+        Label studentIdLabel = new Label(i18n.getString("thesisgrid.filters.student.id"));
         studentIdLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
-        HBox studentIdRangeBox = new HBox(10);
-        TextField studentIdFromText = new TextField();
-        studentIdFromText.setPromptText(i18n.getString("thesisgrid.filters.student.idfrom"));
-        studentIdFromText.setPrefWidth(150);
-        studentIdFromText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
-        if (currentFilterValues.containsKey("studentIdFrom")) {
-            studentIdFromText.setText((String) currentFilterValues.get("studentIdFrom"));
+        TextField studentIdText = new TextField();
+        studentIdText.setPromptText(i18n.getString("thesisgrid.filters.student.id.prompt"));
+        studentIdText.setPrefWidth(350);
+        studentIdText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
+        if (currentFilterValues.containsKey("studentId")) {
+            studentIdText.setText((String) currentFilterValues.get("studentId"));
         }
-        TextField studentIdToText = new TextField();
-        studentIdToText.setPromptText(i18n.getString("thesisgrid.filters.student.idto"));
-        studentIdToText.setPrefWidth(150);
-        studentIdToText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
-        if (currentFilterValues.containsKey("studentIdTo")) {
-            studentIdToText.setText((String) currentFilterValues.get("studentIdTo"));
-        }
-        studentIdRangeBox.getChildren().addAll(studentIdFromText, new Label("—"), studentIdToText);
-        studentIdBox.getChildren().addAll(studentIdLabel, studentIdRangeBox);
+        studentIdBox.getChildren().addAll(studentIdLabel, studentIdText);
         
         // Student Name
         VBox studentNameBox = new VBox(8);
@@ -2152,7 +2147,7 @@ public class ThesisGridController {
         degreeText.setPrefWidth(350);
         degreeText.setStyle("-fx-background-radius: 5;");
         degreeText.getItems().add("");
-        degreeText.getItems().addAll(configService.getDropdownValues("degree"));
+        degreeText.getItems().addAll(getCombinedFilterValues("degree", "degree"));
         if (currentFilterValues.containsKey("degree")) {
             degreeText.setValue((String) currentFilterValues.get("degree"));
         }
@@ -2167,7 +2162,7 @@ public class ThesisGridController {
         fieldText.setPrefWidth(350);
         fieldText.setStyle("-fx-background-radius: 5;");
         fieldText.getItems().add("");
-        fieldText.getItems().addAll(configService.getDropdownValues("field_of_study"));
+        fieldText.getItems().addAll(getCombinedFilterValues("field_of_study", "fieldOfStudy"));
         if (currentFilterValues.containsKey("field")) {
             fieldText.setValue((String) currentFilterValues.get("field"));
         }
@@ -2228,7 +2223,7 @@ public class ThesisGridController {
         examinerText.setPrefWidth(350);
         examinerText.setStyle("-fx-background-radius: 5;");
         examinerText.getItems().add("");
-        examinerText.getItems().addAll(configService.getDropdownValues("examiner"));
+        examinerText.getItems().addAll(getCombinedFilterValues("examiner", "examiner"));
         if (currentFilterValues.containsKey("examiner")) {
             examinerText.setValue((String) currentFilterValues.get("examiner"));
         }
@@ -2243,7 +2238,7 @@ public class ThesisGridController {
         reviewerText.setPrefWidth(350);
         reviewerText.setStyle("-fx-background-radius: 5;");
         reviewerText.getItems().add("");
-        reviewerText.getItems().addAll(configService.getDropdownValues("reviewer"));
+        reviewerText.getItems().addAll(getCombinedFilterValues("reviewer", "reviewer"));
         if (currentFilterValues.containsKey("reviewer")) {
             reviewerText.setValue((String) currentFilterValues.get("reviewer"));
         }
@@ -2258,7 +2253,7 @@ public class ThesisGridController {
         langText.setPrefWidth(350);
         langText.setStyle("-fx-background-radius: 5;");
         langText.getItems().add("");
-        LinkedHashSet<String> filterLanguages = new LinkedHashSet<>(configService.getDropdownValues("language"));
+        LinkedHashSet<String> filterLanguages = new LinkedHashSet<>(getCombinedFilterValues("language", "preferredLang"));
         langText.getItems().addAll(filterLanguages);
         if (currentFilterValues.containsKey("language")) {
             langText.setValue((String) currentFilterValues.get("language"));
@@ -2738,8 +2733,7 @@ public class ThesisGridController {
         Button clearButton = (Button) dialog.getDialogPane().lookupButton(clearButtonType);
         clearButton.setOnAction(e -> {
             // Clear student fields
-            studentIdFromText.clear();
-            studentIdToText.clear();
+            studentIdText.clear();
             studentNameText.clear();
             studentEmailText.clear();
             degreeText.setValue("");
@@ -2808,15 +2802,10 @@ public class ThesisGridController {
                 app.services.FilterCriteria filters = new app.services.FilterCriteria();
                 boolean hasAnyFilter = false;
                 
-                // Student ID range
-                if (!studentIdFromText.getText().trim().isEmpty()) {
-                    filters.setStudentIdFrom(studentIdFromText.getText().trim());
-                    filterValues.put("studentIdFrom", studentIdFromText.getText().trim());
-                    hasAnyFilter = true;
-                }
-                if (!studentIdToText.getText().trim().isEmpty()) {
-                    filters.setStudentIdTo(studentIdToText.getText().trim());
-                    filterValues.put("studentIdTo", studentIdToText.getText().trim());
+                // Student ID partial match
+                if (!studentIdText.getText().trim().isEmpty()) {
+                    filters.setStudentId(studentIdText.getText().trim());
+                    filterValues.put("studentId", studentIdText.getText().trim());
                     hasAnyFilter = true;
                 }
                 

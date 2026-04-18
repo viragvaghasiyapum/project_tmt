@@ -61,6 +61,10 @@
                     onAction="#handleLogin"
                     defaultButton="true"
                     maxWidth="Infinity"/>
+
+            <Hyperlink text="%login.forgot.button"
+                       onAction="#handleForgotPassword"
+                       maxWidth="Infinity"/>
         </VBox>
     </VBox>
     

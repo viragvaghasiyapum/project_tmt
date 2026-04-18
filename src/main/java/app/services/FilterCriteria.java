@@ -8,8 +8,7 @@ import java.time.LocalDate;
  */
 public class FilterCriteria {
     // Student filters
-    private String studentIdFrom;
-    private String studentIdTo;
+    private String studentId;
     private String studentName;
     private String studentEmail;
     private String degree;
@@ -69,11 +68,8 @@ public class FilterCriteria {
     private Boolean anyPendingEmail;
     
     // Getters and setters
-    public String getStudentIdFrom() { return studentIdFrom; }
-    public void setStudentIdFrom(String studentIdFrom) { this.studentIdFrom = studentIdFrom; }
-    
-    public String getStudentIdTo() { return studentIdTo; }
-    public void setStudentIdTo(String studentIdTo) { this.studentIdTo = studentIdTo; }
+    public String getStudentId() { return studentId; }
+    public void setStudentId(String studentId) { this.studentId = studentId; }
     
     public String getStudentName() { return studentName; }
     public void setStudentName(String studentName) { this.studentName = studentName; }
@@ -217,7 +213,7 @@ public class FilterCriteria {
      * Check if any filter is set
      */
     public boolean hasFilters() {
-        return studentIdFrom != null || studentIdTo != null ||
+        return studentId != null ||
                studentName != null || studentEmail != null ||
                degree != null || fieldOfStudy != null || examRegulations != null ||
                title != null || examiner != null || reviewer != null ||

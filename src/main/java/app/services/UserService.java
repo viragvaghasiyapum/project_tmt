@@ -8,10 +8,13 @@ import org.hibernate.Transaction;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 
 public class UserService {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     
     // Simple password hashing using SHA-256 (for demo purposes)
     // In production, use BCrypt or similar
@@ -50,6 +53,13 @@ public class UserService {
     
     private boolean verifyPassword(String plainPassword, String hashedPassword) {
         return hashPassword(plainPassword).equals(hashedPassword);
+    }
+
+    private boolean verifyRecoveryKey(String plainRecoveryKey, String hashedRecoveryKey) {
+        if (plainRecoveryKey == null || hashedRecoveryKey == null) {
+            return false;
+        }
+        return hashPassword(plainRecoveryKey).equals(hashedRecoveryKey);
     }
     
     // Register new user
@@ -218,6 +228,63 @@ public class UserService {
             return false;
         }
     }
+
+    public boolean resetPasswordWithRecoveryKey(String username, String recoveryKey, String newPassword) {
+        if (username == null || username.trim().isEmpty() ||
+            recoveryKey == null || recoveryKey.trim().isEmpty() ||
+            newPassword == null || newPassword.isEmpty()) {
+            return false;
+        }
+
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            AppUser user = session.createQuery(
+                "FROM AppUser WHERE username = :username", AppUser.class)
+                .setParameter("username", username.trim())
+                .uniqueResult();
+
+            if (user == null || !verifyRecoveryKey(recoveryKey.trim(), user.getRecoveryKeyHash())) {
+                return false;
+            }
+
+            transaction = session.beginTransaction();
+            user.setPasswordHash(hashPassword(newPassword));
+            session.merge(user);
+            transaction.commit();
+            return true;
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            LogManager.logSystemError("Error resetting password with recovery key: ", e);
+            return false;
+        }
+    }
+
+    public boolean setRecoveryKey(Long userId, String recoveryKey) {
+        if (recoveryKey == null || recoveryKey.trim().isEmpty()) {
+            return false;
+        }
+
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            AppUser user = session.get(AppUser.class, userId);
+            if (user == null) {
+                return false;
+            }
+            user.setRecoveryKeyHash(hashPassword(recoveryKey.trim()));
+            session.merge(user);
+            transaction.commit();
+            return true;
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            LogManager.logSystemError("Error setting recovery key: ", e);
+            return false;
+        }
+    }
     
     // Update email
     public boolean updateEmail(Long userId, String newEmail) {
@@ -280,11 +347,49 @@ public class UserService {
     private String generateRandomPassword() {
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%";
         StringBuilder password = new StringBuilder();
-        java.util.Random random = new java.util.Random();
         for (int i = 0; i < 12; i++) {
-            password.append(chars.charAt(random.nextInt(chars.length())));
+            password.append(chars.charAt(SECURE_RANDOM.nextInt(chars.length())));
         }
         return password.toString();
+    }
+
+    private String generateRecoveryKey() {
+        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        StringBuilder key = new StringBuilder();
+        for (int i = 0; i < 4; i++) {
+            if (i > 0) {
+                key.append('-');
+            }
+            for (int j = 0; j < 4; j++) {
+                key.append(chars.charAt(SECURE_RANDOM.nextInt(chars.length())));
+            }
+        }
+        return key.toString();
+    }
+
+    public String updatePasswordAndRotateRecoveryKey(Long userId, String newPassword) {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            AppUser user = session.get(AppUser.class, userId);
+            if (user == null) {
+                return null;
+            }
+
+            String recoveryKey = generateRecoveryKey();
+            user.setPasswordHash(hashPassword(newPassword));
+            user.setRecoveryKeyHash(hashPassword(recoveryKey));
+            session.merge(user);
+
+            transaction.commit();
+            return recoveryKey;
+        } catch (Exception e) {
+            if (transaction != null) {
+                transaction.rollback();
+            }
+            LogManager.logSystemError("Error updating password and rotating recovery key: ", e);
+            return null;
+        }
     }
     
     // Reset password and send email

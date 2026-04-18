@@ -3,6 +3,7 @@ package app.ui.controllers;
 import javafx.fxml.FXML;
 import app.config.LogManager;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
@@ -428,22 +429,40 @@ public class SettingsController {
             return;
         }
         
-        // Update password
-        boolean success = userService.updatePassword(currentUser.getId(), newPassword);
-        if (success) {
+        // Update password and rotate recovery key atomically
+        String newRecoveryKey = userService.updatePasswordAndRotateRecoveryKey(currentUser.getId(), newPassword);
+        if (newRecoveryKey != null) {
             // Clear fields
             current_password.clear();
             new_password.clear();
             confirm_new_password.clear();
-            
-            showAlert(Alert.AlertType.INFORMATION, i18n.getString("alert.success.title"), 
-                     i18n.getString("settings.account.password.update.success.title"), 
-                     i18n.getString("settings.account.password.update.success.message"));
+
+            showOneTimeRecoveryKeyDialog(newRecoveryKey);
         } else {
             showAlert(Alert.AlertType.ERROR, i18n.getString("alert.error.update.title"), 
                      i18n.getString("settings.account.password.update.failed"), 
                      i18n.getString("settings.account.password.update.failed.detail"));
         }
+    }
+
+    private void showOneTimeRecoveryKeyDialog(String recoveryKey) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.setTitle(i18n.getString("settings.account.password.update.success.title"));
+        alert.setHeaderText(i18n.getString("settings.account.recovery.header"));
+
+        Label infoLabel = new Label(i18n.getString("settings.account.recovery.success.message"));
+        Label warningLabel = new Label(i18n.getString("settings.account.recovery.warning"));
+        warningLabel.setWrapText(true);
+
+        TextField recoveryKeyField = new TextField(recoveryKey);
+        recoveryKeyField.setEditable(false);
+        recoveryKeyField.setFocusTraversable(false);
+        recoveryKeyField.setStyle("-fx-font-family: 'monospace'; -fx-font-size: 14px; -fx-font-weight: bold;");
+
+        VBox content = new VBox(10, infoLabel, recoveryKeyField, warningLabel);
+        content.setPrefWidth(520);
+        alert.getDialogPane().setContent(content);
+        alert.showAndWait();
     }
     
     // Helper method to show alerts

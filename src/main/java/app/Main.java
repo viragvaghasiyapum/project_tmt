@@ -12,16 +12,21 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.concurrent.CompletableFuture;
 import app.services.DataInitializationService;
 import app.services.FullTextSearchService;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
+import app.services.StartupPreferences;
 import app.ui.StageIconHelper;
 import app.utils.I18nManager;
 import app.config.HibernateUtil;
 import app.config.LogManager;
 
 public class Main extends Application {
+
+    private static volatile CompletableFuture<Void> coreInitializationFuture =
+        CompletableFuture.completedFuture(null);
 
     @Override
     public void start(Stage primaryStage) throws Exception {
@@ -38,18 +43,15 @@ public class Main extends Application {
         // Initialize i18n
         I18nManager i18n = I18nManager.getInstance();
 
-        // Run core data initialization before login is shown.
-        // This avoids first-run login races (e.g., admin/settings not yet seeded).
-        initializeCoreData();
-
-        // Apply locale from persisted setting (stored as canonical code)
-        applyLocaleFromSettings(i18n);
+        // Apply locale from lightweight startup cache to avoid DB work before UI appears.
+        applyLocaleFromStartupCache(i18n);
         
         // Load login screen first with i18n support
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/ui/login.fxml"));
         loader.setResources(i18n.getBundle());
         Parent root = loader.load();
         Scene scene = new Scene(root, 500, 700);
+        applyPlatformSceneTweaks(scene);
         
         // Load CSS stylesheet
         scene.getStylesheets().add(getClass().getResource("/styles/main.css").toExternalForm());
@@ -83,10 +85,9 @@ public class Main extends Application {
         System.exit(0);
     }
 
-    private void applyLocaleFromSettings(I18nManager i18n) {
+    private void applyLocaleFromStartupCache(I18nManager i18n) {
         try {
-            ConfigService configService = new ConfigService();
-            String languageValue = configService.getValue("general", "language", "DE");
+            String languageValue = StartupPreferences.getLastLanguage("DE");
             i18n.setLocale(I18nManager.localeFromLanguageCode(languageValue));
         } catch (Exception e) {
             // Keep default locale if settings are unavailable.
@@ -119,7 +120,15 @@ public class Main extends Application {
     }
 
     private void startBackgroundInitialization() {
+        coreInitializationFuture = new CompletableFuture<>();
         Thread initThread = new Thread(() -> {
+            try {
+                initializeCoreData();
+                coreInitializationFuture.complete(null);
+            } catch (Exception e) {
+                coreInitializationFuture.completeExceptionally(e);
+            }
+
             initializeDeferredServices();
             try {
                 BackupSchedulerService.getInstance().startScheduler();
@@ -129,6 +138,10 @@ public class Main extends Application {
         }, "tmt-startup-init");
         initThread.setDaemon(true);
         initThread.start();
+    }
+
+    public static CompletableFuture<Void> getCoreInitializationFuture() {
+        return coreInitializationFuture;
     }
     
     private void loadBundledFont(String resourcePath) {
@@ -162,9 +175,27 @@ public class Main extends Application {
             return;
         }
 
-        // Prevent subpixel LCD antialiasing artifacts on some Windows HiDPI setups.
-        if (System.getProperty("prism.lcdtext") == null) {
+        // Keep JavaFX default LCD text antialiasing on Windows for sharper glyph edges.
+        // Allow opt-in grayscale via -Dtmt.force.gray.text=true for problematic displays.
+        if ("true".equalsIgnoreCase(System.getProperty("tmt.force.gray.text"))
+                && System.getProperty("prism.lcdtext") == null) {
             System.setProperty("prism.lcdtext", "false");
+        }
+    }
+
+    public static void applyPlatformSceneTweaks(Scene scene) {
+        if (scene == null || scene.getRoot() == null) {
+            return;
+        }
+
+        String osName = System.getProperty("os.name", "").toLowerCase();
+        if (osName.contains("win") && !scene.getRoot().getStyleClass().contains("windows-os")) {
+            scene.getRoot().getStyleClass().add("windows-os");
+            return;
+        }
+
+        if (osName.contains("mac") && !scene.getRoot().getStyleClass().contains("mac-os")) {
+            scene.getRoot().getStyleClass().add("mac-os");
         }
     }
 
