@@ -118,4 +118,9 @@ if errorlevel 1 (
 
 echo.
 echo Done! Installer created in: %DIST_DIR%
-dir /b "%DIST_DIR%\*.exe" 2>nul || echo (no .exe found - check jpackage output above)
+if exist "%DIST_DIR%\*.exe" (
+    dir /b "%DIST_DIR%\*.exe"
+) else (
+    echo ERROR: No .exe file was produced in %DIST_DIR%
+    exit /b 1
+)

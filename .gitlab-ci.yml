@@ -9,13 +9,14 @@ stages:
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
-  ENABLE_WINDOWS_BUILDS: "false"
-  ENABLE_MACOS_BUILDS: "false"
+  ENABLE_WINDOWS_BUILDS: "true"
+  ENABLE_MACOS_BUILDS: "true"
 
 build-deb:
   stage: build
   image: maven:3.9.9-eclipse-temurin-21
   before_script:
+    - mkdir -p dist
     - apt-get -o APT::Sandbox::User=root update
     - apt-get -o APT::Sandbox::User=root install -y --no-install-recommends fakeroot dpkg-dev unzip curl
     - chmod +x scripts/package-linux.sh
@@ -25,7 +26,7 @@ build-deb:
     when: always
     expire_in: 7 days
     paths:
-      - dist/*.deb
+      - dist/
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
     - if: '$CI_PIPELINE_SOURCE == "web"'
@@ -34,13 +35,15 @@ build-exe:
   stage: build
   tags:
     - windows
+  before_script:
+    - cmd /c if not exist dist mkdir dist
   script:
     - cmd /c scripts\package-windows.bat
   artifacts:
     when: always
     expire_in: 7 days
     paths:
-      - dist/*.exe
+      - dist/
   rules:
     - if: '$ENABLE_WINDOWS_BUILDS == "true" && $CI_COMMIT_TAG =~ /^v.*/'
     - if: '$ENABLE_WINDOWS_BUILDS == "true" && $CI_PIPELINE_SOURCE == "web"'
@@ -50,6 +53,7 @@ build-dmg:
   tags:
     - macos
   before_script:
+    - mkdir -p dist
     - chmod +x scripts/package-macos.sh
   script:
     - ./scripts/package-macos.sh
@@ -57,7 +61,7 @@ build-dmg:
     when: always
     expire_in: 7 days
     paths:
-      - dist/*.dmg
+      - dist/
   rules:
     - if: '$ENABLE_MACOS_BUILDS == "true" && $CI_COMMIT_TAG =~ /^v.*/'
     - if: '$ENABLE_MACOS_BUILDS == "true" && $CI_PIPELINE_SOURCE == "web"'

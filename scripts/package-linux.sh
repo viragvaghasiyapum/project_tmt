@@ -194,4 +194,9 @@ fi
 
 echo ""
 echo "✅  Done! Installer created in: $DIST_DIR"
-ls -lh "$DIST_DIR"/*.deb 2>/dev/null || echo "(no .deb found – check jpackage output above)"
+if ls -lh "$DIST_DIR"/*.deb 2>/dev/null; then
+    :
+else
+    echo "ERROR: No .deb file was produced in $DIST_DIR" >&2
+    exit 1
+fi
