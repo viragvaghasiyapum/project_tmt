@@ -3,12 +3,12 @@ package app.ui.controllers;
 import javafx.fxml.FXML;
 import app.config.LogManager;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.services.UserService;
 import app.entities.AppUser;
-import app.config.DatabaseIndexManager;
 import app.utils.ValidationUtils;
 import app.utils.I18nManager;
 import app.ui.FontSizeManager;
@@ -83,10 +83,8 @@ public class SettingsController {
         );
         ui_font_size.getItems().setAll(
             "OFF",
-            "SMALL",
             "MEDIUM",
-            "LARGE",
-            "XLARGE"
+            "LARGE"
         );
         backup_frequency.getItems().setAll(
             "DAILY",
@@ -101,7 +99,7 @@ public class SettingsController {
         language.setValue((storedLanguage == null || storedLanguage.isBlank()) ? "DE" : storedLanguage.trim());
 
         String storedFontSize = configService.getValue("general", "ui_font_size", "OFF");
-        ui_font_size.setValue((storedFontSize == null || storedFontSize.isBlank()) ? "OFF" : storedFontSize.trim());
+        ui_font_size.setValue(normalizeFontSizeOption(storedFontSize));
 
         notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
         notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));
@@ -205,9 +203,7 @@ public class SettingsController {
                 ? "DE"
                 : selectedLanguage.trim();
             String selectedFontSize = ui_font_size.getValue();
-            String fontSizeCode = (selectedFontSize == null || selectedFontSize.trim().isEmpty())
-                ? "OFF"
-                : selectedFontSize.trim();
+            String fontSizeCode = normalizeFontSizeOption(selectedFontSize);
             String selectedBackupFrequency = backup_frequency.getValue();
             String backupFrequencyCode = (selectedBackupFrequency == null || selectedBackupFrequency.trim().isEmpty())
                 ? "DAILY"
@@ -267,6 +263,30 @@ public class SettingsController {
         }
     }
 
+    private String normalizeFontSizeOption(String value) {
+        if (value == null || value.isBlank()) {
+            return "OFF";
+        }
+
+        String upper = value.trim().toUpperCase();
+        switch (upper) {
+            case "OFF":
+            case "AUS":
+                return "OFF";
+            case "MEDIUM":
+                return "MEDIUM";
+            case "LARGE":
+                return "LARGE";
+            // Legacy values are mapped to the nearest currently supported option.
+            case "SMALL":
+                return "MEDIUM";
+            case "XLARGE":
+                return "LARGE";
+            default:
+                return "OFF";
+        }
+    }
+
     @FXML
     private void handleBrowseBackupLocation() {
         DirectoryChooser chooser = new DirectoryChooser();
@@ -277,33 +297,6 @@ public class SettingsController {
         }
     }
     
-    
-    @FXML
-    private void handleOptimizeDatabase() {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle(i18n.getString("settings.backup.optimize.title"));
-        confirm.setHeaderText(i18n.getString("settings.backup.optimize.header"));
-        confirm.setContentText(i18n.getString("settings.backup.optimize.message"));
-        FontSizeManager.getInstance().applyToAlert(confirm);
-        
-        confirm.showAndWait().ifPresent(response -> {
-            if (response == ButtonType.OK) {
-                try {
-                    // Run database optimization
-                    DatabaseIndexManager.createSearchIndexes();
-                    DatabaseIndexManager.analyzeStatistics();
-                    
-                    app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport(i18n.getString("settings.backup.optimize.title"), "success", 
-                            i18n.getString("notification.backup.optimize.success"));
-                } catch (Exception e) {
-                    app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport(i18n.getString("settings.backup.optimize.title"), "failed", 
-                            i18n.getString("notification.backup.optimize.failed", e.getMessage()));
-                }
-            }
-        });
-    }
     
     // Dropdown Management Methods
     
@@ -436,22 +429,40 @@ public class SettingsController {
             return;
         }
         
-        // Update password
-        boolean success = userService.updatePassword(currentUser.getId(), newPassword);
-        if (success) {
+        // Update password and rotate recovery key atomically
+        String newRecoveryKey = userService.updatePasswordAndRotateRecoveryKey(currentUser.getId(), newPassword);
+        if (newRecoveryKey != null) {
             // Clear fields
             current_password.clear();
             new_password.clear();
             confirm_new_password.clear();
-            
-            showAlert(Alert.AlertType.INFORMATION, i18n.getString("alert.success.title"), 
-                     i18n.getString("settings.account.password.update.success.title"), 
-                     i18n.getString("settings.account.password.update.success.message"));
+
+            showOneTimeRecoveryKeyDialog(newRecoveryKey);
         } else {
             showAlert(Alert.AlertType.ERROR, i18n.getString("alert.error.update.title"), 
                      i18n.getString("settings.account.password.update.failed"), 
                      i18n.getString("settings.account.password.update.failed.detail"));
         }
+    }
+
+    private void showOneTimeRecoveryKeyDialog(String recoveryKey) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.setTitle(i18n.getString("settings.account.password.update.success.title"));
+        alert.setHeaderText(i18n.getString("settings.account.recovery.header"));
+
+        Label infoLabel = new Label(i18n.getString("settings.account.recovery.success.message"));
+        Label warningLabel = new Label(i18n.getString("settings.account.recovery.warning"));
+        warningLabel.setWrapText(true);
+
+        TextField recoveryKeyField = new TextField(recoveryKey);
+        recoveryKeyField.setEditable(false);
+        recoveryKeyField.setFocusTraversable(false);
+        recoveryKeyField.setStyle("-fx-font-family: 'monospace'; -fx-font-size: 14px; -fx-font-weight: bold;");
+
+        VBox content = new VBox(10, infoLabel, recoveryKeyField, warningLabel);
+        content.setPrefWidth(520);
+        alert.getDialogPane().setContent(content);
+        alert.showAndWait();
     }
     
     // Helper method to show alerts

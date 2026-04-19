@@ -8,15 +8,25 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "thesis", indexes = {
+@Table(
+    name = "thesis",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uq_thesis_duplicate_key_norm",
+            columnNames = {"student_id", "degree", "field_of_study", "submitted_date_norm"}
+        )
+    },
+    indexes = {
     @Index(name = "idx_thesis_student_id", columnList = "student_id"),
+    @Index(name = "idx_thesis_examiner", columnList = "examiner"),
+    @Index(name = "idx_thesis_reviewer", columnList = "reviewer"),
+    @Index(name = "idx_thesis_start_date", columnList = "start_date"),
     @Index(name = "idx_thesis_end_date", columnList = "end_date"),
     @Index(name = "idx_thesis_submitted_date", columnList = "submitted_date"),
     @Index(name = "idx_thesis_deadline_pending", columnList = "submitted_date, end_date, deadline_email_sent"),
     @Index(name = "idx_thesis_registration_pending", columnList = "registration_email_sent"),
     @Index(name = "idx_thesis_submission_pending", columnList = "submission_email_sent"),
-    @Index(name = "idx_thesis_updated_at", columnList = "updated_at"),
-    @Index(name = "idx_thesis_duplicate_check", columnList = "student_id, degree, field_of_study, submitted_date")
+    @Index(name = "idx_thesis_updated_at", columnList = "updated_at")
 })
 public class Thesis {
 
@@ -25,7 +35,7 @@ public class Thesis {
     private Long id;
 
     // Student information (merged from Student entity)
-    @Column(name = "student_id", nullable = false, unique = true)
+    @Column(name = "student_id", nullable = false)
     private String studentId;
 
     @Column(name = "name", nullable = false)
@@ -79,6 +89,14 @@ public class Thesis {
 
     @Column(name = "submitted_date")
     private LocalDate submittedDate;
+
+    @Column(
+        name = "submitted_date_norm",
+        insertable = false,
+        updatable = false,
+        columnDefinition = "DATE AS (COALESCE(submitted_date, DATE '1400-01-01'))"
+    )
+    private LocalDate submittedDateNorm;
 
     @Column(name = "preferred_lang")
     private String preferredLang = "DE";

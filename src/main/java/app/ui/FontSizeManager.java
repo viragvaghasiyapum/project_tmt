@@ -15,7 +15,7 @@ public class FontSizeManager {
     private static FontSizeManager instance;
     private ConfigService configService;
     
-    private double fontSize = 13.0;
+    private double fontSize = 18.0;
     
     private FontSizeManager() {
         configService = new ConfigService();
@@ -50,25 +50,35 @@ public class FontSizeManager {
     }
     
     /**
-     * Parse font size from setting string (e.g., "Medium (13px)" -> 13.0)
+     * Parse font size from setting string.
      */
     private double parseFontSize(String setting) {
-        if (setting == null) return 13.0;
+        if (setting == null) return 18.0;
 
         String upper = setting.trim().toUpperCase();
         switch (upper) {
             case "SMALL":
-                return 11.0;
+                return 18.0;
             case "MEDIUM":
-                return 13.0;
+                return 18.0;
             case "LARGE":
-                return 15.0;
+                return 22.0;
             case "XLARGE":
-                return 17.0;
+                return 22.0;
             case "OFF":
-                return 13.0;
+                return 18.0;
             default:
                 break;
+        }
+
+        if (upper.startsWith("MEDIUM") || upper.startsWith("MITTEL") || upper.startsWith("SMALL") || upper.startsWith("KLEIN")) {
+            return 18.0;
+        }
+        if (upper.startsWith("LARGE") || upper.startsWith("GROSS") || upper.startsWith("XLARGE") || upper.startsWith("EXTRA")) {
+            return 22.0;
+        }
+        if (upper.startsWith("OFF") || upper.startsWith("AUS")) {
+            return 18.0;
         }
         
         // Extract number from format "Medium (13px)"
@@ -79,10 +89,10 @@ public class FontSizeManager {
             try {
                 return Double.parseDouble(setting.substring(start + 1, end));
             } catch (NumberFormatException e) {
-                return 13.0;
+                return 18.0;
             }
         }
-        return 13.0;
+        return 18.0;
     }
     
     /**

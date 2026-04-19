@@ -80,16 +80,7 @@
             
             <VBox spacing="8" styleClass="import-settings">
                 <Label text="%importexport.import.duplicates" styleClass="section-subtitle"/>
-                
-                <RadioButton fx:id="generateReportRadio" text="%importexport.import.duplicates.report" selected="true" wrapText="true">
-                    <toggleGroup>
-                        <ToggleGroup fx:id="duplicateHandlingGroup"/>
-                    </toggleGroup>
-                </RadioButton>
-                
-                <RadioButton fx:id="skipDuplicatesRadio" text="%importexport.import.duplicates.skip" toggleGroup="$duplicateHandlingGroup" wrapText="true"/>
-                
-                <RadioButton fx:id="updateExistingRadio" text="%importexport.import.duplicates.update" toggleGroup="$duplicateHandlingGroup" wrapText="true"/>
+                <Label text="%importexport.import.duplicates.report" wrapText="true" styleClass="help-text"/>
             </VBox>
             
             <Region VBox.vgrow="ALWAYS" minHeight="20"/>

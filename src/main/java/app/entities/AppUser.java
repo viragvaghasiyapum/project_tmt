@@ -25,6 +25,9 @@ public class AppUser {
     
     @Column(name = "email", length = 255)
     private String email;
+
+    @Column(name = "recovery_key_hash", length = 255)
+    private String recoveryKeyHash;
     
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -93,6 +96,14 @@ public class AppUser {
     
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getRecoveryKeyHash() {
+        return recoveryKeyHash;
+    }
+
+    public void setRecoveryKeyHash(String recoveryKeyHash) {
+        this.recoveryKeyHash = recoveryKeyHash;
     }
     
     public Instant getCreatedAt() {

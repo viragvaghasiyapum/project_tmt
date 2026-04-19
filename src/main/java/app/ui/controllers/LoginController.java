@@ -1,5 +1,6 @@
 package app.ui.controllers;
 
+import app.Main;
 import app.entities.AppUser;
 import app.config.LogManager;
 import app.services.UserService;
@@ -12,6 +13,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
@@ -55,6 +57,9 @@ public class LoginController {
         new Thread(() -> {
             try {
                 Thread.sleep(500); // Simulate authentication delay
+
+                // Ensure first-run core data setup completed before auth queries.
+                Main.getCoreInitializationFuture().join();
                 
                 // Authenticate
                 AppUser user = userService.authenticate(username, password);
@@ -92,6 +97,84 @@ public class LoginController {
         alert.setHeaderText(i18n.getString("login.register.disabled.title"));
         alert.setContentText(i18n.getString("login.register.disabled.message"));
         alert.showAndWait();
+    }
+
+    @FXML
+    private void handleForgotPassword() {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle(i18n.getString("login.forgot.title"));
+        dialog.setHeaderText(i18n.getString("login.forgot.header"));
+
+        ButtonType resetButtonType = new ButtonType(i18n.getString("login.forgot.reset.button"), ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(resetButtonType, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+
+        TextField usernameInput = new TextField();
+        usernameInput.setPromptText(i18n.getString("login.username.prompt"));
+
+        TextField recoveryKeyInput = new TextField();
+        recoveryKeyInput.setPromptText(i18n.getString("login.forgot.recovery.prompt"));
+
+        PasswordField newPasswordInput = new PasswordField();
+        newPasswordInput.setPromptText(i18n.getString("login.forgot.newpassword.prompt"));
+
+        PasswordField confirmPasswordInput = new PasswordField();
+        confirmPasswordInput.setPromptText(i18n.getString("login.forgot.confirmpassword.prompt"));
+
+        grid.add(new Label(i18n.getString("login.username")), 0, 0);
+        grid.add(usernameInput, 1, 0);
+        grid.add(new Label(i18n.getString("login.forgot.recovery.label")), 0, 1);
+        grid.add(recoveryKeyInput, 1, 1);
+        grid.add(new Label(i18n.getString("login.forgot.newpassword.label")), 0, 2);
+        grid.add(newPasswordInput, 1, 2);
+        grid.add(new Label(i18n.getString("login.forgot.confirmpassword.label")), 0, 3);
+        grid.add(confirmPasswordInput, 1, 3);
+
+        dialog.getDialogPane().setContent(grid);
+
+        dialog.setResultConverter(buttonType -> {
+            if (buttonType != resetButtonType) {
+                return null;
+            }
+
+            String username = ValidationUtils.sanitize(usernameInput.getText());
+            String recoveryKey = recoveryKeyInput.getText() != null ? recoveryKeyInput.getText().trim() : "";
+            String newPassword = newPasswordInput.getText();
+            String confirmPassword = confirmPasswordInput.getText();
+
+            if (username.isEmpty() || recoveryKey.isEmpty() || newPassword == null || newPassword.isEmpty()) {
+                showError(i18n.getString("login.forgot.error.required"));
+                return null;
+            }
+
+            if (newPassword.length() < 6) {
+                showError(i18n.getString("login.forgot.error.passwordlength"));
+                return null;
+            }
+
+            if (!newPassword.equals(confirmPassword)) {
+                showError(i18n.getString("login.forgot.error.nomatch"));
+                return null;
+            }
+
+            boolean updated = userService.resetPasswordWithRecoveryKey(username, recoveryKey, newPassword);
+            if (!updated) {
+                showError(i18n.getString("login.forgot.error.invalid"));
+                return null;
+            }
+
+            Alert successAlert = new Alert(Alert.AlertType.INFORMATION);
+            successAlert.setTitle(i18n.getString("alert.success.title"));
+            successAlert.setHeaderText(i18n.getString("login.forgot.success.header"));
+            successAlert.setContentText(i18n.getString("login.forgot.success.message"));
+            successAlert.showAndWait();
+            return buttonType;
+        });
+
+        dialog.showAndWait();
     }
     
     private void showError(String message) {
@@ -132,6 +215,7 @@ public class LoginController {
             
             // Set new scene
             Scene scene = new Scene(root, 1400, 900);
+            Main.applyPlatformSceneTweaks(scene);
             
             // Load CSS stylesheet
             scene.getStylesheets().add(getClass().getResource("/styles/main.css").toExternalForm());

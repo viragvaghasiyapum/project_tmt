@@ -15,6 +15,14 @@
     -fx-font-size: 16px;
 }
 
+.root.windows-os {
+    -fx-font-family: "Segoe UI", "Source Sans 3", "Noto Sans", sans-serif;
+}
+
+.root.mac-os {
+    -fx-font-family: "SF Pro Text", "Helvetica Neue", "Source Sans 3", sans-serif;
+}
+
 /* Header Bar */
 .header-bar {
     -fx-background-color: linear-gradient(to bottom, #2c3e50, #34495e);

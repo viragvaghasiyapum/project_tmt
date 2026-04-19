@@ -7,13 +7,20 @@ import app.utils.I18nManager;
 import app.utils.ThesisValidation;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
+import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.query.Query;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 public class ThesisService {
+
+    private static final int MIN_PARTIAL_FILTER_LENGTH = 3;
+    private static final Map<String, List<String>> distinctValuesCache = new HashMap<>();
     
     private final ConfigService configService;
     
@@ -219,6 +226,7 @@ public class ThesisService {
             transaction = session.beginTransaction();
             session.merge(thesis);
             transaction.commit();
+            clearDistinctValuesCache();
             return true;
         } catch (Exception e) {
             if (transaction != null) {
@@ -241,6 +249,7 @@ public class ThesisService {
             transaction = session.beginTransaction();
             session.merge(thesis);
             transaction.commit();
+            clearDistinctValuesCache();
             return true;
         } catch (Exception e) {
             if (transaction != null) {
@@ -262,6 +271,7 @@ public class ThesisService {
             transaction = session.beginTransaction();
             session.remove(session.contains(thesis) ? thesis : session.merge(thesis));
             transaction.commit();
+            clearDistinctValuesCache();
         } catch (Exception e) {
             if (transaction != null) {
                 transaction.rollback();
@@ -273,11 +283,100 @@ public class ThesisService {
 
     private void notifyPersistenceError(String messageKey, Exception e) {
         I18nManager i18n = I18nManager.getInstance();
+
+        if (isDuplicateConstraintViolation(e)) {
+            DesktopNotificationService.getInstance().notify(
+                i18n.getString("notification.thesis.title"),
+                "failed",
+                i18n.getString("validation.error.duplicate.combination")
+            );
+            return;
+        }
+
         DesktopNotificationService.getInstance().notify(
             i18n.getString("notification.thesis.title"),
             "failed",
             i18n.getString(messageKey, e.getMessage())
         );
+    }
+
+    private boolean isDuplicateConstraintViolation(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof ConstraintViolationException) {
+                return true;
+            }
+
+            if (current instanceof java.sql.SQLIntegrityConstraintViolationException) {
+                return true;
+            }
+
+            if (current instanceof SQLException sqlException) {
+                if ("23505".equals(sqlException.getSQLState())) {
+                    return true;
+                }
+            }
+
+            String message = current.getMessage();
+            if (message != null && message.toLowerCase().contains("uq_thesis_duplicate_key_norm")) {
+                return true;
+            }
+
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    /**
+     * Get distinct non-empty values for a filterable thesis field.
+     * Results are cached and automatically invalidated on thesis save/delete.
+     */
+    public List<String> getDistinctFieldValues(String fieldKey) {
+        if (fieldKey == null || fieldKey.trim().isEmpty()) {
+            return List.of();
+        }
+
+        String normalizedKey = fieldKey.trim();
+        if (distinctValuesCache.containsKey(normalizedKey)) {
+            return new ArrayList<>(distinctValuesCache.get(normalizedKey));
+        }
+
+        String entityField = mapDistinctFieldKey(normalizedKey);
+        if (entityField == null) {
+            return List.of();
+        }
+
+        String hql = "SELECT DISTINCT t." + entityField +
+            " FROM Thesis t WHERE t." + entityField +
+            " IS NOT NULL AND TRIM(t." + entityField + ") <> '' ORDER BY LOWER(t." + entityField + ")";
+
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            List<String> values = session.createQuery(hql, String.class)
+                .setReadOnly(true)
+                .getResultList();
+
+            List<String> safeValues = values != null ? values : List.of();
+            distinctValuesCache.put(normalizedKey, new ArrayList<>(safeValues));
+            return new ArrayList<>(safeValues);
+        } catch (Exception e) {
+            LogManager.logSystemError("Error fetching distinct values for field '" + normalizedKey + "': ", e);
+            return List.of();
+        }
+    }
+
+    public static void clearDistinctValuesCache() {
+        distinctValuesCache.clear();
+    }
+
+    private String mapDistinctFieldKey(String fieldKey) {
+        return switch (fieldKey) {
+            case "degree" -> "degree";
+            case "fieldOfStudy" -> "fieldOfStudy";
+            case "examiner" -> "examiner";
+            case "reviewer" -> "reviewer";
+            case "preferredLang" -> "preferredLang";
+            default -> null;
+        };
     }
     
     /**
@@ -477,64 +576,63 @@ public class ThesisService {
      * Add filter conditions to HQL query
      */
     private void addFilterConditions(StringBuilder hql, List<Object> parameters, FilterCriteria filters) {
-        // Student ID range
-        if (filters.getStudentIdFrom() != null && !filters.getStudentIdFrom().trim().isEmpty()) {
-            hql.append(" AND t.studentId >= ?").append(parameters.size() + 1);
-            parameters.add(filters.getStudentIdFrom());
-        }
-        if (filters.getStudentIdTo() != null && !filters.getStudentIdTo().trim().isEmpty()) {
-            hql.append(" AND t.studentId <= ?").append(parameters.size() + 1);
-            parameters.add(filters.getStudentIdTo());
-        }
+        // Student ID optimized partial match:
+        // - shorter than minimum: ignore partial filter
+        // - longer inputs: prefix match to keep index-compatibility
+        addOptimizedPrefixFilter(hql, parameters, "t.studentId", filters.getStudentId());
         
         // Student name (LIKE)
-        if (filters.getStudentName() != null && !filters.getStudentName().trim().isEmpty()) {
+        String studentName = normalizePartialFilter(filters.getStudentName());
+        if (studentName != null) {
             hql.append(" AND (LOWER(t.name) LIKE LOWER(?").append(parameters.size() + 1).append(")")
                .append(" OR LOWER(t.surname) LIKE LOWER(?").append(parameters.size() + 2).append("))");
-            parameters.add("%" + filters.getStudentName() + "%");
-            parameters.add("%" + filters.getStudentName() + "%");
+            parameters.add("%" + studentName + "%");
+            parameters.add("%" + studentName + "%");
         }
         
         // Student email (LIKE)
-        if (filters.getStudentEmail() != null && !filters.getStudentEmail().trim().isEmpty()) {
+        String studentEmail = normalizePartialFilter(filters.getStudentEmail());
+        if (studentEmail != null) {
             hql.append(" AND LOWER(t.uniEmail) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getStudentEmail() + "%");
+            parameters.add("%" + studentEmail + "%");
         }
         
         // Degree (LIKE)
-        if (filters.getDegree() != null && !filters.getDegree().trim().isEmpty()) {
+        String degree = normalizePartialFilter(filters.getDegree());
+        if (degree != null) {
             hql.append(" AND LOWER(t.degree) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getDegree() + "%");
+            parameters.add("%" + degree + "%");
         }
         
         // Field of Study (LIKE)
-        if (filters.getFieldOfStudy() != null && !filters.getFieldOfStudy().trim().isEmpty()) {
+        String fieldOfStudy = normalizePartialFilter(filters.getFieldOfStudy());
+        if (fieldOfStudy != null) {
             hql.append(" AND LOWER(t.fieldOfStudy) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getFieldOfStudy() + "%");
+            parameters.add("%" + fieldOfStudy + "%");
         }
         
-        // Exam Regulations (LIKE)
-        if (filters.getExamRegulations() != null && !filters.getExamRegulations().trim().isEmpty()) {
-            hql.append(" AND LOWER(t.examinationRegulations) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getExamRegulations() + "%");
-        }
+        // Exam regulations optimized partial match (same strategy as Student ID)
+        addOptimizedPrefixFilter(hql, parameters, "t.examinationRegulations", filters.getExamRegulations());
         
         // Title (LIKE)
-        if (filters.getTitle() != null && !filters.getTitle().trim().isEmpty()) {
+        String title = normalizePartialFilter(filters.getTitle());
+        if (title != null) {
             hql.append(" AND LOWER(t.title) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getTitle() + "%");
+            parameters.add("%" + title + "%");
         }
         
         // Examiner (LIKE)
-        if (filters.getExaminer() != null && !filters.getExaminer().trim().isEmpty()) {
+        String examiner = normalizePartialFilter(filters.getExaminer());
+        if (examiner != null) {
             hql.append(" AND LOWER(t.examiner) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getExaminer() + "%");
+            parameters.add("%" + examiner + "%");
         }
         
         // Reviewer (LIKE)
-        if (filters.getReviewer() != null && !filters.getReviewer().trim().isEmpty()) {
+        String reviewer = normalizePartialFilter(filters.getReviewer());
+        if (reviewer != null) {
             hql.append(" AND LOWER(t.reviewer) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getReviewer() + "%");
+            parameters.add("%" + reviewer + "%");
         }
         
         // Start Date Range
@@ -588,15 +686,17 @@ public class ThesisService {
         }
         
         // Preferred Language (LIKE)
-        if (filters.getPreferredLang() != null && !filters.getPreferredLang().trim().isEmpty()) {
+        String preferredLang = normalizePartialFilter(filters.getPreferredLang());
+        if (preferredLang != null) {
             hql.append(" AND LOWER(t.preferredLang) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getPreferredLang() + "%");
+            parameters.add("%" + preferredLang + "%");
         }
         
         // Comment (LIKE) - Handle NULL values properly
-        if (filters.getComment() != null && !filters.getComment().trim().isEmpty()) {
+        String comment = normalizePartialFilter(filters.getComment());
+        if (comment != null) {
             hql.append(" AND t.comment IS NOT NULL AND LOWER(t.comment) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getComment() + "%");
+            parameters.add("%" + comment + "%");
         }
         
         // Alumni Participation
@@ -665,9 +765,10 @@ public class ThesisService {
         }
         
         // Research Group (LIKE)
-        if (filters.getResearchGroup() != null && !filters.getResearchGroup().trim().isEmpty()) {
+        String researchGroup = normalizePartialFilter(filters.getResearchGroup());
+        if (researchGroup != null) {
             hql.append(" AND LOWER(t.researchGroup) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getResearchGroup() + "%");
+            parameters.add("%" + researchGroup + "%");
         }
         
         // Extension 1 Range
@@ -741,9 +842,10 @@ public class ThesisService {
         }
         
         // Form Version (LIKE)
-        if (filters.getFormVersion() != null && !filters.getFormVersion().trim().isEmpty()) {
+        String formVersion = normalizePartialFilter(filters.getFormVersion());
+        if (formVersion != null) {
             hql.append(" AND LOWER(t.formVersion) LIKE LOWER(?").append(parameters.size() + 1).append(")");
-            parameters.add("%" + filters.getFormVersion() + "%");
+            parameters.add("%" + formVersion + "%");
         }
         
         // Is External Thesis
@@ -801,6 +903,29 @@ public class ThesisService {
                     break;
             }
         }
+    }
+
+    private void addOptimizedPrefixFilter(StringBuilder hql, List<Object> parameters, String field, String rawValue) {
+        String value = normalizePartialFilter(rawValue);
+        if (value == null) {
+            return;
+        }
+
+        hql.append(" AND LOWER(").append(field).append(") LIKE LOWER(?").append(parameters.size() + 1).append(")");
+        parameters.add(value + "%");
+    }
+
+    private String normalizePartialFilter(String rawValue) {
+        if (rawValue == null) {
+            return null;
+        }
+
+        String value = rawValue.trim();
+        if (value.length() < MIN_PARTIAL_FILTER_LENGTH) {
+            return null;
+        }
+
+        return value;
     }
 
     /**

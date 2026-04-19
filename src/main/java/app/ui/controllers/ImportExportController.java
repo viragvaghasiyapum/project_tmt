@@ -32,10 +32,6 @@ public class ImportExportController {
     @FXML private DatePicker fromDatePicker;
     @FXML private DatePicker toDatePicker;
     
-    @FXML private RadioButton skipDuplicatesRadio;
-    @FXML private RadioButton updateExistingRadio;
-    @FXML private RadioButton generateReportRadio;
-    @FXML private ToggleGroup duplicateHandlingGroup;
     @FXML private ProgressBar progressBar;
     @FXML private TextArea logArea;
     @FXML private Label statusLabel;
@@ -187,9 +183,7 @@ public class ImportExportController {
         File file = chooser.showOpenDialog(stage);
 
         if (file != null) {
-            boolean skipDuplicates = skipDuplicatesRadio.isSelected();
-            boolean generateReport = generateReportRadio.isSelected();
-            // updateExistingRadio means we DON'T skip duplicates, we update them
+            boolean generateReport = true;
 
             // Show progress overlay and freeze UI
             showProgressDialog(i18n.getString("importexport.progress.import.title"));
@@ -199,7 +193,7 @@ public class ImportExportController {
             // Run in background thread
             new Thread(() -> {
                 try {
-                    CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(file, skipDuplicates, generateReport, percentage -> {
+                    CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(file, generateReport, percentage -> {
                         String status;
                         if (percentage <= 10) {
                             status = i18n.getString("importexport.progress.import.parsing");
@@ -214,7 +208,6 @@ public class ImportExportController {
                         hideProgressDialog();
                         logArea.appendText(i18n.getString("importexport.log.import.completed") + "\n");
                         logArea.appendText(i18n.getString("importexport.log.import.imported", result.getTotalImported()) + "\n");
-                        logArea.appendText(i18n.getString("importexport.log.import.updated", result.getTotalUpdated()) + "\n");
                         logArea.appendText(i18n.getString("importexport.log.import.skipped", result.getTotalSkipped()) + "\n");
                         if (result.getTotalReported() > 0) {
                             logArea.appendText(i18n.getString("importexport.log.import.duplicates", result.getTotalReported()) + "\n");
@@ -245,14 +238,13 @@ public class ImportExportController {
                         } else if (result.getTotalReported() > 0) {
                             // Report mode without file
                             details = i18n.getString("importexport.notify.import.stats.report",
-                                result.getTotalImported(), result.getTotalUpdated(),
-                                result.getTotalSkipped(), result.getTotalReported(), result.getTotalErrors());
+                                result.getTotalImported(), result.getTotalSkipped(),
+                                result.getTotalReported(), result.getTotalErrors());
                             status = result.hasErrors() ? "exception" : "successful";
                         } else {
-                            // Normal import/update mode
+                            // Normal import mode
                             details = i18n.getString("importexport.notify.import.stats",
-                                result.getTotalImported(), result.getTotalUpdated(),
-                                result.getTotalSkipped(), result.getTotalErrors());
+                                result.getTotalImported(), result.getTotalSkipped(), result.getTotalErrors());
                             status = result.hasErrors() ? "exception" : "successful";
                         }
                         app.services.DesktopNotificationService.getInstance().notifyImportExport(

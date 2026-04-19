@@ -104,18 +104,6 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
                 if (validateFields()) {
                     Thesis t = createThesisFromFields();
                     if (t != null) {
-                        // Check for duplicate thesis (same student_id + degree + field_of_study + submitted_date)
-                        Long excludeId = isEditMode ? existingThesis.getId() : null;
-                        if (ThesisValidation.existsDuplicate(t.getStudentId(), t.getDegree(), t.getFieldOfStudy(), t.getSubmittedDate(), excludeId)) {
-                            // Show error alert
-                            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
-                            alert.setTitle(i18n.getString("thesisgrid.duplicate.title"));
-                            alert.setHeaderText(i18n.getString("thesisgrid.duplicate.header"));
-                            alert.setContentText(i18n.getString("thesisgrid.duplicate.message"));
-                            alert.showAndWait();
-                            return null;
-                        }
-                        
                         thesisService.saveSanitized(t);
                         return t;
                     }
@@ -646,16 +634,6 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         for (String error : ThesisValidation.validateThesisData(thesisToValidate)) {
             errors.append("• ").append(error).append("\n");
         }
-
-        // Duplicate check (for both add and edit modes)
-        String duplicateError = ThesisValidation.checkDuplicateThesis(
-            thesisToValidate.getStudentId(),
-            thesisToValidate.getDegree(),
-            thesisToValidate.getFieldOfStudy(),
-            thesisToValidate.getSubmittedDate(),
-            isEditMode ? existingThesis.getId() : null,
-            thesisService);
-        if (duplicateError != null) errors.append("• ").append(duplicateError).append("\n");
         
         if (errors.length() > 0) {
             app.services.DesktopNotificationService.getInstance()

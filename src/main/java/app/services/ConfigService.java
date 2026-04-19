@@ -214,6 +214,10 @@ public class ConfigService {
                 String cacheKey = category + ":" + key;
                 settingsCache.put(cacheKey, value);
             }
+
+            if ("general".equals(category) && "language".equals(key)) {
+                StartupPreferences.setLastLanguage(value);
+            }
         } catch (Exception e) {
             if (transaction != null && transaction.getStatus().canRollback()) {
                 transaction.rollback();

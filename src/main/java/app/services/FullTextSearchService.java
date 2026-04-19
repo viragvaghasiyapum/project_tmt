@@ -41,7 +41,7 @@ public class FullTextSearchService {
                     
                     // Create full-text index on THESIS table (now includes all student fields)
                     executeUpdate(connection, 
-                        "CALL FT_CREATE_INDEX('PUBLIC', 'THESIS', 'TITLE,EXAMINER,REVIEWER,COMMENT,NAME,SURNAME,STUDENT_ID,UNI_EMAIL,PRIVATE_EMAIL')");
+                        "CALL FT_CREATE_INDEX('PUBLIC', 'THESIS', 'TITLE,EXAMINER,REVIEWER,NAME,SURNAME,STUDENT_ID,UNI_EMAIL,PRIVATE_EMAIL')");
                     
                 } catch (Exception e) {
                     LogManager.logSystemError("Error initializing full-text indexes: ", e);

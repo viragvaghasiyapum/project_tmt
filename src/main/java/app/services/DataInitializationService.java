@@ -42,8 +42,8 @@ public class DataInitializationService {
             transaction = session.beginTransaction();
 
             // Ensure required default users exist
-            ensureDefaultUser(session, "admin", "admin", "ADMIN");
-            ensureDefaultUser(session, "temp", "temp", "TEMP");
+            ensureDefaultUser(session, "admin", "admin", "ADMIN", "admin-recovery");
+            ensureDefaultUser(session, "temp", "temp", "TEMP", "temp-recovery");
             
             // Clear old dropdown structure (migration)
             clearOldDropdownCategories(session);
@@ -101,26 +101,30 @@ public class DataInitializationService {
 
     public boolean isDatabaseEmpty() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Long userCount = session.createQuery("SELECT COUNT(u) FROM AppUser u", Long.class)
+            Long thesisCount = session.createQuery("SELECT COUNT(t) FROM Thesis t", Long.class)
                     .getSingleResult();
-            return userCount == null || userCount == 0;
+            return thesisCount == null || thesisCount == 0;
         } catch (Exception e) {
             LogManager.logSystemError("Error checking database: ", e);
             return true;
         }
     }
 
-    private void ensureDefaultUser(Session session, String username, String password, String role) {
-        Long userCount = session.createQuery(
-            "SELECT COUNT(u) FROM AppUser u WHERE u.username = :username", Long.class)
+    private void ensureDefaultUser(Session session, String username, String password, String role, String recoveryKey) {
+        AppUser existingUser = session.createQuery(
+            "FROM AppUser u WHERE u.username = :username", AppUser.class)
             .setParameter("username", username)
-            .getSingleResult();
+            .uniqueResult();
 
-        if (userCount != null && userCount > 0) {
+        if (existingUser != null) {
+            if (existingUser.getRecoveryKeyHash() == null || existingUser.getRecoveryKeyHash().isBlank()) {
+                existingUser.setRecoveryKeyHash(hashPassword(recoveryKey));
+            }
             return;
         }
 
         AppUser user = new AppUser(username, hashPassword(password), role);
+        user.setRecoveryKeyHash(hashPassword(recoveryKey));
         session.persist(user);
     }
     
