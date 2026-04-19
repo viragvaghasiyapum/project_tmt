@@ -16,8 +16,8 @@ build-deb:
   stage: build
   image: maven:3.9.9-eclipse-temurin-21
   before_script:
-    - apt-get update
-    - apt-get install -y --no-install-recommends fakeroot dpkg-dev unzip curl
+    - apt-get -o APT::Sandbox::User=root update
+    - apt-get -o APT::Sandbox::User=root install -y --no-install-recommends fakeroot dpkg-dev unzip curl
     - chmod +x scripts/package-linux.sh
   script:
     - ./scripts/package-linux.sh
