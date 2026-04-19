@@ -38,12 +38,13 @@ class BackupSchedulerServiceDeepIT extends IntegrationTestBase {
         backupDb.setAccessible(true);
         try {
             String dbBackupPath = (String) backupDb.invoke(service, backupDir, "TS1");
-            assertTrue(dbBackupPath.contains("tmt_db_TS1.mv.db") || dbBackupPath.contains("Database file not found"));
-            if (dbBackupPath.contains("tmt_db_TS1.mv.db")) {
+            assertTrue(dbBackupPath.contains("tmt_db_TS1.zip"));
+            if (dbBackupPath.contains("tmt_db_TS1.zip")) {
                 assertTrue(Files.exists(Path.of(dbBackupPath)));
             }
         } catch (Exception ex) {
-            assertTrue(String.valueOf(ex.getCause()).toLowerCase().contains("locked"));
+            assertNotNull(ex.getCause());
+            assertTrue(String.valueOf(ex.getCause()).toLowerCase().contains("failed to backup database"));
         }
 
         Method exportCsv = BackupSchedulerService.class.getDeclaredMethod("exportCsvBackup", Path.class, String.class);

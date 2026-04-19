@@ -21,7 +21,7 @@ public class MailtoLinkService {
     private ConfigService configService;
     private I18nManager i18n;
     
-    private MailtoLinkService() {
+    protected MailtoLinkService() {
         this.configService = new ConfigService();
         this.i18n = I18nManager.getInstance();
     }
@@ -230,7 +230,7 @@ public class MailtoLinkService {
     /**
      * Core method to open mailto link
      */
-    private void openMailtoLink(String to, String subject, String body) throws Exception {
+    protected void openMailtoLink(String to, String subject, String body) throws Exception {
         // URL encode parameters using percent-encoding (spaces as %20, not +)
         String encodedTo = URLEncoder.encode(to, StandardCharsets.UTF_8.toString()).replace("+", "%20");
         String encodedSubject = URLEncoder.encode(subject, StandardCharsets.UTF_8.toString()).replace("+", "%20");

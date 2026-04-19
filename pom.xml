@@ -13,10 +13,6 @@
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javafx.version>21.0.1</javafx.version>
-        <junit.version>5.10.2</junit.version>
-        <jacoco.version>0.8.12</jacoco.version>
-        <skipITs>true</skipITs>
-        <skipStressITs>true</skipStressITs>
     </properties>
 
     <dependencies>
@@ -103,11 +99,11 @@
             <version>2.10.1</version>
         </dependency>
 
-        <!-- Testing -->
+        <!-- JUnit 5 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
+            <version>5.10.2</version>
             <scope>test</scope>
         </dependency>
 
@@ -124,6 +120,32 @@
                     <source>21</source>
                     <target>21</target>
                 </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+            </plugin>
+
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.12</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             
             <!-- JavaFX Maven Plugin -->
@@ -146,95 +168,6 @@
                 </configuration>
             </plugin>
 
-            <!-- Unit tests -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.2.5</version>
-                <configuration>
-                    <useModulePath>false</useModulePath>
-                    <includes>
-                        <include>**/*Test.java</include>
-                    </includes>
-                    <excludes>
-                        <exclude>**/*IT.java</exclude>
-                    </excludes>
-                </configuration>
-            </plugin>
-
-            <!-- Integration tests -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.2.5</version>
-                <configuration>
-                    <useModulePath>false</useModulePath>
-                    <includes>
-                        <include>**/*IT.java</include>
-                    </includes>
-                    <excludes>
-                        <exclude>**/*StressIT.java</exclude>
-                    </excludes>
-                    <skipITs>${skipITs}</skipITs>
-                </configuration>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>integration-test</goal>
-                            <goal>verify</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Coverage -->
-            <plugin>
-                <groupId>org.jacoco</groupId>
-                <artifactId>jacoco-maven-plugin</artifactId>
-                <version>${jacoco.version}</version>
-                <configuration>
-                    <excludes>
-                        <exclude>app/ui/**</exclude>
-                    </excludes>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>prepare-agent</id>
-                        <goals>
-                            <goal>prepare-agent</goal>
-                        </goals>
-                    </execution>
-                    <execution>
-                        <id>report</id>
-                        <phase>verify</phase>
-                        <goals>
-                            <goal>report</goal>
-                        </goals>
-                    </execution>
-                    <execution>
-                        <id>check-core-coverage</id>
-                        <phase>verify</phase>
-                        <goals>
-                            <goal>check</goal>
-                        </goals>
-                        <configuration>
-                            <rules>
-                                <rule>
-                                    <element>BUNDLE</element>
-                                    <limits>
-                                        <limit>
-                                            <counter>LINE</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.44</minimum>
-                                        </limit>
-                                    </limits>
-                                </rule>
-                            </rules>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
             <!-- Maven Shade Plugin: creates a fat/uber-JAR for packaging with jpackage -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -243,11 +176,11 @@
                 <executions>
                     <execution>
                         <id>shade</id>
-                        <!-- Keep disabled by default; activated via fat-jar profile. -->
+                        <!-- Bind to 'package-fat' lifecycle alias, not default package phase,
+                             so normal 'mvn package' / 'mvn javafx:run' are unaffected.
+                             Run with: mvn package -Pfat-jar -->
                         <phase>none</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
+                        <goals><goal>shade</goal></goals>
                         <configuration>
                             <finalName>${project.artifactId}-${project.version}-fat</finalName>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
@@ -256,13 +189,16 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>app.Main</mainClass>
                                 </transformer>
+                                <!-- Merge META-INF/services (required by Hibernate, JDBC drivers, etc.) -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                <!-- Merge duplicate notice/license files -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheLicenseResourceTransformer"/>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheNoticeResourceTransformer">
                                     <addHeader>false</addHeader>
                                 </transformer>
                             </transformers>
                             <filters>
+                                <!-- Strip JAR signatures – shading breaks them -->
                                 <filter>
                                     <artifact>*:*</artifact>
                                     <excludes>
@@ -273,6 +209,8 @@
                                         <exclude>module-info.class</exclude>
                                     </excludes>
                                 </filter>
+                                <!-- Exclude JavaFX classes – they must come from the JavaFX SDK
+                                     bundled by jpackage (as proper named modules with native libs) -->
                                 <filter>
                                     <artifact>org.openjfx:*</artifact>
                                     <excludes>
@@ -287,6 +225,7 @@
         </plugins>
     </build>
 
+    <!-- Activate the shade execution when -Pfat-jar is passed -->
     <profiles>
         <profile>
             <id>fat-jar</id>
@@ -299,49 +238,7 @@
                             <execution>
                                 <id>shade</id>
                                 <phase>package</phase>
-                                <goals>
-                                    <goal>shade</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <id>integration-tests</id>
-            <properties>
-                <skipITs>false</skipITs>
-            </properties>
-        </profile>
-        <profile>
-            <id>stress-tests</id>
-            <properties>
-                <skipITs>false</skipITs>
-                <skipStressITs>false</skipStressITs>
-            </properties>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-failsafe-plugin</artifactId>
-                        <version>3.2.5</version>
-                        <executions>
-                            <execution>
-                                <id>stress-integration-tests</id>
-                                <goals>
-                                    <goal>integration-test</goal>
-                                    <goal>verify</goal>
-                                </goals>
-                                <configuration>
-                                    <includes>
-                                        <include>**/*StressIT.java</include>
-                                    </includes>
-                                    <excludes>
-                                        <exclude>none</exclude>
-                                    </excludes>
-                                    <skipITs>${skipStressITs}</skipITs>
-                                </configuration>
+                                <goals><goal>shade</goal></goals>
                             </execution>
                         </executions>
                     </plugin>

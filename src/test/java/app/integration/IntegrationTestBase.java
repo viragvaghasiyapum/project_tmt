@@ -26,15 +26,22 @@ public abstract class IntegrationTestBase {
 
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             session.beginTransaction();
-            session.createNativeQuery("DELETE FROM thesis").executeUpdate();
-            session.createNativeQuery("DELETE FROM students").executeUpdate();
-            session.createNativeQuery("DELETE FROM users").executeUpdate();
-            session.createNativeQuery("DELETE FROM config").executeUpdate();
+            deleteIfExists(session, "thesis");
+            deleteIfExists(session, "users");
+            deleteIfExists(session, "config");
             session.getTransaction().commit();
         }
 
         ConfigService.clearDropdownCache();
         ConfigService.clearSettingsCache();
+    }
+
+    private void deleteIfExists(Session session, String tableName) {
+        try {
+            session.createNativeQuery("DELETE FROM " + tableName).executeUpdate();
+        } catch (Exception ignored) {
+            // Some tests run before all tables are created; skip missing tables.
+        }
     }
 
     private void resetBackupSchedulerSingleton() {
