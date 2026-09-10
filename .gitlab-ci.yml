@@ -37,8 +37,10 @@ test:
   # The suite starts the JavaFX toolkit, which needs a display + GTK/GL libs.
   # Install them and run the tests under a virtual framebuffer (Xvfb).
   before_script:
-    - apt-get update -qq
-    - apt-get install -y -qq --no-install-recommends xvfb libgtk-3-0 libglib2.0-0 libgl1 libgl1-mesa-dri libglu1-mesa libxtst6 libxrender1 libxi6 libfreetype6
+    # Shared runners run the container without the privilege to drop to apt's
+    # "_apt" sandbox user, so disable apt sandboxing (APT::Sandbox::User=root).
+    - apt-get -o APT::Sandbox::User=root update -qq
+    - apt-get -o APT::Sandbox::User=root install -y -qq --no-install-recommends xvfb libgtk-3-0 libglib2.0-0 libgl1 libgl1-mesa-dri libglu1-mesa libxtst6 libxrender1 libxi6 libfreetype6
   script:
     - xvfb-run -a mvn $MAVEN_CLI_OPTS verify
   artifacts:
