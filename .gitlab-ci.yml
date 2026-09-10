@@ -1,7 +1,9 @@
 # GitLab CI/CD for Thesis Management Tool (TMT)
 # Runs on every push and merge request: compile, unit/integration tests, package JAR.
+#
+# Uses the official Maven image (Maven + JDK 21). A plain JDK image has no `mvn`.
 
-image: eclipse-temurin:21-jdk
+image: maven:3.9-eclipse-temurin-21
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
@@ -32,8 +34,13 @@ validate:
 
 test:
   stage: test
+  # The suite starts the JavaFX toolkit, which needs a display + GTK/GL libs.
+  # Install them and run the tests under a virtual framebuffer (Xvfb).
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends xvfb libgtk-3-0 libglib2.0-0 libgl1 libgl1-mesa-dri libglu1-mesa libxtst6 libxrender1 libxi6 libfreetype6
   script:
-    - mvn $MAVEN_CLI_OPTS verify
+    - xvfb-run -a mvn $MAVEN_CLI_OPTS verify
   artifacts:
     when: always
     expire_in: 1 week
