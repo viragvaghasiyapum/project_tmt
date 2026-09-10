@@ -11,7 +11,28 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class QRScannerService {
-    
+
+    /** Result of a scanner hardware / connection check (used by UI and tests). */
+    public enum ScannerConnectionState {
+        /** No COM/serial ports detected on this PC. */
+        NO_SERIAL_PORTS,
+        /** Serial ports exist but the scanner is not connected/open. */
+        NOT_CONNECTED,
+        /** Requested port name was not found among available ports. */
+        PORT_NOT_FOUND,
+        /** Port exists but could not be opened (in use, permissions, etc.). */
+        OPEN_FAILED,
+        /** Scanner serial port is open and ready. */
+        CONNECTED
+    }
+
+    public record ScannerConnectionInfo(
+        ScannerConnectionState state,
+        boolean connected,
+        String message,
+        List<String> availablePorts
+    ) {}
+
     private static QRScannerService instance;
     
     private SerialPort comPort;
@@ -32,21 +53,67 @@ public class QRScannerService {
     }
     
     /**
+     * Returns true when the OS reports at least one serial/COM port.
+     */
+    public boolean hasSerialPortsAvailable() {
+        return SerialPort.getCommPorts().length > 0;
+    }
+
+    /**
+     * Diagnose scanner connectivity for the examination office UI and automated tests.
+     * Does not open a port unless already connected via {@link #connect(String)}.
+     */
+    public ScannerConnectionInfo getConnectionInfo() {
+        List<String> ports = listRawPortEntries();
+        if (ports.isEmpty()) {
+            return new ScannerConnectionInfo(
+                ScannerConnectionState.NO_SERIAL_PORTS,
+                false,
+                "No serial ports detected on this PC. Connect the QR scanner via USB and install its driver.",
+                List.of()
+            );
+        }
+
+        if (isConnected()) {
+            return new ScannerConnectionInfo(
+                ScannerConnectionState.CONNECTED,
+                true,
+                "Scanner connected on " + getCurrentPort(),
+                ports
+            );
+        }
+
+        return new ScannerConnectionInfo(
+            ScannerConnectionState.NOT_CONNECTED,
+            false,
+            "Serial ports are available but the scanner is not connected. Select a port and connect.",
+            ports
+        );
+    }
+
+    /**
      * Get list of available COM ports
      */
     public List<String> getAvailablePorts() {
-        List<String> ports = new ArrayList<>();
-        SerialPort[] serialPorts = SerialPort.getCommPorts();
-        
-        for (SerialPort port : serialPorts) {
-            ports.add(port.getSystemPortName() + " - " + port.getDescriptivePortName());
-        }
-        
+        List<String> ports = listRawPortEntries();
+
         if (ports.isEmpty()) {
             ports.add("No serial ports detected");
         }
-        
+
         return ports;
+    }
+
+    private List<String> listRawPortEntries() {
+        List<String> ports = new ArrayList<>();
+        for (SerialPort port : SerialPort.getCommPorts()) {
+            ports.add(port.getSystemPortName() + " - " + port.getDescriptivePortName());
+        }
+        return ports;
+    }
+
+    static boolean isPlaceholderPortLabel(String portLabel) {
+        return portLabel != null && portLabel.startsWith("No serial ports detected");
     }
     
     /**
@@ -75,6 +142,7 @@ public class QRScannerService {
             
             if (comPort == null) {
                 updateStatus("Port not found: " + portName);
+                connectedProperty.set(false);
                 return false;
             }
             
@@ -88,6 +156,8 @@ public class QRScannerService {
             // Open port
             if (!comPort.openPort()) {
                 updateStatus("Failed to open port: " + portName);
+                connectedProperty.set(false);
+                comPort = null;
                 return false;
             }
             
@@ -111,9 +181,17 @@ public class QRScannerService {
             
         } catch (Exception e) {
             updateStatus("Error: " + e.getMessage());
+            connectedProperty.set(false);
             LogManager.logSystemError("QR Scanner connection error", e);
             return false;
         }
+    }
+
+    /**
+     * Test hook: simulates bytes received from the hardware scanner (requires JavaFX toolkit).
+     */
+    void processIncomingDataForTesting(byte[] data) {
+        handleDataReceived(data);
     }
     
     /**
@@ -218,7 +296,7 @@ public class QRScannerService {
      * Decode data with multiple encoding attempts
      * Tries ISO-8859-1, Windows-1252, and UTF-8 to handle special characters
      */
-    private String decodeData(byte[] data) {
+    String decodeData(byte[] data) {
         // Try ISO-8859-1 first (common for European characters)
         try {
             String decoded = new String(data, "ISO-8859-1");

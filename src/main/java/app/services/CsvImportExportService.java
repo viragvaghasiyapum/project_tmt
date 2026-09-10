@@ -2,6 +2,7 @@ package app.services;
 
 import app.entities.Thesis;
 import app.config.LogManager;
+import app.utils.CsvParsing;
 import app.utils.I18nManager;
 import app.utils.ThesisValidation;
 import org.hibernate.Session;
@@ -30,8 +31,6 @@ public class CsvImportExportService {
     
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final int IMPORT_CHUNK_SIZE = 5;
-    private static final String CSV_DELIMITER = ",";
-    private static final String CSV_QUOTE = "\"";
     private static final String CSV_HEADER = "student_id,name,surname,uni_email,private_email,phone,postal_address," +
             "dob,birth_place,degree,field_of_study,examination_regulations," +
             "title,examiner,reviewer,start_date,end_date,submitted_date," +
@@ -137,42 +136,42 @@ public class CsvImportExportService {
      */
     private String formatThesisAsCsvLine(Thesis thesis) {
         return String.join(",", new String[] {
-            escapeCsv(thesis.getStudentId()),
-            escapeCsv(thesis.getName()),
-            escapeCsv(thesis.getSurname()),
-            escapeCsv(thesis.getUniEmail()),
-            escapeCsv(thesis.getPrivateEmail()),
-            escapeCsv(thesis.getPhone()),
-            escapeCsv(thesis.getPostalAddress()),
+            CsvParsing.escape(thesis.getStudentId()),
+            CsvParsing.escape(thesis.getName()),
+            CsvParsing.escape(thesis.getSurname()),
+            CsvParsing.escape(thesis.getUniEmail()),
+            CsvParsing.escape(thesis.getPrivateEmail()),
+            CsvParsing.escape(thesis.getPhone()),
+            CsvParsing.escape(thesis.getPostalAddress()),
             thesis.getDob() != null ? thesis.getDob().format(DATE_FORMATTER) : "",
-            escapeCsv(thesis.getBirthPlace()),
-            escapeCsv(thesis.getDegree()),
-            escapeCsv(thesis.getFieldOfStudy()),
-            escapeCsv(thesis.getExaminationRegulations()),
-            escapeCsv(thesis.getTitle()),
-            escapeCsv(thesis.getExaminer()),
-            escapeCsv(thesis.getReviewer()),
+            CsvParsing.escape(thesis.getBirthPlace()),
+            CsvParsing.escape(thesis.getDegree()),
+            CsvParsing.escape(thesis.getFieldOfStudy()),
+            CsvParsing.escape(thesis.getExaminationRegulations()),
+            CsvParsing.escape(thesis.getTitle()),
+            CsvParsing.escape(thesis.getExaminer()),
+            CsvParsing.escape(thesis.getReviewer()),
             thesis.getStartDate() != null ? thesis.getStartDate().format(DATE_FORMATTER) : "",
             thesis.getEndDate() != null ? thesis.getEndDate().format(DATE_FORMATTER) : "",
             thesis.getSubmittedDate() != null ? thesis.getSubmittedDate().format(DATE_FORMATTER) : "",
-            escapeCsv(thesis.getPreferredLang()),
-            formatCsvBoolean(thesis.getAlumniParticipation()),
-            formatCsvBoolean(thesis.getRequirementMet()),
-            escapeCsv(thesis.getComment()),
-            escapeCsv(thesis.getResearchGroup()),
+            CsvParsing.escape(thesis.getPreferredLang()),
+            CsvParsing.formatBoolean(thesis.getAlumniParticipation()),
+            CsvParsing.formatBoolean(thesis.getRequirementMet()),
+            CsvParsing.escape(thesis.getComment()),
+            CsvParsing.escape(thesis.getResearchGroup()),
             thesis.getExtension1() != null ? thesis.getExtension1().format(DATE_FORMATTER) : "",
             thesis.getExtension2() != null ? thesis.getExtension2().format(DATE_FORMATTER) : "",
             thesis.getFirstReviewDeadline() != null ? thesis.getFirstReviewDeadline().format(DATE_FORMATTER) : "",
             thesis.getFirstReviewReceivedDate() != null ? thesis.getFirstReviewReceivedDate().format(DATE_FORMATTER) : "",
             thesis.getDefenseDate() != null ? thesis.getDefenseDate().format(DATE_FORMATTER) : "",
             thesis.getDegreeCompletionDate() != null ? thesis.getDegreeCompletionDate().format(DATE_FORMATTER) : "",
-            formatCsvBoolean(thesis.getCertificateIssued()),
+            CsvParsing.formatBoolean(thesis.getCertificateIssued()),
             thesis.getCertificateIssueDate() != null ? thesis.getCertificateIssueDate().format(DATE_FORMATTER) : "",
-            escapeCsv(thesis.getFormVersion()),
-            formatCsvBoolean(thesis.getIsExternalThesis()),
-            formatCsvBoolean(thesis.getRegistrationEmailSent()),
-            formatCsvBoolean(thesis.getSubmissionEmailSent()),
-            formatCsvBoolean(thesis.getDeadlineEmailSent())
+            CsvParsing.escape(thesis.getFormVersion()),
+            CsvParsing.formatBoolean(thesis.getIsExternalThesis()),
+            CsvParsing.formatBoolean(thesis.getRegistrationEmailSent()),
+            CsvParsing.formatBoolean(thesis.getSubmissionEmailSent()),
+            CsvParsing.formatBoolean(thesis.getDeadlineEmailSent())
         }) + "\n";
     }
     
@@ -207,7 +206,7 @@ public class CsvImportExportService {
             int lineNumber = 2;
             while ((line = reader.readLine()) != null) {
                 if (!line.trim().isEmpty()) {
-                    String[] fields = parseCsvLine(line);
+                    String[] fields = CsvParsing.parseLine(line);
                     allRows.add(new RowContext(lineNumber, fields));
                 }
                 lineNumber++;
@@ -527,71 +526,14 @@ public class CsvImportExportService {
     
     // ============ HELPER METHODS ============
     
-    private String escapeCsv(String value) {
-        if (value == null) {
-            return "";
-        }
-        
-        // If value contains comma, quote, or newline, wrap in quotes and escape internal quotes
-        if (value.contains(CSV_DELIMITER) || value.contains(CSV_QUOTE) || value.contains("\n")) {
-            return CSV_QUOTE + value.replace(CSV_QUOTE, CSV_QUOTE + CSV_QUOTE) + CSV_QUOTE;
-        }
-        
-        return value;
-    }
-    
-    private String[] parseCsvLine(String line) {
-        List<String> fields = new ArrayList<>();
-        StringBuilder currentField = new StringBuilder();
-        boolean inQuotes = false;
-        
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            
-            if (c == '"') {
-                if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                    // Double quote - escaped quote
-                    currentField.append('"');
-                    i++; // Skip next quote
-                } else {
-                    // Toggle quote mode
-                    inQuotes = !inQuotes;
-                }
-            } else if (c == ',' && !inQuotes) {
-                // End of field
-                fields.add(currentField.toString());
-                currentField = new StringBuilder();
-            } else {
-                currentField.append(c);
-            }
-        }
-        
-        // Add last field
-        fields.add(currentField.toString());
-        
-        return fields.toArray(new String[0]);
-    }
-
-    private String formatCsvBoolean(Boolean value) {
-        return Boolean.TRUE.equals(value) ? "1" : "0";
-    }
-
     private boolean parseCsvBoolean(String value, String fieldName) {
-        if (value == null) {
+        try {
+            return CsvParsing.parseBoolean(value);
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(i18n.getString("importexport.result.error.boolean.format", fieldName));
         }
-
-        String normalized = value.trim();
-        if (normalized.equals("1")) {
-            return true;
-        }
-        if (normalized.equals("0")) {
-            return false;
-        }
-
-        throw new IllegalArgumentException(i18n.getString("importexport.result.error.boolean.format", fieldName));
     }
-    
+
     /**
      * Generate a duplicate report file for manual review.
      * Creates a text file listing all duplicate records found with their row numbers.

@@ -1,0 +1,61 @@
+package app.entities;
+
+import app.support.JavaFxTestSupport;
+import app.support.ReflectionTestHelper;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ThesisTest {
+
+    @BeforeAll
+    static void initFx() {
+        JavaFxTestSupport.initToolkit();
+    }
+
+    @Test
+    void parameterizedConstructor_setsCoreFields() {
+        LocalDate start = LocalDate.of(2024, 3, 1);
+        Thesis thesis = new Thesis(
+            "STU100", "Max", "Mustermann", "max@uni-marburg.de",
+            "Prof. Examiner", "Prof. Reviewer", "A thesis title", start
+        );
+
+        assertThat(thesis.getStudentId()).isEqualTo("STU100");
+        assertThat(thesis.getTitle()).isEqualTo("A thesis title");
+        assertThat(thesis.getStartDate()).isEqualTo(start);
+    }
+
+    @Test
+    void exerciseBeanProperties_roundTripsValues() throws Exception {
+        Thesis thesis = new Thesis();
+        ReflectionTestHelper.exerciseBeanProperties(thesis);
+
+        assertThat(thesis.getStudentId()).isEqualTo("sample");
+        assertThat(thesis.getRequirementMet()).isTrue();
+    }
+
+    @Test
+    void selectedProperty_worksOnFxThread() {
+        JavaFxTestSupport.runOnFxThread(() -> {
+            Thesis thesis = new Thesis();
+            assertThat(thesis.isSelected()).isFalse();
+
+            thesis.setSelected(true);
+            assertThat(thesis.isSelected()).isTrue();
+            assertThat(thesis.selectedProperty().get()).isTrue();
+        });
+    }
+
+    @Test
+    void getFullName_concatenatesNameAndSurname() {
+        Thesis thesis = new Thesis();
+        thesis.setName("Anna");
+        thesis.setSurname("Schmidt");
+
+        assertThat(thesis.getFullName()).isEqualTo("Anna Schmidt");
+    }
+}

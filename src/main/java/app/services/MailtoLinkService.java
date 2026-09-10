@@ -228,17 +228,20 @@ public class MailtoLinkService {
     }
     
     /**
+     * Builds a percent-encoded mailto URI (package-visible for tests).
+     */
+    static String buildMailtoUri(String to, String subject, String body) {
+        String encodedTo = URLEncoder.encode(to, StandardCharsets.UTF_8).replace("+", "%20");
+        String encodedSubject = URLEncoder.encode(subject, StandardCharsets.UTF_8).replace("+", "%20");
+        String encodedBody = URLEncoder.encode(body, StandardCharsets.UTF_8).replace("+", "%20");
+        return String.format("mailto:%s?subject=%s&body=%s", encodedTo, encodedSubject, encodedBody);
+    }
+
+    /**
      * Core method to open mailto link
      */
     private void openMailtoLink(String to, String subject, String body) throws Exception {
-        // URL encode parameters using percent-encoding (spaces as %20, not +)
-        String encodedTo = URLEncoder.encode(to, StandardCharsets.UTF_8.toString()).replace("+", "%20");
-        String encodedSubject = URLEncoder.encode(subject, StandardCharsets.UTF_8.toString()).replace("+", "%20");
-        String encodedBody = URLEncoder.encode(body, StandardCharsets.UTF_8.toString()).replace("+", "%20");
-        
-        // Build mailto URI
-        String mailtoLink = String.format("mailto:%s?subject=%s&body=%s", 
-            encodedTo, encodedSubject, encodedBody);
+        String mailtoLink = buildMailtoUri(to, subject, body);
         
         String os = System.getProperty("os.name").toLowerCase();
         

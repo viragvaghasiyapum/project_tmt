@@ -1,13 +1,11 @@
 package app.ui.dialogs;
 
-import app.config.LogManager;
 import app.entities.Thesis;
+import app.services.QrPayloadParser;
 import app.ui.FontSizeManager;
 import app.utils.ThesisValidation;
 import app.utils.I18nManager;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonSyntaxException;
+import app.config.LogManager;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
@@ -16,33 +14,16 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
-import java.util.zip.GZIPInputStream;
 
 public class ScannedDataDialog extends Dialog<Thesis> {
     
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
-    private static final Gson GSON = new GsonBuilder().create();
-    private static final Set<String> BOOLEAN_FIELDS = Set.of(
-        "alumni_participation",
-        "requirement_met",
-        "certificate_issued",
-        "is_external_thesis",
-        "registration_email_sent",
-        "submission_email_sent",
-        "deadline_email_sent"
-    );
-    
+
     private final String rawData;
     private final I18nManager i18n;
     private String decodedData; // Stores the decoded/decompressed JSON
@@ -95,7 +76,12 @@ public class ScannedDataDialog extends Dialog<Thesis> {
     public ScannedDataDialog(String scannedData) {
         this.rawData = scannedData;
         this.i18n = I18nManager.getInstance();
-        this.parsedData = parseData(scannedData);
+
+        QrPayloadParser.QrParseResult parseResult = QrPayloadParser.parse(scannedData);
+        this.parsedData = new LinkedHashMap<>(parseResult.fields());
+        this.isValidJson = parseResult.valid();
+        this.wasCompressed = parseResult.compressed();
+        this.decodedData = parseResult.decodedPayload();
         
         setTitle(i18n.getString("dialog.scan.title"));
         String headerText = isValidJson 
@@ -260,253 +246,6 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         );
         
         return vbox;
-    }
-    
-    /**
-     * Parse scanned data - supports JSON, Array JSON, and GZIP+Base64 compressed formats
-     */
-    private Map<String, String> parseData(String data) {
-        if (data == null || data.trim().isEmpty()) {
-            return new LinkedHashMap<>();
-        }
-        
-        // Remove BOM if present
-        data = data.trim().replaceAll("^\\uFEFF", "");
-        this.decodedData = data;
-        
-        // Check if it's raw JSON object
-        if (data.startsWith("{")) {
-            Map<String, String> jsonResult = parseJsonData(data);
-            if (!jsonResult.isEmpty()) {
-                isValidJson = true;
-                return jsonResult;
-            }
-        }
-        
-        // Check if it's JSON array format
-        if (data.startsWith("[")) {
-            Map<String, String> arrayResult = parseArrayData(data);
-            if (!arrayResult.isEmpty()) {
-                isValidJson = true;
-                return arrayResult;
-            }
-        }
-        
-        // Try to decompress as GZIP + Base64
-        String decompressed = tryDecompress(data);
-        if (decompressed != null) {
-            this.decodedData = decompressed;
-            wasCompressed = true;
-            
-            // Parse the decompressed JSON
-            if (decompressed.startsWith("{")) {
-                Map<String, String> jsonResult = parseJsonData(decompressed);
-                if (!jsonResult.isEmpty()) {
-                    isValidJson = true;
-                    return jsonResult;
-                }
-            } else if (decompressed.startsWith("[")) {
-                Map<String, String> arrayResult = parseArrayData(decompressed);
-                if (!arrayResult.isEmpty()) {
-                    isValidJson = true;
-                    return arrayResult;
-                }
-            }
-        }
-        
-        // Invalid format - return empty
-        return new LinkedHashMap<>();
-    }
-    
-    /**
-     * Try to decompress Base64 + GZIP data
-     * @return decompressed string or null if failed
-     */
-    private String tryDecompress(String data) {
-        try {
-            // Try URL-safe Base64 first, then standard Base64
-            byte[] compressed;
-            try {
-                compressed = Base64.getUrlDecoder().decode(data);
-            } catch (IllegalArgumentException e) {
-                try {
-                    compressed = Base64.getDecoder().decode(data);
-                } catch (IllegalArgumentException e2) {
-                    return null;
-                }
-            }
-            
-            // Check for GZIP magic number (1f 8b)
-            if (compressed.length < 2 || 
-                (compressed[0] & 0xFF) != 0x1F || 
-                (compressed[1] & 0xFF) != 0x8B) {
-                return null;
-            }
-            
-            // Decompress GZIP
-            try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(compressed));
-                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                
-                byte[] buffer = new byte[1024];
-                int len;
-                while ((len = gzip.read(buffer)) > 0) {
-                    out.write(buffer, 0, len);
-                }
-                return out.toString(StandardCharsets.UTF_8.name());
-            }
-            
-        } catch (IOException | IllegalArgumentException e) {
-            LogManager.logSystemWarning("Failed to decompress QR payload: " + e.getMessage());
-            return null;
-        }
-    }
-    
-    /**
-     * Parse JSON array format into field map
-     * Expected order: student_id, name, surname, uni_email, dob, birth_place, degree, 
-     *                 field_of_study, examination_regulations, examiner, reviewer, title, start_date, ...
-     */
-    private Map<String, String> parseArrayData(String jsonArray) {
-        Map<String, String> result = new LinkedHashMap<>();
-        
-        try {
-            Object[] array = GSON.fromJson(jsonArray, Object[].class);
-            
-            if (array == null || array.length == 0) {
-                return result;
-            }
-            
-            // Field order for array format
-            String[] fieldOrder = {
-                "student_id", "name", "surname", "uni_email", "dob", "birth_place",
-                "degree", "field_of_study", "examination_regulations", "examiner", 
-                "reviewer", "title", "start_date", "end_date", "submitted_date",
-                "preferred_lang", "alumni_participation", "requirement_met", "comment",
-                "private_email", "phone", "postal_address", "research_group",
-                "extension_1", "extension_2", "first_review_deadline", 
-                "first_review_received_date", "defense_date", "degree_completion_date",
-                "certificate_issued", "certificate_issue_date", "form_version", 
-                "is_external_thesis", "registration_email_sent", "submission_email_sent",
-                "deadline_email_sent"
-            };
-            
-            for (int i = 0; i < array.length && i < fieldOrder.length; i++) {
-                if (array[i] != null) {
-                    String value = convertValueToString(fieldOrder[i], array[i]);
-                    if (!value.isEmpty()) {
-                        result.put(fieldOrder[i], value);
-                    }
-                }
-            }
-            
-        } catch (JsonSyntaxException e) {
-            LogManager.logSystemWarning("Failed to parse QR JSON array: " + e.getMessage());
-        }
-        
-        return result;
-    }
-    
-    /**
-     * Parse JSON data into field map
-     */
-    @SuppressWarnings("unchecked")
-    private Map<String, String> parseJsonData(String json) {
-        Map<String, String> result = new LinkedHashMap<>();
-        
-        try {
-            Map<String, Object> jsonMap = GSON.fromJson(json, Map.class);
-            
-            if (jsonMap == null) {
-                return result;
-            }
-            
-            // Process fields in display order
-            for (String key : FIELD_I18N_KEYS.keySet()) {
-                if (jsonMap.containsKey(key)) {
-                    Object value = jsonMap.get(key);
-                    if (value != null) {
-                        result.put(key, convertValueToString(key, value));
-                    }
-                }
-            }
-            
-            // Add any extra fields not in our predefined list
-            for (Map.Entry<String, Object> entry : jsonMap.entrySet()) {
-                String key = entry.getKey();
-                if (!FIELD_I18N_KEYS.containsKey(key) && !key.equals("id") 
-                    && !key.equals("created_at") && !key.equals("updated_at")) {
-                    Object value = entry.getValue();
-                    if (value != null) {
-                        result.put(key, convertValueToString(key, value));
-                    }
-                }
-            }
-            
-        } catch (JsonSyntaxException e) {
-            LogManager.logSystemWarning("Failed to parse QR JSON object: " + e.getMessage());
-        }
-        
-        return result;
-    }
-    
-    /**
-     * Convert JSON value to string representation
-     */
-    private String convertValueToString(String fieldKey, Object value) {
-        if (value == null) {
-            return "";
-        }
-
-        if (isBooleanField(fieldKey)) {
-            return normalizeBooleanValue(value);
-        }
-
-        if (value instanceof Boolean) {
-            return value.toString();
-        }
-        if (value instanceof Number) {
-            // Handle integer values (Gson parses all numbers as Double)
-            double d = ((Number) value).doubleValue();
-            if (d == Math.floor(d) && !Double.isInfinite(d)) {
-                return String.valueOf((long) d);
-            }
-            return value.toString();
-        }
-        return value.toString();
-    }
-
-    private boolean isBooleanField(String fieldKey) {
-        return fieldKey != null && BOOLEAN_FIELDS.contains(fieldKey);
-    }
-
-    private String normalizeBooleanValue(Object value) {
-        if (value instanceof Boolean boolValue) {
-            return boolValue ? "1" : "0";
-        }
-
-        if (value instanceof Number numberValue) {
-            double number = numberValue.doubleValue();
-            if (number == 1d) {
-                return "1";
-            }
-            if (number == 0d) {
-                return "0";
-            }
-            if (number == Math.floor(number) && !Double.isInfinite(number)) {
-                return String.valueOf((long) number);
-            }
-            return value.toString();
-        }
-
-        String text = value.toString().trim();
-        String lower = text.toLowerCase();
-        if (lower.equals("1") || lower.equals("true") || lower.equals("yes")) {
-            return "1";
-        }
-        if (lower.equals("0") || lower.equals("false") || lower.equals("no")) {
-            return "0";
-        }
-        return text;
     }
     
     /**

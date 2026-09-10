@@ -1,0 +1,113 @@
+package app.services;
+
+import app.config.HibernateUtil;
+import app.entities.Thesis;
+import app.support.DatabaseIntegrationTest;
+import app.support.TestCsvSamples;
+import app.support.TestThesisFactory;
+import app.utils.ThesisValidation;
+import org.hibernate.Session;
+import org.hibernate.Transaction;
+import org.junit.jupiter.api.Test;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CsvImportExportServiceIntegrationTest extends DatabaseIntegrationTest {
+
+    private final CsvImportExportService csvService = new CsvImportExportService();
+    private final ThesisService thesisService = new ThesisService();
+
+    @Test
+    void exportThenImport_roundTripPreservesThesis() throws Exception {
+        Thesis thesis = TestThesisFactory.validThesis("CSV01");
+        ThesisValidation.sanitizeThesis(thesis);
+        assertThat(thesisService.saveSanitizedWithResult(thesis)).isTrue();
+
+        File exportFile = File.createTempFile("tmt-export-", ".csv");
+        exportFile.deleteOnExit();
+        csvService.exportCombinedToCSV(exportFile);
+
+        assertThat(exportFile).exists();
+        assertThat(Files.size(exportFile.toPath())).isGreaterThan(0);
+
+        clearAllTheses();
+
+        CsvImportExportService.ImportResult result =
+            csvService.importCombinedFromCSV(exportFile, false);
+        assertThat(result.getTotalErrors()).isZero();
+        assertThat(result.getTotalImported() + result.getTotalUpdated()).isGreaterThan(0);
+
+        List<Thesis> loaded = thesisService.findByStudentId("STUCSV01");
+        assertThat(loaded).isNotEmpty();
+        assertThat(loaded.get(0).getUniEmail()).contains("csv01");
+    }
+
+    @Test
+    void importFromMinimalCsv_insertsRow() throws Exception {
+        File importFile = File.createTempFile("tmt-import-", ".csv");
+        importFile.deleteOnExit();
+        String csv = TestCsvSamples.headerLine() + "\n" + TestCsvSamples.validDataLine("IMP02") + "\n";
+        Files.writeString(importFile.toPath(), csv, StandardCharsets.UTF_8);
+
+        CsvImportExportService.ImportResult result =
+            csvService.importCombinedFromCSV(importFile, false);
+
+        assertThat(result.getTotalErrors()).isZero();
+        assertThat(thesisService.findByStudentId("STUIMP02")).isNotEmpty();
+    }
+
+    @Test
+    void importWithProgressCallback_completes() throws Exception {
+        File importFile = File.createTempFile("tmt-progress-", ".csv");
+        importFile.deleteOnExit();
+        String csv = TestCsvSamples.headerLine() + "\n" + TestCsvSamples.validDataLine("PRG01") + "\n";
+        Files.writeString(importFile.toPath(), csv, StandardCharsets.UTF_8);
+
+        double[] lastProgress = {0};
+        CsvImportExportService.ImportResult result =
+            csvService.importCombinedFromCSV(importFile, false, value -> lastProgress[0] = value);
+
+        assertThat(result.getTotalErrors()).isZero();
+        assertThat(lastProgress[0]).isEqualTo(100.0);
+    }
+
+    @Test
+    void importInvalidRow_reportsError() throws Exception {
+        File importFile = File.createTempFile("tmt-bad-", ".csv");
+        importFile.deleteOnExit();
+        String csv = TestCsvSamples.headerLine() + "\n" + "too,few,columns\n";
+        Files.writeString(importFile.toPath(), csv, StandardCharsets.UTF_8);
+
+        CsvImportExportService.ImportResult result =
+            csvService.importCombinedFromCSV(importFile, false);
+
+        assertThat(result.getTotalErrors()).isGreaterThan(0);
+    }
+
+    @Test
+    void exportSelectedList_writesRows() throws Exception {
+        Thesis thesis = TestThesisFactory.validThesis("SEL01");
+        ThesisValidation.sanitizeThesis(thesis);
+        thesisService.saveSanitizedWithResult(thesis);
+
+        File exportFile = File.createTempFile("tmt-selected-", ".csv");
+        exportFile.deleteOnExit();
+        csvService.exportSelectedToCSV(exportFile, thesisService.findByStudentId("STUSEL01"));
+
+        assertThat(Files.readString(exportFile.toPath(), StandardCharsets.UTF_8))
+            .contains("STUSEL01");
+    }
+
+    private void clearAllTheses() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Transaction transaction = session.beginTransaction();
+            session.createMutationQuery("DELETE FROM Thesis").executeUpdate();
+            transaction.commit();
+        }
+    }
+}

@@ -31,14 +31,28 @@ public class BackupSchedulerService {
     private I18nManager i18n;
     
     private BackupSchedulerService() {
-        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        this.scheduler = createScheduler();
+        this.configService = new ConfigService();
+        this.csvService = new CsvImportExportService();
+        this.i18n = I18nManager.getInstance();
+    }
+
+    private ScheduledExecutorService createScheduler() {
+        return Executors.newSingleThreadScheduledExecutor(r -> {
             Thread thread = new Thread(r, "BackupScheduler");
             thread.setDaemon(true);
             return thread;
         });
-        this.configService = new ConfigService();
-        this.csvService = new CsvImportExportService();
-        this.i18n = I18nManager.getInstance();
+    }
+
+    /**
+     * Re-create the executor if it was never started or has been shut down,
+     * so the scheduler can be restarted after a previous {@link #shutdown()}.
+     */
+    private synchronized void ensureSchedulerRunning() {
+        if (scheduler == null || scheduler.isShutdown()) {
+            scheduler = createScheduler();
+        }
     }
     
     public static synchronized BackupSchedulerService getInstance() {
@@ -52,6 +66,10 @@ public class BackupSchedulerService {
      * Start the backup scheduler based on current settings
      */
     public void startScheduler() {
+        // Recreate the executor if a previous shutdown() terminated it,
+        // otherwise scheduleAtFixedRate() would throw RejectedExecutionException.
+        ensureSchedulerRunning();
+
         boolean autoBackupEnabled = configService.getBooleanSetting("auto_backup", false);
         
         if (!autoBackupEnabled) {

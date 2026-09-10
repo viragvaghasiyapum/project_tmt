@@ -28,6 +28,22 @@ public class ConfigService {
     private static final Map<String, String> settingsCache = new HashMap<>();
     private static boolean settingsCacheInitialized = false;
 
+    /**
+     * Roll back a transaction without letting the rollback itself throw. After a failed
+     * commit the underlying JDBC connection may already be closed, in which case
+     * rollback() would raise IllegalStateException and mask the original failure.
+     */
+    private void rollbackQuietly(Transaction transaction) {
+        if (transaction == null || !transaction.getStatus().canRollback()) {
+            return;
+        }
+        try {
+            transaction.rollback();
+        } catch (Exception rollbackError) {
+            LogManager.logSystemError("Transaction rollback failed: ", rollbackError);
+        }
+    }
+
     public List<Config> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Query<Config> query = session.createQuery("FROM Config", Config.class);
@@ -134,9 +150,7 @@ public class ConfigService {
                 settingsCache.put(cacheKey, config.getValue());
             }
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error saving config: ", e);
         }
     }
@@ -147,16 +161,14 @@ public class ConfigService {
             transaction = session.beginTransaction();
             session.remove(session.contains(config) ? config : session.merge(config));
             transaction.commit();
-            
+
             // Remove from settings cache if it's a settings config
             if (isSettingsCategory(config.getCategory())) {
                 String cacheKey = config.getCategory() + ":" + config.getKey();
                 settingsCache.remove(cacheKey);
             }
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error deleting config: ", e);
         }
     }
@@ -219,9 +231,7 @@ public class ConfigService {
                 StartupPreferences.setLastLanguage(value);
             }
         } catch (Exception e) {
-            if (transaction != null && transaction.getStatus().canRollback()) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("ERROR setting config value for " + category + ":" + key + " - ", e);
             throw new RuntimeException("Failed to save setting: " + category + ":" + key, e);
         } finally {
@@ -384,14 +394,14 @@ public class ConfigService {
      * Save application setting (backward compatibility - tries to update existing or save to general)
      */
     public void saveSetting(String key, String value) {
-        // Try to find in any category
+        // Try to find in any category. Use setValue() for the update so the row is
+        // located and modified within a single transaction: findByKey() may return a
+        // cache-backed Config with no id, and merging that would attempt an INSERT and
+        // violate the (category, key) unique constraint.
         String[] categories = {"general", "backup", "email", "email_and_templates", "scheduler"};
-        Config existing = null;
         for (String category : categories) {
-            existing = findByKey(category, key);
-            if (existing != null) {
-                existing.setValue(value);
-                save(existing);
+            if (findByKey(category, key) != null) {
+                setValue(category, key, value);
                 return;
             }
         }
@@ -421,9 +431,7 @@ public class ConfigService {
             // Clear settings cache
             clearSettingsCache();
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error clearing application settings: ", e);
         }
     }

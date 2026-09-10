@@ -27,6 +27,23 @@ public class ThesisService {
     public ThesisService() {
         this.configService = new ConfigService();
     }
+
+    /**
+     * Roll back a transaction without letting the rollback itself throw. After a failed
+     * commit (e.g. a unique-constraint violation) the underlying JDBC connection may
+     * already be closed, in which case rollback() would raise IllegalStateException and
+     * mask the original failure — so callers could return their intended failure result.
+     */
+    private void rollbackQuietly(Transaction transaction) {
+        if (transaction == null || !transaction.getStatus().canRollback()) {
+            return;
+        }
+        try {
+            transaction.rollback();
+        } catch (Exception rollbackError) {
+            LogManager.logSystemError("Transaction rollback failed: ", rollbackError);
+        }
+    }
     
     public List<Thesis> getAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -229,9 +246,7 @@ public class ThesisService {
             clearDistinctValuesCache();
             return true;
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error saving thesis: ", e);
             notifyPersistenceError("notification.thesis.save.failed", e);
             return false;
@@ -252,9 +267,7 @@ public class ThesisService {
             clearDistinctValuesCache();
             return true;
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error saving thesis: ", e);
             notifyPersistenceError("notification.thesis.save.failed", e);
             return false;
@@ -273,9 +286,7 @@ public class ThesisService {
             transaction.commit();
             clearDistinctValuesCache();
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error deleting thesis: ", e);
             notifyPersistenceError("notification.thesis.delete.failed", e);
         }
@@ -1139,9 +1150,7 @@ public class ThesisService {
             LogManager.logSystemInfo("Bulk updated registration email status for " + updatedCount + " thesis records");
             return updatedCount;
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error bulk updating registration email status: ", e);
             return -1;
         }
@@ -1181,9 +1190,7 @@ public class ThesisService {
             LogManager.logSystemInfo("Bulk updated submission email status for " + updatedCount + " thesis records");
             return updatedCount;
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error bulk updating submission email status: ", e);
             return -1;
         }
@@ -1223,9 +1230,7 @@ public class ThesisService {
             LogManager.logSystemInfo("Bulk updated deadline email status for " + updatedCount + " thesis records");
             return updatedCount;
         } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
+            rollbackQuietly(transaction);
             LogManager.logSystemError("Error bulk updating deadline email status: ", e);
             return -1;
         }
