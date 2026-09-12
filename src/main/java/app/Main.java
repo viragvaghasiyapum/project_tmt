@@ -18,6 +18,7 @@ import app.services.FullTextSearchService;
 import app.services.ConfigService;
 import app.services.BackupSchedulerService;
 import app.services.StartupPreferences;
+import app.services.QRScannerService;
 import app.ui.StageIconHelper;
 import app.utils.I18nManager;
 import app.config.HibernateUtil;
@@ -70,6 +71,8 @@ public class Main extends Application {
         
         // Shutdown backup scheduler on close
         primaryStage.setOnCloseRequest(event -> {
+            QRScannerService.getInstance().stopMonitoring();
+            QRScannerService.getInstance().disconnect();
             BackupSchedulerService.getInstance().shutdown();
             HibernateUtil.shutdown();
             javafx.application.Platform.exit();
@@ -80,6 +83,8 @@ public class Main extends Application {
     @Override
     public void stop() throws Exception {
         // Called by JavaFX on normal exit — ensure full JVM shutdown so H2 releases its lock
+        QRScannerService.getInstance().stopMonitoring();
+        QRScannerService.getInstance().disconnect();
         BackupSchedulerService.getInstance().shutdown();
         HibernateUtil.shutdown();
         System.exit(0);
@@ -99,6 +104,7 @@ public class Main extends Application {
         try {
             DataInitializationService dataInit = new DataInitializationService();
             dataInit.initializeDefaultDataIfFreshInstall();
+            dataInit.ensureCurrentDropdownDefaults();
         } catch (Exception e) {
             LogManager.logSystemWarning("Could not initialize core data - " + e.getMessage());
         }
@@ -169,16 +175,15 @@ public class Main extends Application {
         launch(args);
     }
 
-    private static void configureWindowsTextRendering() {
+    static void configureWindowsTextRendering() {
         String osName = System.getProperty("os.name", "").toLowerCase();
         if (!osName.contains("win")) {
             return;
         }
 
-        // Keep JavaFX default LCD text antialiasing on Windows for sharper glyph edges.
-        // Allow opt-in grayscale via -Dtmt.force.gray.text=true for problematic displays.
-        if ("true".equalsIgnoreCase(System.getProperty("tmt.force.gray.text"))
-                && System.getProperty("prism.lcdtext") == null) {
+        // Grayscale antialiasing avoids the colored/choppy edges that LCD text can
+        // produce on some Windows displays. An explicit JVM setting still wins.
+        if (System.getProperty("prism.lcdtext") == null) {
             System.setProperty("prism.lcdtext", "false");
         }
     }

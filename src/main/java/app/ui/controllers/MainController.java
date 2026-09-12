@@ -1,13 +1,12 @@
 package app.ui.controllers;
 
+import app.Main;
 import javafx.fxml.FXML;
 import app.config.LogManager;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import javafx.animation.Timeline;
@@ -18,17 +17,25 @@ import javafx.application.Platform;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import javafx.scene.CacheHint;
+import javafx.beans.value.ChangeListener;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.Node;
 import java.io.IOException;
 import app.services.QRScannerService;
-import app.services.ThesisService;
+import app.services.ConfigService;
+import app.services.QrImportService;
+import app.services.QrPayloadParser;
 import app.entities.Thesis;
 import app.config.SessionManager;
 import app.ui.dialogs.ScannedDataDialog;
 import app.ui.FontSizeManager;
-import app.utils.ThesisValidation;
+import app.ui.InAppAlerts;
+import app.ui.SvgIcon;
 import app.utils.I18nManager;
+import app.utils.ThesisValidation;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public class MainController {
 
@@ -37,6 +44,7 @@ public class MainController {
     // Sidebar components
     @FXML private VBox sidebar;
     @FXML private Button menuToggleBtn;
+    @FXML private SvgIcon menuIconView;
     @FXML private javafx.scene.layout.HBox logoSection;
     @FXML private Label logoLabel;
     
@@ -58,11 +66,17 @@ public class MainController {
     @FXML private Label statusLabel;
     @FXML private Label recordCountLabel;
     @FXML private Label currentUserLabel;
+    @FXML private Label userAvatarLabel;
+    @FXML private Label userRoleBadge;
     @FXML private Button logoutBtn;
     
     // Scanner components
     @FXML private Label scannerStatusLabel;
+    @FXML private javafx.scene.layout.Region scannerStatusDot;
     @FXML private Button scannerConnectBtn;
+    private ChangeListener<String> scannerStatusListener;
+    private ChangeListener<Boolean> scannerConnectedListener;
+    private ChangeListener<Boolean> scannerDetectedListener;
     
     private boolean sidebarCollapsed = false;
     private boolean sidebarAnimating = false;
@@ -82,10 +96,6 @@ public class MainController {
     private static final String VIEW_IMPORT_EXPORT = "import-export";
     private static final String VIEW_SETTINGS = "settings";
     
-    // Menu toggle icons
-    private Image menuIcon;
-    private Image closeIcon;
-
     private String dashboardNavText;
     private String thesisGridNavText;
     private String importExportNavText;
@@ -110,14 +120,6 @@ public class MainController {
         settingsNavText = " " + i18n.getString("main.navigation.settings");
         setSidebarExpandedText();
         
-        // Load toggle icons
-        try {
-            menuIcon = new Image(getClass().getResourceAsStream("/icons/menu.png"));
-            closeIcon = new Image(getClass().getResourceAsStream("/icons/close-clear.png"));
-        } catch (Exception e) {
-            LogManager.logSystemError("Failed to load menu icons", e);
-        }
-        
         // Set mainController reference in DashboardController for navigation
         if (dashboardContentController != null) {
             dashboardContentController.setMainController(this);
@@ -129,7 +131,9 @@ public class MainController {
         
         // Apply font sizes to all UI elements
         Platform.runLater(() -> {
-            FontSizeManager.getInstance().applyFontSizes(contentArea.getScene().getRoot());
+            if (contentArea.getScene() != null) {
+                FontSizeManager.getInstance().applyFontSizes(contentArea.getScene().getRoot());
+            }
         });
     }
     
@@ -137,10 +141,32 @@ public class MainController {
         if (SessionManager.getInstance().isLoggedIn()) {
             String username = SessionManager.getInstance().getCurrentUsername();
             String role = SessionManager.getInstance().getCurrentUserRole();
-            currentUserLabel.setText(username + " (" + role + ")");
+            currentUserLabel.setText(username);
+            userAvatarLabel.setText(initialOf(username));
+            userRoleBadge.setText(prettyRole(role));
+            boolean hasRole = role != null && !role.isBlank();
+            userRoleBadge.setVisible(hasRole);
+            userRoleBadge.setManaged(hasRole);
         } else {
             currentUserLabel.setText(i18n.getString("common.guest"));
+            userAvatarLabel.setText("?");
+            userRoleBadge.setVisible(false);
+            userRoleBadge.setManaged(false);
         }
+    }
+
+    /** First letter of the username, upper-cased, for the avatar circle. */
+    private String initialOf(String name) {
+        return (name == null || name.isBlank()) ? "?" : name.trim().substring(0, 1).toUpperCase();
+    }
+
+    /** Turn a stored role like "ADMIN" into a friendly "Admin" for the role pill. */
+    private String prettyRole(String role) {
+        if (role == null || role.isBlank()) {
+            return "";
+        }
+        String r = role.trim().toLowerCase();
+        return Character.toUpperCase(r.charAt(0)) + r.substring(1);
     }
     
     // Sidebar toggle functionality
@@ -154,9 +180,8 @@ public class MainController {
         sidebarCollapsed = !sidebarCollapsed;
         
         // Update menu toggle icon (fixed: reversed logic)
-        if (menuToggleBtn.getGraphic() instanceof ImageView) {
-            ImageView iconView = (ImageView) menuToggleBtn.getGraphic();
-            iconView.setImage(sidebarCollapsed ? menuIcon : closeIcon);
+        if (menuIconView != null) {
+            menuIconView.setIcon(sidebarCollapsed ? "menu" : "close-clear");
         }
 
         if (sidebarCollapsed) {
@@ -421,7 +446,7 @@ public class MainController {
     
     /**
      * Navigate to Thesis Grid and apply thesis status filter
-     * @param status One of: "completed", "in_progress", "in_review"
+     * @param status One of: "active", "under_review", "completed"
      */
     public void showThesisGridWithStatusFilter(String status) {
         String statusLabel = status.replace("_", " ");
@@ -453,6 +478,33 @@ public class MainController {
             }
         });
     }
+
+    /** Reloads the main FXML with the current resource bundle and returns to Settings. */
+    public void reloadForLanguageChange() {
+        try {
+            Stage stage = (Stage) contentArea.getScene().getWindow();
+            disposeScannerBindings();
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/ui/main.fxml"));
+            loader.setResources(i18n.getBundle());
+            Parent root = loader.load();
+
+            Scene scene = stage.getScene();
+            scene.setRoot(root);
+            Main.applyPlatformSceneTweaks(scene);
+            stage.setTitle("TMT");
+
+            MainController refreshedController = loader.getController();
+            Platform.runLater(refreshedController::showSettings);
+        } catch (IOException exception) {
+            LogManager.logSystemError("Failed to reload interface after language change", exception);
+            setupScanner();
+            InAppAlerts.error(
+                contentArea,
+                i18n.getString("settings.title"),
+                i18n.getString("notification.settings.language.reload.failed")
+            );
+        }
+    }
     
     @FXML
     private void handleLogout() {
@@ -464,6 +516,7 @@ public class MainController {
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
+                disposeScannerBindings();
                 // Clear session
                 SessionManager.getInstance().logout();
                 
@@ -475,11 +528,18 @@ public class MainController {
                     
                     Stage stage = (Stage) logoutBtn.getScene().getWindow();
                     Scene scene = new Scene(root, 500, 700);
+                    Main.applyPlatformSceneTweaks(scene);
                     scene.getStylesheets().add(getClass().getResource("/styles/main.css").toExternalForm());
-                    
-                    stage.setScene(scene);
-                    stage.setTitle("TMT - " + i18n.getString("login.button"));
+
+                    // The dashboard raises the stage minimum size to 800x600.
+                    // Restore the startup window constraints before showing login again.
+                    stage.setMaximized(false);
+                    stage.setMinWidth(0);
+                    stage.setMinHeight(0);
                     stage.setResizable(false);
+                    stage.setScene(scene);
+                    stage.sizeToScene();
+                    stage.setTitle("TMT - " + i18n.getString("login.button"));
                     stage.centerOnScreen();
                 } catch (IOException e) {
                     LogManager.logSystemError("Unexpected error in main window", e);
@@ -493,41 +553,107 @@ public class MainController {
     
     private void setupScanner() {
         QRScannerService scanner = QRScannerService.getInstance();
+        disposeScannerBindings();
         
         // Bind scanner status to UI (ensure updates happen on JavaFX thread)
-        scanner.statusProperty().addListener((obs, oldVal, newVal) -> {
+        scannerStatusListener = (obs, oldVal, newVal) -> {
             Platform.runLater(() -> {
-                scannerStatusLabel.setText(newVal);
+                scannerStatusLabel.setText(localizeScannerStatus(newVal));
                 updateScannerStatusStyle(newVal);
             });
-        });
+        };
+        scanner.statusProperty().addListener(scannerStatusListener);
         
         // Update connect button based on connection state (ensure updates happen on JavaFX thread)
-        scanner.connectedProperty().addListener((obs, oldVal, newVal) -> {
+        scannerConnectedListener = (obs, oldVal, newVal) -> {
             Platform.runLater(() -> {
                 scannerConnectBtn.setText(newVal ? i18n.getString("main.scanner.button.disconnect") : i18n.getString("main.scanner.button.connect"));
             });
+        };
+        scanner.connectedProperty().addListener(scannerConnectedListener);
+
+        scannerDetectedListener = (obs, oldVal, detected) -> Platform.runLater(() -> {
+            if (!scanner.isConnected() && !detected) {
+                scannerStatusLabel.setText(i18n.getString("main.scanner.status.disconnected"));
+                updateScannerStatusStyle("Disconnected");
+            }
         });
+        scanner.deviceDetectedProperty().addListener(scannerDetectedListener);
         
         // Set up callback for scanned data
-        scanner.setOnDataReceived(data -> {
-            showScannedDataDialog(data);
-        });
+        scanner.setOnDataReceived(this::showScannedDataDialog);
+        scannerStatusLabel.setText(localizeScannerStatus(scanner.statusProperty().get()));
+        updateScannerStatusStyle(scanner.statusProperty().get());
+        scannerConnectBtn.setText(scanner.isConnected()
+            ? i18n.getString("main.scanner.button.disconnect")
+            : i18n.getString("main.scanner.button.connect"));
+        scanner.startMonitoring();
+    }
+
+    private void disposeScannerBindings() {
+        QRScannerService scanner = QRScannerService.getInstance();
+        if (scannerStatusListener != null) {
+            scanner.statusProperty().removeListener(scannerStatusListener);
+            scannerStatusListener = null;
+        }
+        if (scannerConnectedListener != null) {
+            scanner.connectedProperty().removeListener(scannerConnectedListener);
+            scannerConnectedListener = null;
+        }
+        if (scannerDetectedListener != null) {
+            scanner.deviceDetectedProperty().removeListener(scannerDetectedListener);
+            scannerDetectedListener = null;
+        }
+        scanner.setOnDataReceived(null);
+    }
+
+    private String localizeScannerStatus(String status) {
+        if (status == null || status.startsWith("Disconnected")) {
+            return i18n.getString("main.scanner.status.disconnected");
+        }
+        if (status.startsWith("Device detected")) {
+            return i18n.getString("main.scanner.status.detected");
+        }
+        if (status.startsWith("Connected to ")) {
+            return i18n.getString("main.scanner.status.connected", status.substring("Connected to ".length()));
+        }
+        if (status.startsWith("Scanning")) {
+            return i18n.getString("main.scanner.status.scanning");
+        }
+        if (status.startsWith("Ready")) {
+            return i18n.getString("main.scanner.status.ready");
+        }
+        return status;
     }
     
     private void updateScannerStatusStyle(String status) {
         scannerStatusLabel.getStyleClass().removeAll(
-            "scanner-status-disconnected", 
-            "scanner-status-connected", 
+            "scanner-status-disconnected",
+            "scanner-status-connected",
             "scanner-status-scanning"
         );
-        
+        if (scannerStatusDot != null) {
+            scannerStatusDot.getStyleClass().removeAll(
+                "scanner-status-disconnected",
+                "scanner-status-connected",
+                "scanner-status-scanning"
+            );
+        }
+
+        String statusClass = null;
         if (status.contains("Disconnected")) {
-            scannerStatusLabel.getStyleClass().add("scanner-status-disconnected");
-        } else if (status.contains("Scanning") || status.contains("Ready")) {
-            scannerStatusLabel.getStyleClass().add("scanner-status-scanning");
+            statusClass = "scanner-status-disconnected";
+        } else if (status.contains("Scanning") || status.contains("Ready") || status.contains("Device detected")) {
+            statusClass = "scanner-status-scanning";
         } else if (status.contains("Connected")) {
-            scannerStatusLabel.getStyleClass().add("scanner-status-connected");
+            statusClass = "scanner-status-connected";
+        }
+
+        if (statusClass != null) {
+            scannerStatusLabel.getStyleClass().add(statusClass);
+            if (scannerStatusDot != null) {
+                scannerStatusDot.getStyleClass().add(statusClass);
+            }
         }
     }
     
@@ -542,11 +668,14 @@ public class MainController {
         } else {
             // Show port selection dialog
             java.util.List<String> portNames = scanner.getAvailablePorts();
+            portNames.removeIf(QRScannerService::isPlaceholderPortLabel);
             
             if (portNames.isEmpty()) {
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(i18n.getString("notification.qrscanner.title"), "warning", 
-                        i18n.getString("main.scanner.status.nodevice"));
+                InAppAlerts.warning(
+                    scannerConnectBtn,
+                    i18n.getString("notification.qrscanner.title"),
+                    i18n.getString("main.scanner.status.nodevice")
+                );
                 return;
             }
             
@@ -564,19 +693,56 @@ public class MainController {
                         .notifyImportExport(i18n.getString("notification.qrscanner.title"), "success", 
                             i18n.getString("notification.qrscanner.connected", portName));
                 } else {
-                    app.services.DesktopNotificationService.getInstance()
-                        .notifyImportExport(i18n.getString("notification.qrscanner.title"), "failed", 
-                            i18n.getString("notification.qrscanner.error", portName));
+                    InAppAlerts.error(
+                        scannerConnectBtn,
+                        i18n.getString("notification.qrscanner.title"),
+                        i18n.getString("notification.qrscanner.error", portName)
+                    );
                 }
             });
         }
     }
     
     private void showScannedDataDialog(String rawData) {
-        ScannedDataDialog dialog = new ScannedDataDialog(rawData);
+        QrPayloadParser.QrParseResult parseResult = QrPayloadParser.parse(rawData);
+        if (!parseResult.valid()) {
+            showScannedDataReview(rawData, List.of());
+            return;
+        }
+
+        QrImportService qrImportService = new QrImportService();
+        Thesis thesis;
+        try {
+            thesis = QrImportService.createThesisFromFields(parseResult.fields());
+            qrImportService.reconcileConfiguredValues(thesis);
+        } catch (Exception exception) {
+            LogManager.logSystemError("Failed to prepare scanned QR data", exception);
+            showScannedDataReview(rawData, List.of(i18n.getString("main.scan.validation.mapping")));
+            return;
+        }
+
+        Thesis duplicate = qrImportService.findDuplicate(thesis);
+        if (duplicate != null) {
+            showDuplicateQrError(thesis);
+            return;
+        }
+
+        List<String> validationErrors = ThesisValidation.validateThesisData(thesis, false);
+        boolean reviewBeforeImport = new ConfigService()
+            .getBooleanSetting("review_qr_before_import", true);
+        if (reviewBeforeImport || !validationErrors.isEmpty()) {
+            showScannedDataReview(rawData, validationErrors);
+            return;
+        }
+
+        saveScannedThesis(thesis, false);
+    }
+
+    private void showScannedDataReview(String rawData, List<String> validationErrors) {
+        ScannedDataDialog dialog = new ScannedDataDialog(rawData, validationErrors);
         dialog.showAndWait().ifPresent(thesis -> {
             if (thesis != null) {
-                saveScannedThesis(thesis);
+                saveScannedThesis(thesis, true);
             }
         });
     }
@@ -584,29 +750,26 @@ public class MainController {
     /**
      * Save thesis from scanned QR data to database
      */
-    private void saveScannedThesis(Thesis thesis) {
-        ThesisService thesisService = new ThesisService();
+    private void saveScannedThesis(Thesis thesis, boolean confirmUnknownValues) {
+        QrImportService qrImportService = new QrImportService();
+        LinkedHashMap<String, String> unknownValues = qrImportService.reconcileConfiguredValues(thesis);
+
+        if (qrImportService.findDuplicate(thesis) != null) {
+            showDuplicateQrError(thesis);
+            return;
+        }
+
+        if (confirmUnknownValues
+            && !unknownValues.isEmpty()
+            && !confirmUnknownQrValues(unknownValues)) {
+            statusLabel.setText(i18n.getString("main.scan.import.cancelled"));
+            return;
+        }
         
         try {
-            // Save to database
-            boolean saved = thesisService.saveSanitizedWithResult(thesis);
-            if (!saved) {
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(
-                        i18n.getString("notification.qrscanner.title"),
-                        "failed",
-                        i18n.getString("main.scan.save.error.header") + "\n" +
-                            i18n.getString("main.scan.save.error.content", i18n.getString("main.scan.save.error.persistence"))
-                    );
-                statusLabel.setText(i18n.getString("main.scan.save.error.status"));
-                return;
-            }
+            qrImportService.importAtomically(thesis, unknownValues);
             
             statusLabel.setText(i18n.getString("main.thesis.saved", thesis.getStudentId()));
-            
-            app.services.DesktopNotificationService.getInstance()
-                .notifyImportExport(i18n.getString("notification.qrscanner.title"), "success", 
-                    i18n.getString("notification.qrscanner.saved", thesis.getName() + " " + thesis.getSurname()));
             
             // Refresh thesis grid if it's currently showing
             ThesisGridController gridController = ThesisGridController.getInstance();
@@ -614,17 +777,64 @@ public class MainController {
                 gridController.refreshData();
             }
             
-        } catch (Exception e) {
-            LogManager.logSystemError("Failed to save thesis from scanned data", e);
-
-            app.services.DesktopNotificationService.getInstance()
-                .notifyImportExport(
-                    i18n.getString("notification.qrscanner.title"),
-                    "failed",
-                    i18n.getString("main.scan.save.error.header") + "\n" + i18n.getString("main.scan.save.error.content", e.getMessage())
-                );
-            
-            statusLabel.setText(i18n.getString("main.scan.save.error.status"));
+        } catch (QrImportService.QrImportException exception) {
+            if (exception.getFailure() == QrImportService.ImportFailure.DUPLICATE) {
+                showDuplicateQrError(thesis);
+            } else {
+                showQrPersistenceError(exception);
+            }
+        } catch (Exception exception) {
+            showQrPersistenceError(exception);
         }
+    }
+
+    private void showDuplicateQrError(Thesis thesis) {
+        InAppAlerts.warning(
+            scannerConnectBtn,
+            i18n.getString("main.scan.duplicate.title"),
+            i18n.getString(
+                "main.scan.duplicate.content",
+                thesis.getStudentId(),
+                thesis.getDegree(),
+                thesis.getFieldOfStudy()
+            )
+        );
+        statusLabel.setText(i18n.getString("main.scan.duplicate.status", thesis.getStudentId()));
+    }
+
+    private void showQrPersistenceError(Exception exception) {
+        LogManager.logSystemError("Failed to save thesis from scanned data", exception);
+        InAppAlerts.error(
+            scannerConnectBtn,
+            i18n.getString("main.scan.save.error.header"),
+            i18n.getString("main.scan.save.error.content")
+        );
+        statusLabel.setText(i18n.getString("main.scan.save.error.status"));
+    }
+
+    private boolean confirmUnknownQrValues(Map<String, String> unknownValues) {
+        StringBuilder details = new StringBuilder(i18n.getString("main.scan.unknown.message"));
+        details.append("\n\n");
+        unknownValues.forEach((category, value) -> details
+            .append("• ")
+            .append(i18n.getString("main.scan.unknown.category." + category))
+            .append(": ")
+            .append(value)
+            .append("\n"));
+
+        ButtonType addAndImport = new ButtonType(
+            i18n.getString("main.scan.unknown.add_and_import"),
+            ButtonBar.ButtonData.OK_DONE
+        );
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(i18n.getString("main.scan.unknown.title"));
+        alert.setHeaderText(i18n.getString("main.scan.unknown.header"));
+        alert.setContentText(details.toString());
+        alert.getButtonTypes().setAll(addAndImport, ButtonType.CANCEL);
+        if (scannerConnectBtn.getScene() != null && scannerConnectBtn.getScene().getWindow().isShowing()) {
+            alert.initOwner(scannerConnectBtn.getScene().getWindow());
+        }
+        FontSizeManager.getInstance().applyToAlert(alert);
+        return alert.showAndWait().filter(addAndImport::equals).isPresent();
     }
 }

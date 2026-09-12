@@ -58,4 +58,22 @@ class ThesisTest {
 
         assertThat(thesis.getFullName()).isEqualTo("Anna Schmidt");
     }
+
+    @Test
+    void getEffectiveDeadline_prefersLatestExtension() {
+        Thesis thesis = new Thesis();
+        assertThat(thesis.getEffectiveDeadline()).isNull();
+
+        LocalDate end = LocalDate.of(2026, 1, 31);
+        thesis.setEndDate(end);
+        assertThat(thesis.getEffectiveDeadline()).isEqualTo(end);
+
+        LocalDate ext1 = LocalDate.of(2026, 3, 31);
+        thesis.setExtension1(ext1);
+        assertThat(thesis.getEffectiveDeadline()).isEqualTo(ext1);
+
+        LocalDate ext2 = LocalDate.of(2026, 5, 31);
+        thesis.setExtension2(ext2);
+        assertThat(thesis.getEffectiveDeadline()).isEqualTo(ext2);
+    }
 }

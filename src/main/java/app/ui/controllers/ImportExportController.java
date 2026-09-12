@@ -41,9 +41,13 @@ public class ImportExportController {
     
     // Progress dialog components
     private Stage progressDialog;
+    private Label progressTitleLabel;
     private ProgressBar operationProgressBar;
     private Label progressPercentLabel;
     private Label progressStatusLabel;
+    private Button progressCancelButton;
+    private volatile Thread activeImportThread;
+    private volatile boolean importCancellationRequested;
 
     @FXML
     public void initialize() {
@@ -186,12 +190,12 @@ public class ImportExportController {
             boolean generateReport = true;
 
             // Show progress overlay and freeze UI
-            showProgressDialog(i18n.getString("importexport.progress.import.title"));
+            showProgressDialog(i18n.getString("importexport.progress.import.title"), true);
             progressBar.setVisible(true);
             statusLabel.setText(i18n.getString("importexport.status.importing"));
 
             // Run in background thread
-            new Thread(() -> {
+            Thread importThread = new Thread(() -> {
                 try {
                     CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(file, generateReport, percentage -> {
                         String status;
@@ -205,7 +209,7 @@ public class ImportExportController {
                         updateProgress(percentage, status);
                     });
                     Platform.runLater(() -> {
-                        hideProgressDialog();
+                        finishImportOperation();
                         logArea.appendText(i18n.getString("importexport.log.import.completed") + "\n");
                         logArea.appendText(i18n.getString("importexport.log.import.imported", result.getTotalImported()) + "\n");
                         logArea.appendText(i18n.getString("importexport.log.import.skipped", result.getTotalSkipped()) + "\n");
@@ -221,9 +225,9 @@ public class ImportExportController {
                                 logArea.appendText("  " + error + "\n");
                             }
                         }
-                        statusLabel.setText(result.isSuccess() ? 
-                            i18n.getString("importexport.status.completed") : 
-                            i18n.getString("importexport.status.completed.errors"));
+                        statusLabel.setText(result.hasErrors()
+                            ? i18n.getString("importexport.status.completed.errors")
+                            : i18n.getString("importexport.status.import.completed"));
                         progressBar.setVisible(false);
                         
                         // Desktop notification
@@ -256,18 +260,32 @@ public class ImportExportController {
                             thesisController.refreshData();
                         }
                     });
-                } catch (IOException e) {
+                } catch (Exception e) {
+                    boolean cancelled = e instanceof CsvImportExportService.ImportCancelledException
+                        || importCancellationRequested
+                        || Thread.currentThread().isInterrupted();
+                    if (!cancelled) {
+                        app.config.LogManager.logSystemError("CSV import failed unexpectedly", e);
+                    }
                     Platform.runLater(() -> {
-                        hideProgressDialog();
-                        logArea.appendText(i18n.getString("importexport.log.import.failed", e.getMessage()) + "\n");
-                        statusLabel.setText(i18n.getString("importexport.status.import.failed"));
+                        finishImportOperation();
                         progressBar.setVisible(false);
-                        app.services.DesktopNotificationService.getInstance().notifyImportExport(
-                            i18n.getString("importexport.operation.import"), "failed",
-                            i18n.getString("importexport.log.import.failed", e.getMessage()));
+                        if (cancelled) {
+                            logArea.appendText(i18n.getString("importexport.log.import.cancelled") + "\n");
+                            statusLabel.setText(i18n.getString("importexport.status.import.cancelled"));
+                        } else {
+                            logArea.appendText(i18n.getString("importexport.log.import.failed", e.getMessage()) + "\n");
+                            statusLabel.setText(i18n.getString("importexport.status.import.failed"));
+                            app.services.DesktopNotificationService.getInstance().notifyImportExport(
+                                i18n.getString("importexport.operation.import"), "failed",
+                                i18n.getString("importexport.log.import.failed", e.getMessage()));
+                        }
                     });
                 }
-            }).start();
+            }, "tmt-csv-import");
+            activeImportThread = importThread;
+            importThread.setDaemon(true);
+            importThread.start();
         }
     }
 
@@ -281,7 +299,11 @@ public class ImportExportController {
      * Show progress dialog and freeze the UI
      */
     private void showProgressDialog(String operationTitle) {
-        Platform.runLater(() -> {
+        showProgressDialog(operationTitle, false);
+    }
+
+    private void showProgressDialog(String operationTitle, boolean cancellable) {
+        Runnable showDialog = () -> {
             if (progressDialog == null) {
                 // Create progress dialog
                 progressDialog = new Stage();
@@ -302,8 +324,8 @@ public class ImportExportController {
                 dialogContent.setEffect(shadow);
                 
                 // Title
-                Label titleLabel = new Label(operationTitle);
-                titleLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
+                progressTitleLabel = new Label(operationTitle);
+                progressTitleLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
                 
                 // Progress bar
                 operationProgressBar = new ProgressBar(0);
@@ -321,8 +343,18 @@ public class ImportExportController {
                 progressStatusLabel.setMaxWidth(400);
                 progressStatusLabel.setWrapText(true);
                 progressStatusLabel.setAlignment(Pos.CENTER);
+
+                progressCancelButton = new Button(i18n.getString("importexport.progress.cancel"));
+                progressCancelButton.setOnAction(event -> cancelActiveImport());
+                progressCancelButton.getStyleClass().add("secondary-btn");
                 
-                dialogContent.getChildren().addAll(titleLabel, operationProgressBar, progressPercentLabel, progressStatusLabel);
+                dialogContent.getChildren().addAll(
+                    progressTitleLabel,
+                    operationProgressBar,
+                    progressPercentLabel,
+                    progressStatusLabel,
+                    progressCancelButton
+                );
                 
                 // Wrap in StackPane for centering
                 StackPane root = new StackPane(dialogContent);
@@ -333,20 +365,57 @@ public class ImportExportController {
                 scene.setFill(Color.TRANSPARENT);
                 progressDialog.setScene(scene);
             }
-            
+
+            progressTitleLabel.setText(operationTitle);
+            operationProgressBar.setProgress(0);
+            progressPercentLabel.setText("0%");
+            progressStatusLabel.setText(i18n.getString("importexport.progress.initializing"));
+            progressCancelButton.setDisable(false);
+            progressCancelButton.setVisible(cancellable);
+            progressCancelButton.setManaged(cancellable);
             progressDialog.show();
-        });
+        };
+        if (Platform.isFxApplicationThread()) {
+            showDialog.run();
+        } else {
+            Platform.runLater(showDialog);
+        }
     }
     
     /**
      * Hide progress dialog and unfreeze the UI
      */
     private void hideProgressDialog() {
-        Platform.runLater(() -> {
+        Runnable hideDialog = () -> {
             if (progressDialog != null) {
                 progressDialog.close();
             }
-        });
+        };
+        if (Platform.isFxApplicationThread()) {
+            hideDialog.run();
+        } else {
+            Platform.runLater(hideDialog);
+        }
+    }
+
+    private void cancelActiveImport() {
+        importCancellationRequested = true;
+        if (progressCancelButton != null) {
+            progressCancelButton.setDisable(true);
+        }
+        if (progressStatusLabel != null) {
+            progressStatusLabel.setText(i18n.getString("importexport.progress.import.cancelling"));
+        }
+        Thread worker = activeImportThread;
+        if (worker != null) {
+            worker.interrupt();
+        }
+    }
+
+    private void finishImportOperation() {
+        activeImportThread = null;
+        importCancellationRequested = false;
+        hideProgressDialog();
     }
     
     /**

@@ -7,7 +7,12 @@ import javafx.beans.property.*;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class QRScannerService {
@@ -35,13 +40,17 @@ public class QRScannerService {
 
     private static QRScannerService instance;
     
-    private SerialPort comPort;
+    private volatile SerialPort comPort;
     private final StringProperty statusProperty = new SimpleStringProperty("Disconnected");
     private final BooleanProperty connectedProperty = new SimpleBooleanProperty(false);
     private final BooleanProperty scanningProperty = new SimpleBooleanProperty(false);
+    private final BooleanProperty deviceDetectedProperty = new SimpleBooleanProperty(false);
     
     private Consumer<String> onDataReceived;
     private StringBuilder dataBuffer = new StringBuilder();
+    private ScheduledExecutorService portMonitor;
+    private volatile String autoConnectSuppressedPort;
+    private volatile String lastAutoConnectAttempt;
     
     private QRScannerService() {}
     
@@ -112,15 +121,94 @@ public class QRScannerService {
         return ports;
     }
 
-    static boolean isPlaceholderPortLabel(String portLabel) {
+    public static boolean isPlaceholderPortLabel(String portLabel) {
         return portLabel != null && portLabel.startsWith("No serial ports detected");
+    }
+
+    /** Starts a lightweight daemon that notices compatible devices and unplug events. */
+    public synchronized void startMonitoring() {
+        if (portMonitor != null && !portMonitor.isShutdown()) {
+            return;
+        }
+        portMonitor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "tmt-qr-port-monitor");
+            thread.setDaemon(true);
+            return thread;
+        });
+        portMonitor.scheduleWithFixedDelay(this::pollPorts, 0, 2, TimeUnit.SECONDS);
+    }
+
+    public synchronized void stopMonitoring() {
+        if (portMonitor != null) {
+            portMonitor.shutdownNow();
+            portMonitor = null;
+        }
+    }
+
+    private void pollPorts() {
+        try {
+            SerialPort[] availablePorts = SerialPort.getCommPorts();
+            setDeviceDetected(availablePorts.length > 0);
+
+            SerialPort currentPort = comPort;
+            if (currentPort != null) {
+                boolean stillPresent = Arrays.stream(availablePorts)
+                    .anyMatch(port -> port.getSystemPortName().equalsIgnoreCase(currentPort.getSystemPortName()));
+                if (!stillPresent || !currentPort.isOpen()) {
+                    handleUnexpectedDisconnect();
+                }
+                return;
+            }
+
+            if (availablePorts.length == 0) {
+                autoConnectSuppressedPort = null;
+                lastAutoConnectAttempt = null;
+                updateStatus("Disconnected");
+                return;
+            }
+
+            List<SerialPort> compatiblePorts = Arrays.stream(availablePorts)
+                .filter(this::isLikelyScannerPort)
+                .toList();
+            if (compatiblePorts.size() == 1) {
+                String portName = compatiblePorts.get(0).getSystemPortName();
+                if (!portName.equalsIgnoreCase(autoConnectSuppressedPort)
+                        && !portName.equalsIgnoreCase(lastAutoConnectAttempt)) {
+                    lastAutoConnectAttempt = portName;
+                    connect(portName);
+                    return;
+                }
+            }
+
+            updateStatus("Device detected - select Connect");
+        } catch (Exception exception) {
+            LogManager.logSystemWarning("Could not monitor QR scanner ports - " + exception.getMessage());
+        }
+    }
+
+    private boolean isLikelyScannerPort(SerialPort port) {
+        String description = (port.getDescriptivePortName() + " " + port.getPortDescription())
+            .toLowerCase(Locale.ROOT);
+        return description.contains("scanner")
+            || description.contains("barcode")
+            || description.contains("qr")
+            || description.contains("usb serial")
+            || description.contains("usb-to-serial")
+            || description.contains("ch340")
+            || description.contains("cp210")
+            || description.contains("ftdi");
     }
     
     /**
      * Connect to QR scanner on specified port
      */
-    public boolean connect(String portName) {
+    public synchronized boolean connect(String portName) {
         try {
+            if (isPlaceholderPortLabel(portName)) {
+                updateStatus("Disconnected");
+                setConnected(false);
+                return false;
+            }
             // If already connected, disconnect first
             if (comPort != null && comPort.isOpen()) {
                 disconnect();
@@ -142,7 +230,7 @@ public class QRScannerService {
             
             if (comPort == null) {
                 updateStatus("Port not found: " + portName);
-                connectedProperty.set(false);
+                setConnected(false);
                 return false;
             }
             
@@ -156,7 +244,7 @@ public class QRScannerService {
             // Open port
             if (!comPort.openPort()) {
                 updateStatus("Failed to open port: " + portName);
-                connectedProperty.set(false);
+                setConnected(false);
                 comPort = null;
                 return false;
             }
@@ -165,23 +253,30 @@ public class QRScannerService {
             comPort.addDataListener(new SerialPortDataListener() {
                 @Override
                 public int getListeningEvents() {
-                    return SerialPort.LISTENING_EVENT_DATA_RECEIVED;
+                    return SerialPort.LISTENING_EVENT_DATA_RECEIVED
+                        | SerialPort.LISTENING_EVENT_PORT_DISCONNECTED;
                 }
                 
                 @Override
                 public void serialEvent(SerialPortEvent event) {
-                    handleDataReceived(event.getReceivedData());
+                    if (event.getEventType() == SerialPort.LISTENING_EVENT_PORT_DISCONNECTED) {
+                        handleUnexpectedDisconnect();
+                    } else if (event.getEventType() == SerialPort.LISTENING_EVENT_DATA_RECEIVED) {
+                        handleDataReceived(event.getReceivedData());
+                    }
                 }
             });
             
             updateStatus("Connected to " + portName);
-            connectedProperty.set(true);
+            autoConnectSuppressedPort = null;
+            lastAutoConnectAttempt = null;
+            setConnected(true);
             
             return true;
             
         } catch (Exception e) {
             updateStatus("Error: " + e.getMessage());
-            connectedProperty.set(false);
+            setConnected(false);
             LogManager.logSystemError("QR Scanner connection error", e);
             return false;
         }
@@ -197,47 +292,97 @@ public class QRScannerService {
     /**
      * Disconnect from QR scanner
      */
-    public void disconnect() {
-        if (comPort != null && comPort.isOpen()) {
-            comPort.removeDataListener();
-            comPort.closePort();
+    public synchronized void disconnect() {
+        if (comPort != null) {
+            autoConnectSuppressedPort = comPort.getSystemPortName();
+            if (comPort.isOpen()) {
+                comPort.removeDataListener();
+                comPort.closePort();
+            }
             comPort = null;
-            
-            updateStatus("Disconnected");
-            connectedProperty.set(false);
-            scanningProperty.set(false);
         }
+        dataBuffer.setLength(0);
+        updateStatus("Disconnected");
+        setConnected(false);
+        setScanning(false);
+    }
+
+    private synchronized void handleUnexpectedDisconnect() {
+        if (comPort != null) {
+            try {
+                comPort.removeDataListener();
+                if (comPort.isOpen()) {
+                    comPort.closePort();
+                }
+            } catch (Exception exception) {
+                LogManager.logSystemWarning("Could not close disconnected scanner port");
+            }
+        }
+        comPort = null;
+        dataBuffer.setLength(0);
+        updateStatus("Disconnected");
+        setConnected(false);
+        setScanning(false);
     }
     
     /**
      * Handle received data from scanner
      */
     private void handleDataReceived(byte[] data) {
-        Platform.runLater(() -> {
-            scanningProperty.set(true);
-            updateStatus("Scanning...");
-        });
-        
-        // Try multiple encodings to handle special characters
-        String receivedData = decodeData(data);
-        dataBuffer.append(receivedData);
-        
-        // Check for end of data (newline or carriage return)
-        String bufferContent = dataBuffer.toString();
-        if (bufferContent.contains("\n") || bufferContent.contains("\r")) {
-            // Complete data received
-            String completeData = bufferContent.trim();
-            dataBuffer.setLength(0); // Clear buffer
-            
-            // Notify listener on JavaFX thread
-            if (onDataReceived != null) {
-                Platform.runLater(() -> {
-                    onDataReceived.accept(completeData);
-                    scanningProperty.set(false);
-                    updateStatus("Ready");
-                });
+        if (data == null || data.length == 0) {
+            return;
+        }
+
+        setScanning(true);
+        updateStatus("Scanning...");
+
+        List<String> completedPayloads = new ArrayList<>();
+        Consumer<String> callback;
+        boolean foundTerminator = false;
+        synchronized (this) {
+            dataBuffer.append(decodeData(data));
+
+            int terminatorIndex;
+            while ((terminatorIndex = findLineTerminator(dataBuffer)) >= 0) {
+                foundTerminator = true;
+                String payload = dataBuffer.substring(0, terminatorIndex).trim();
+
+                int nextContentIndex = terminatorIndex;
+                while (nextContentIndex < dataBuffer.length()) {
+                    char character = dataBuffer.charAt(nextContentIndex);
+                    if (character != '\r' && character != '\n') {
+                        break;
+                    }
+                    nextContentIndex++;
+                }
+                dataBuffer.delete(0, nextContentIndex);
+
+                if (!payload.isEmpty()) {
+                    completedPayloads.add(payload);
+                }
+            }
+            callback = onDataReceived;
+        }
+
+        if (foundTerminator) {
+            runOnFxThread(() -> {
+                if (callback != null) {
+                    completedPayloads.forEach(callback);
+                }
+                setScanning(false);
+                updateStatus("Ready");
+            });
+        }
+    }
+
+    private int findLineTerminator(CharSequence value) {
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            if (character == '\r' || character == '\n') {
+                return index;
             }
         }
+        return -1;
     }
     
     /**
@@ -251,7 +396,11 @@ public class QRScannerService {
      * Update status message
      */
     private void updateStatus(String status) {
-        Platform.runLater(() -> statusProperty.set(status));
+        runOnFxThread(() -> {
+            if (!status.equals(statusProperty.get())) {
+                statusProperty.set(status);
+            }
+        });
     }
     
     /**
@@ -274,12 +423,48 @@ public class QRScannerService {
     public BooleanProperty scanningProperty() {
         return scanningProperty;
     }
+
+    public BooleanProperty deviceDetectedProperty() {
+        return deviceDetectedProperty;
+    }
     
     /**
      * Check if scanner is connected
      */
     public boolean isConnected() {
         return comPort != null && comPort.isOpen();
+    }
+
+    private void setConnected(boolean connected) {
+        runOnFxThread(() -> {
+            if (connectedProperty.get() != connected) {
+                connectedProperty.set(connected);
+            }
+        });
+    }
+
+    private void setScanning(boolean scanning) {
+        runOnFxThread(() -> {
+            if (scanningProperty.get() != scanning) {
+                scanningProperty.set(scanning);
+            }
+        });
+    }
+
+    private void setDeviceDetected(boolean detected) {
+        runOnFxThread(() -> {
+            if (deviceDetectedProperty.get() != detected) {
+                deviceDetectedProperty.set(detected);
+            }
+        });
+    }
+
+    private void runOnFxThread(Runnable action) {
+        if (Platform.isFxApplicationThread()) {
+            action.run();
+        } else {
+            Platform.runLater(action);
+        }
     }
     
     /**
@@ -322,4 +507,3 @@ public class QRScannerService {
         return new String(data, StandardCharsets.UTF_8);
     }
 }
-

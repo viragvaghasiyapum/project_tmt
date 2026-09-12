@@ -184,6 +184,8 @@ public class CsvImportExportService {
     public ImportResult importCombinedFromCSV(File file, boolean generateReport, ProgressCallback progressCallback) throws IOException {
         ImportResult result = new ImportResult();
 
+        ensureImportNotCancelled();
+
         if (progressCallback != null) {
             progressCallback.onProgress(0);
         }
@@ -205,6 +207,7 @@ public class CsvImportExportService {
             String line;
             int lineNumber = 2;
             while ((line = reader.readLine()) != null) {
+                ensureImportNotCancelled();
                 if (!line.trim().isEmpty()) {
                     String[] fields = CsvParsing.parseLine(line);
                     allRows.add(new RowContext(lineNumber, fields));
@@ -228,11 +231,23 @@ public class CsvImportExportService {
         // Pre-validate rows and materialize sanitized thesis objects once.
         List<RowContext> validRows = new ArrayList<>();
         for (RowContext row : allRows) {
+            ensureImportNotCancelled();
             try {
                 Thesis parsed = parseAndValidateRow(row, result);
                 if (parsed != null) {
                     row.thesis = parsed;
-                    validRows.add(row);
+                    Thesis existing = thesisService.findByCompositeKey(
+                        parsed.getStudentId(),
+                        parsed.getDegree(),
+                        parsed.getFieldOfStudy(),
+                        parsed.getSubmittedDate()
+                    );
+                    if (existing != null) {
+                        recordDuplicate(row, result, generateReport);
+                        processedRows++;
+                    } else {
+                        validRows.add(row);
+                    }
                 } else {
                     processedRows++;
                 }
@@ -246,6 +261,7 @@ public class CsvImportExportService {
         updateImportProgress(progressCallback, processedRows, totalRows);
 
         for (int i = 0; i < validRows.size(); i += IMPORT_CHUNK_SIZE) {
+            ensureImportNotCancelled();
             int endExclusive = Math.min(i + IMPORT_CHUNK_SIZE, validRows.size());
             List<RowContext> chunk = validRows.subList(i, endExclusive);
 
@@ -259,6 +275,7 @@ public class CsvImportExportService {
             } else {
                 // Fallback path: isolate and continue on row-level errors.
                 for (RowContext row : chunk) {
+                    ensureImportNotCancelled();
                     persistSingleRow(row, result, generateReport);
                     processedRows++;
                     updateImportProgress(progressCallback, processedRows, totalRows);
@@ -268,6 +285,7 @@ public class CsvImportExportService {
 
         // Generate report file if in report mode and duplicates were found
         if (generateReport && result.getTotalReported() > 0) {
+            ensureImportNotCancelled();
             String reportPath = generateDuplicateReport(file, result);
             result.setReportFilePath(reportPath);
         }
@@ -390,57 +408,90 @@ public class CsvImportExportService {
     }
 
     private boolean tryPersistChunk(List<RowContext> chunk) {
-        Transaction transaction = null;
         try (Session session = app.config.HibernateUtil.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
-            for (RowContext row : chunk) {
-                session.persist(copyThesis(row.thesis));
+            Transaction transaction = session.beginTransaction();
+            try {
+                for (RowContext row : chunk) {
+                    session.persist(copyThesis(row.thesis));
+                }
+                session.flush();
+                transaction.commit();
+                return true;
+            } catch (Exception e) {
+                rollbackQuietly(transaction);
+                LogManager.logSystemError("Chunk import failed, falling back to row-level processing", e);
+                return false;
             }
-            session.flush();
-            transaction.commit();
-            return true;
         } catch (Exception e) {
-            if (transaction != null && transaction.getStatus().canRollback()) {
-                transaction.rollback();
-            }
-            LogManager.logSystemError("Chunk import failed, falling back to row-level processing", e);
+            LogManager.logSystemError("Could not open CSV import session", e);
             return false;
         }
     }
 
     private void persistSingleRow(RowContext row, ImportResult result, boolean generateReport) {
-        Transaction transaction = null;
         try (Session session = app.config.HibernateUtil.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
-            session.persist(copyThesis(row.thesis));
-            session.flush();
-            transaction.commit();
-            result.addImported(i18n.getString("importexport.result.created", row.lineNumber, row.thesis.getStudentId()));
-        } catch (Exception e) {
-            if (transaction != null && transaction.getStatus().canRollback()) {
-                transaction.rollback();
-            }
-
-            if (isDuplicateViolation(e)) {
-                result.addSkipped(i18n.getString("importexport.result.skipped.duplicate", row.lineNumber));
-                if (generateReport) {
-                    String submittedDateDisplay = row.thesis.getSubmittedDate() != null
-                        ? row.thesis.getSubmittedDate().toString()
-                        : i18n.getString("common.na");
-                    result.addReported(i18n.getString(
-                        "importexport.result.reported.duplicate",
-                        row.lineNumber,
-                        row.thesis.getStudentId(),
-                        row.thesis.getDegree(),
-                        row.thesis.getFieldOfStudy(),
-                        submittedDateDisplay
-                    ));
-                }
+            Transaction transaction = session.beginTransaction();
+            try {
+                session.persist(copyThesis(row.thesis));
+                session.flush();
+                transaction.commit();
+                result.addImported(i18n.getString("importexport.result.created", row.lineNumber, row.thesis.getStudentId()));
                 return;
+            } catch (Exception e) {
+                rollbackQuietly(transaction);
+                recordRowPersistenceFailure(row, result, generateReport, e);
             }
+        } catch (Exception e) {
+            recordRowPersistenceFailure(row, result, generateReport, e);
+        }
+    }
 
-            result.addError(i18n.getString("importexport.result.error.line", row.lineNumber, e.getMessage()));
-            LogManager.logSystemError("CSV import error at line " + row.lineNumber, e);
+    private void recordRowPersistenceFailure(
+            RowContext row,
+            ImportResult result,
+            boolean generateReport,
+            Exception exception) {
+        if (isDuplicateViolation(exception)) {
+            recordDuplicate(row, result, generateReport);
+            return;
+        }
+
+        result.addError(i18n.getString("importexport.result.error.line", row.lineNumber, exception.getMessage()));
+        LogManager.logSystemError("CSV import error at line " + row.lineNumber, exception);
+    }
+
+    private void recordDuplicate(RowContext row, ImportResult result, boolean generateReport) {
+        result.addSkipped(i18n.getString("importexport.result.skipped.duplicate", row.lineNumber));
+        if (!generateReport) {
+            return;
+        }
+        String submittedDateDisplay = row.thesis.getSubmittedDate() != null
+            ? row.thesis.getSubmittedDate().toString()
+            : i18n.getString("common.na");
+        result.addReported(i18n.getString(
+            "importexport.result.reported.duplicate",
+            row.lineNumber,
+            row.thesis.getStudentId(),
+            row.thesis.getDegree(),
+            row.thesis.getFieldOfStudy(),
+            submittedDateDisplay
+        ));
+    }
+
+    private void rollbackQuietly(Transaction transaction) {
+        if (transaction == null || !transaction.getStatus().canRollback()) {
+            return;
+        }
+        try {
+            transaction.rollback();
+        } catch (Exception rollbackError) {
+            LogManager.logSystemError("CSV import rollback failed", rollbackError);
+        }
+    }
+
+    private void ensureImportNotCancelled() throws ImportCancelledException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new ImportCancelledException();
         }
     }
 
@@ -618,5 +669,12 @@ public class CsvImportExportService {
         
         public boolean hasErrors() { return !errors.isEmpty(); }
         public boolean isSuccess() { return errors.isEmpty() && (imported.size() > 0 || updated.size() > 0); }
+    }
+
+    /** Signals a user-requested import cancellation between transaction batches. */
+    public static class ImportCancelledException extends IOException {
+        public ImportCancelledException() {
+            super("Import cancelled by user");
+        }
     }
 }

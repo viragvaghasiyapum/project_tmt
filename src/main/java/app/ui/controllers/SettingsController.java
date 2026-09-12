@@ -12,6 +12,7 @@ import app.entities.AppUser;
 import app.utils.ValidationUtils;
 import app.utils.I18nManager;
 import app.ui.FontSizeManager;
+import app.ui.InAppAlerts;
 import java.io.File;
 
 public class SettingsController {
@@ -28,6 +29,7 @@ public class SettingsController {
     @FXML private ComboBox<String> ui_font_size;
     @FXML private CheckBox notify_backup;
     @FXML private CheckBox notify_export_import;
+    @FXML private CheckBox review_qr_before_import;
     @FXML private Spinner<Integer> deadline_reminder_days;
     
     // Backup Settings
@@ -103,6 +105,9 @@ public class SettingsController {
 
         notify_backup.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_backup", "true")));
         notify_export_import.setSelected(Boolean.parseBoolean(configService.getValue("general", "notify_export_import", "true")));
+        review_qr_before_import.setSelected(Boolean.parseBoolean(
+            configService.getValue("general", "review_qr_before_import", "true")
+        ));
         deadline_reminder_days.getValueFactory().setValue(Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7")));
         
         // Backup Settings
@@ -179,10 +184,11 @@ public class SettingsController {
 
         
         if (errors.length() > 0) {
-            app.services.DesktopNotificationService.getInstance()
-                .notifyImportExport(i18n.getString("settings.validation.error.title"), 
-                    i18n.getString("settings.validation.error.failed"), 
-                    i18n.getString("settings.validation.error.message", errors.toString()));
+            InAppAlerts.error(
+                save,
+                i18n.getString("settings.validation.error.title"),
+                i18n.getString("settings.validation.error.message", errors.toString())
+            );
             return false;
         }
         
@@ -199,9 +205,7 @@ public class SettingsController {
         try {
             String previousLanguageCode = configService.getValue("general", "language", "DE");
             String selectedLanguage = language.getValue();
-            String languageCode = (selectedLanguage == null || selectedLanguage.trim().isEmpty())
-                ? "DE"
-                : selectedLanguage.trim();
+            String languageCode = I18nManager.normalizeSupportedAppLanguageCode(selectedLanguage);
             String selectedFontSize = ui_font_size.getValue();
             String fontSizeCode = normalizeFontSizeOption(selectedFontSize);
             String selectedBackupFrequency = backup_frequency.getValue();
@@ -214,6 +218,11 @@ public class SettingsController {
             configService.saveSettingWithCategory("general", "ui_font_size", fontSizeCode);
             configService.saveSettingWithCategory("general", "notify_backup", String.valueOf(notify_backup.isSelected()));
             configService.saveSettingWithCategory("general", "notify_export_import", String.valueOf(notify_export_import.isSelected()));
+            configService.saveSettingWithCategory(
+                "general",
+                "review_qr_before_import",
+                String.valueOf(review_qr_before_import.isSelected())
+            );
             configService.saveSettingWithCategory("general", "deadline_reminder_days", String.valueOf(deadline_reminder_days.getValue()));
             
             // Save Backup Settings (sanitized)
@@ -247,19 +256,23 @@ public class SettingsController {
                 }
             });
             
-            String successMessage = i18n.getString("notification.settings.success");
-            if (languageChanged) {
-                successMessage = successMessage + "\n" + i18n.getString("notification.settings.language.relogin");
-            }
+            InAppAlerts.information(
+                save,
+                i18n.getString("settings.title"),
+                i18n.getString("notification.settings.success")
+            );
 
-            app.services.DesktopNotificationService.getInstance()
-                .notify(i18n.getString("settings.title"), "success", successMessage);
+            if (languageChanged && MainController.getInstance() != null) {
+                MainController.getInstance().reloadForLanguageChange();
+            }
             
         } catch (Exception e) {
             LogManager.logSystemError("Unexpected error", e);
-            app.services.DesktopNotificationService.getInstance()
-                .notifyImportExport(i18n.getString("settings.title"), "failed", 
-                    i18n.getString("notification.settings.failed", e.getMessage()));
+            InAppAlerts.error(
+                save,
+                i18n.getString("settings.title"),
+                i18n.getString("notification.settings.failed", e.getMessage())
+            );
         }
     }
 
@@ -323,6 +336,14 @@ public class SettingsController {
     @FXML
     private void manageFieldsOfStudy() {
         app.ui.dialogs.ManageDropdownDialog.show("field_of_study", i18n.getString("settings.dropdown.fieldsOfStudy"));
+    }
+
+    @FXML
+    private void manageExaminationRegulations() {
+        app.ui.dialogs.ManageDropdownDialog.show(
+            "examination_regulations",
+            i18n.getString("settings.dropdown.examinationRegulations")
+        );
     }
     
     @FXML

@@ -2,8 +2,8 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
-<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
+<?import app.ui.SvgIcon?>
 
 <ScrollPane xmlns="http://javafx.com/javafx"
             xmlns:fx="http://javafx.com/fxml"
@@ -63,9 +63,7 @@
             <Button text="%importexport.export.button" onAction="#handleExport" 
                     styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
                <graphic>
-                  <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
-                     <Image url="@/icons/export.png" />
-                  </ImageView>
+                  <SvgIcon icon="export" iconSize="20" styleClass="icon-on-dark" />
                </graphic>
             </Button>
         </VBox>
@@ -88,9 +86,7 @@
             <Button text="%importexport.import.button" onAction="#handleImport" 
                     styleClass="primary-btn" maxWidth="Infinity" minHeight="35">
                <graphic>
-                  <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
-                     <Image url="@/icons/import.png" />
-                  </ImageView>
+                  <SvgIcon icon="import" iconSize="20" styleClass="icon-on-dark" />
                </graphic>
             </Button>
         </VBox>

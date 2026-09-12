@@ -868,20 +868,22 @@ public class ThesisService {
             }
         }
         
-        // Thesis Status filter (from Dashboard)
-        // - completed: submittedDate IS NOT NULL
-        // - in_progress: submittedDate IS NULL AND endDate IS NULL
-        // - in_review: endDate IS NOT NULL AND submittedDate IS NULL
+        // Thesis lifecycle status filter (from Dashboard) - mutually exclusive partition:
+        // - active:       registered but not yet submitted (in progress)
+        // - under_review: submitted, but not yet completed
+        // - completed:    certificate issued OR degree completion recorded
         if (filters.getThesisStatus() != null && !filters.getThesisStatus().trim().isEmpty()) {
             switch (filters.getThesisStatus().toLowerCase()) {
                 case "completed":
-                    hql.append(" AND t.submittedDate IS NOT NULL");
+                    hql.append(" AND (t.certificateIssued = true OR t.degreeCompletionDate IS NOT NULL)");
                     break;
-                case "in_progress":
-                    hql.append(" AND t.submittedDate IS NULL AND t.endDate IS NULL");
+                case "active":
+                    hql.append(" AND (t.certificateIssued = false OR t.certificateIssued IS NULL)")
+                       .append(" AND t.degreeCompletionDate IS NULL AND t.submittedDate IS NULL");
                     break;
-                case "in_review":
-                    hql.append(" AND t.endDate IS NOT NULL AND t.submittedDate IS NULL");
+                case "under_review":
+                    hql.append(" AND (t.certificateIssued = false OR t.certificateIssued IS NULL)")
+                       .append(" AND t.degreeCompletionDate IS NULL AND t.submittedDate IS NOT NULL");
                     break;
             }
         }
@@ -901,15 +903,15 @@ public class ThesisService {
                         // Use default
                     }
                     LocalDate endDate = today.plusDays(reminderDays);
-                    hql.append(" AND t.endDate IS NOT NULL AND t.submittedDate IS NULL")
-                       .append(" AND t.endDate >= ?").append(parameters.size() + 1)
-                       .append(" AND t.endDate <= ?").append(parameters.size() + 2);
+                    hql.append(" AND COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL AND t.submittedDate IS NULL")
+                       .append(" AND COALESCE(t.extension2, t.extension1, t.endDate) >= ?").append(parameters.size() + 1)
+                       .append(" AND COALESCE(t.extension2, t.extension1, t.endDate) <= ?").append(parameters.size() + 2);
                     parameters.add(today);
                     parameters.add(endDate);
                     break;
                 case "overdue":
-                    hql.append(" AND t.endDate IS NOT NULL AND t.submittedDate IS NULL")
-                       .append(" AND t.endDate < ?").append(parameters.size() + 1);
+                    hql.append(" AND COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL AND t.submittedDate IS NULL")
+                       .append(" AND COALESCE(t.extension2, t.extension1, t.endDate) < ?").append(parameters.size() + 1);
                     parameters.add(today);
                     break;
             }
@@ -1007,8 +1009,8 @@ public class ThesisService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             String hql = "SELECT COUNT(t) FROM Thesis t " +
                         "WHERE t.submittedDate IS NULL " +
-                        "AND t.endDate IS NOT NULL " +
-                        "AND t.endDate <= :withinDate " +
+                        "AND COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL " +
+                        "AND COALESCE(t.extension2, t.extension1, t.endDate) <= :withinDate " +
                         "AND (t.deadlineEmailSent = false OR t.deadlineEmailSent IS NULL)";
             return session.createQuery(hql, Long.class)
                     .setParameter("withinDate", withinDate)
@@ -1036,19 +1038,24 @@ public class ThesisService {
     }
     
     /**
-     * Get dashboard statistics without loading all entities
-     * Returns [completed, inProgress, inReview]
+     * Get dashboard lifecycle statistics without loading all entities.
+     * Returns a mutually exclusive partition: [active, underReview, completed] where
+     *   active      = registered but not yet submitted (in progress),
+     *   underReview = submitted but not yet completed (assessment / certificate pending),
+     *   completed   = certificate issued OR degree completion recorded.
      */
     public long[] getDashboardStats() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             String hql = """
-                SELECT 
-                    COUNT(CASE WHEN t.submittedDate IS NOT NULL THEN 1 END),
-                    COUNT(CASE WHEN t.submittedDate IS NULL AND t.endDate IS NULL THEN 1 END),
-                    COUNT(CASE WHEN t.endDate IS NOT NULL AND t.submittedDate IS NULL THEN 1 END)
+                SELECT
+                    COUNT(CASE WHEN (t.certificateIssued = false OR t.certificateIssued IS NULL)
+                               AND t.degreeCompletionDate IS NULL AND t.submittedDate IS NULL THEN 1 END),
+                    COUNT(CASE WHEN (t.certificateIssued = false OR t.certificateIssued IS NULL)
+                               AND t.degreeCompletionDate IS NULL AND t.submittedDate IS NOT NULL THEN 1 END),
+                    COUNT(CASE WHEN t.certificateIssued = true OR t.degreeCompletionDate IS NOT NULL THEN 1 END)
                 FROM Thesis t
             """;
-            
+
             Object[] result = session.createQuery(hql, Object[].class).getSingleResult();
             return new long[] {
                 ((Number) result[0]).longValue(),
@@ -1073,12 +1080,12 @@ public class ThesisService {
             LocalDate endDate = today.plusDays(reminderDays);
             
             String hql = """
-                FROM Thesis t 
-                WHERE t.endDate IS NOT NULL 
+                FROM Thesis t
+                WHERE COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL
                   AND t.submittedDate IS NULL
-                  AND t.endDate >= :today
-                  AND t.endDate <= :endDate
-                ORDER BY t.endDate ASC
+                  AND COALESCE(t.extension2, t.extension1, t.endDate) >= :today
+                  AND COALESCE(t.extension2, t.extension1, t.endDate) <= :endDate
+                ORDER BY COALESCE(t.extension2, t.extension1, t.endDate) ASC
             """;
             
             return session.createQuery(hql, Thesis.class)
@@ -1098,11 +1105,11 @@ public class ThesisService {
             LocalDate today = LocalDate.now();
             
             String hql = """
-                FROM Thesis t 
-                WHERE t.endDate IS NOT NULL 
+                FROM Thesis t
+                WHERE COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL
                   AND t.submittedDate IS NULL
-                  AND t.endDate < :today
-                ORDER BY t.endDate ASC
+                  AND COALESCE(t.extension2, t.extension1, t.endDate) < :today
+                ORDER BY COALESCE(t.extension2, t.extension1, t.endDate) ASC
             """;
             
             return session.createQuery(hql, Thesis.class)

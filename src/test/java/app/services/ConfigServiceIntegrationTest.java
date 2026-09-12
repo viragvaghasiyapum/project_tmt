@@ -67,6 +67,34 @@ class ConfigServiceIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void normalizeDropdownValues_trimsRemovesBlanksAndDeduplicatesCaseInsensitively() {
+        List<String> normalized = ConfigService.normalizeDropdownValues(
+            java.util.Arrays.asList(" Master ", "master", "", "  ", null, "Bachelor", "BACHELOR")
+        );
+
+        assertThat(normalized).containsExactly("Master", "Bachelor");
+        assertThat(ConfigService.normalizeDropdownValues(null)).isEmpty();
+    }
+
+    @Test
+    void dropdownCrud_matchesValuesCaseInsensitively() {
+        String first = "QR Test Degree One";
+        String second = "QR Test Degree Two";
+        configService.addDropdownValue("degree", first);
+        configService.addDropdownValue("degree", first.toLowerCase());
+
+        assertThat(configService.getDropdownValues("degree"))
+            .filteredOn(value -> value.equalsIgnoreCase(first))
+            .containsExactly(first);
+
+        configService.updateDropdownValue("degree", first.toLowerCase(), second);
+        assertThat(configService.getDropdownValues("degree")).contains(second).doesNotContain(first);
+
+        configService.deleteDropdownValue("degree", second.toUpperCase());
+        assertThat(configService.getDropdownValues("degree")).doesNotContain(second);
+    }
+
+    @Test
     void findByKey_returnsNullForUnknownEntry() {
         assertThat(configService.findByKey("unknown_category", "missing_key")).isNull();
     }

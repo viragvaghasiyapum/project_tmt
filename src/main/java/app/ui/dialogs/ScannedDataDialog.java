@@ -1,36 +1,34 @@
 package app.ui.dialogs;
 
 import app.entities.Thesis;
+import app.services.QrImportService;
 import app.services.QrPayloadParser;
 import app.ui.FontSizeManager;
+import app.ui.InAppAlerts;
+import app.ui.SvgIcon;
 import app.utils.ThesisValidation;
 import app.utils.I18nManager;
 import app.config.LogManager;
 import javafx.geometry.Insets;
+import javafx.event.ActionEvent;
 import javafx.scene.control.*;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ScannedDataDialog extends Dialog<Thesis> {
     
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
-
     private final String rawData;
     private final I18nManager i18n;
-    private String decodedData; // Stores the decoded/decompressed JSON
     private final Map<String, String> parsedData;
+    private final List<String> initialValidationErrors;
     private final Map<String, TextField> fieldEditors = new LinkedHashMap<>();
-    private boolean isValidJson = false;
-    private boolean wasCompressed = false;
+    private Thesis pendingResult;
+    private boolean isValidPayload = false;
     
     // Field i18n keys mapping to JSON keys
     private static final Map<String, String> FIELD_I18N_KEYS = new LinkedHashMap<>();
@@ -74,18 +72,30 @@ public class ScannedDataDialog extends Dialog<Thesis> {
     }
     
     public ScannedDataDialog(String scannedData) {
+        this(scannedData, List.of());
+    }
+
+    public ScannedDataDialog(String scannedData, List<String> validationErrors) {
         this.rawData = scannedData;
         this.i18n = I18nManager.getInstance();
+        this.initialValidationErrors = validationErrors == null
+            ? List.of()
+            : List.copyOf(validationErrors);
 
         QrPayloadParser.QrParseResult parseResult = QrPayloadParser.parse(scannedData);
         this.parsedData = new LinkedHashMap<>(parseResult.fields());
-        this.isValidJson = parseResult.valid();
-        this.wasCompressed = parseResult.compressed();
-        this.decodedData = parseResult.decodedPayload();
-        
+        this.isValidPayload = parseResult.valid();
+        if (isValidPayload) {
+            Thesis parsedThesis = QrImportService.createThesisFromFields(parsedData);
+            String endDate = parsedThesis.getEndDate() == null
+                ? ""
+                : parsedThesis.getEndDate().toString();
+            parsedData.put("end_date", endDate);
+        }
+
         setTitle(i18n.getString("dialog.scan.title"));
-        String headerText = isValidJson 
-            ? (wasCompressed ? i18n.getString("dialog.scan.header.compressed") : i18n.getString("dialog.scan.header.json"))
+        String headerText = isValidPayload
+            ? i18n.getString("dialog.scan.header.supported")
             : i18n.getString("dialog.scan.header.default");
         setHeaderText(headerText);
         
@@ -114,11 +124,17 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         
         // Disable save button if data is invalid
         Button saveButton = (Button) dialogPane.lookupButton(dialogPane.getButtonTypes().get(0));
-        saveButton.setDisable(!isValidJson || parsedData.isEmpty());
+        saveButton.setDisable(!isValidPayload || parsedData.isEmpty());
+        saveButton.addEventFilter(ActionEvent.ACTION, event -> {
+            pendingResult = buildThesisFromFields();
+            if (pendingResult == null) {
+                event.consume();
+            }
+        });
         
         setResultConverter(dialogButton -> {
             if (dialogButton != null && dialogButton.getButtonData() == ButtonBar.ButtonData.OK_DONE) {
-                return buildThesisFromFields();
+                return pendingResult;
             }
             return null;
         });
@@ -130,45 +146,34 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         
         // Status indicator
         HBox statusBox = new HBox(10);
-        String iconPath = isValidJson ? "/icons/check-circle-outline.png" : "/icons/alert-circle-outline.png";
-        ImageView statusIcon = new ImageView(new Image(getClass().getResourceAsStream(iconPath)));
-        statusIcon.setFitWidth(20);
-        statusIcon.setFitHeight(20);
-        statusIcon.setPreserveRatio(true);
+        boolean needsReview = !initialValidationErrors.isEmpty();
+        boolean successfulStatus = isValidPayload && !needsReview;
+        SvgIcon statusIcon = new SvgIcon(
+            successfulStatus ? "check-circle-outline" : "alert-circle-outline",
+            20
+        );
+        statusIcon.getStyleClass().add(successfulStatus ? "icon-success" : "icon-warning");
         String statusMessage;
-        if (isValidJson) {
-            statusMessage = wasCompressed 
-                ? i18n.getString("dialog.scan.status.decompressed")
-                : i18n.getString("dialog.scan.status.json");
+        if (needsReview) {
+            statusMessage = i18n.getString("dialog.scan.status.review_required");
         } else {
-            statusMessage = i18n.getString("dialog.scan.status.invalid");
+            statusMessage = isValidPayload
+                ? i18n.getString("dialog.scan.status.supported")
+                : i18n.getString("dialog.scan.status.invalid");
         }
         Label statusText = new Label(statusMessage);
-        statusText.setStyle(isValidJson ? "-fx-text-fill: #27ae60;" : "-fx-text-fill: #e67e22;");
+        statusText.setStyle(successfulStatus ? "-fx-text-fill: #27ae60;" : "-fx-text-fill: #e67e22;");
         statusBox.getChildren().addAll(statusIcon, statusText);
-        
+
         // Raw data section
-        Label rawLabel = new Label(wasCompressed ? i18n.getString("dialog.scan.label.compressed") : i18n.getString("dialog.scan.label.raw"));
+        Label rawLabel = new Label(i18n.getString("dialog.scan.label.raw"));
         rawLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
-        
+
         TextArea rawDataArea = new TextArea(rawData);
         rawDataArea.setEditable(false);
         rawDataArea.setWrapText(true);
-        rawDataArea.setPrefRowCount(wasCompressed ? 2 : 4);
+        rawDataArea.setPrefRowCount(4);
         rawDataArea.setStyle("-fx-font-family: 'Source Sans 3', 'Segoe UI', 'Noto Sans', sans-serif; -fx-font-size: 13px;");
-        VBox decompressedSection = new VBox(5);
-        if (wasCompressed && decodedData != null) {
-            Label decompressedLabel = new Label(i18n.getString("dialog.scan.label.decompressed"));
-            decompressedLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
-            
-            TextArea decompressedArea = new TextArea(decodedData);
-            decompressedArea.setEditable(false);
-            decompressedArea.setWrapText(true);
-            decompressedArea.setPrefRowCount(3);
-            decompressedArea.setStyle("-fx-font-family: 'Source Sans 3', 'Segoe UI', 'Noto Sans', sans-serif; -fx-font-size: 13px;");
-            
-            decompressedSection.getChildren().addAll(decompressedLabel, decompressedArea);
-        }
         
         // Parsed data section
         Label parsedLabel = new Label(i18n.getString("dialog.scan.label.parsed"));
@@ -216,12 +221,6 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         HBox infoBox = new HBox(10);
         infoBox.setStyle("-fx-padding: 10 0 0 0;");
         String infoText = i18n.getString("dialog.scan.info.fields", parsedData.size());
-        if (wasCompressed) {
-            int compressionRatio = rawData.length() > 0 
-                ? (int) ((1 - (double) rawData.length() / decodedData.length()) * -100)
-                : 0;
-            infoText += "  |  " + i18n.getString("dialog.scan.info.compression", Math.abs(compressionRatio));
-        }
         Label infoLabel = new Label(infoText);
         infoLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #7f8c8d;");
         infoBox.getChildren().add(infoLabel);
@@ -232,10 +231,21 @@ public class ScannedDataDialog extends Dialog<Thesis> {
             rawLabel,
             rawDataArea
         );
-        
-        // Add decompressed section if data was compressed
-        if (wasCompressed && !decompressedSection.getChildren().isEmpty()) {
-            vbox.getChildren().add(decompressedSection);
+
+        if (!initialValidationErrors.isEmpty()) {
+            VBox validationBox = new VBox(4);
+            validationBox.setStyle(
+                "-fx-background-color: #fff4e5; -fx-background-radius: 6; -fx-padding: 10;"
+            );
+            Label validationTitle = new Label(i18n.getString("dialog.scan.review.title"));
+            validationTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: #a65300;");
+            validationBox.getChildren().add(validationTitle);
+            for (String error : initialValidationErrors) {
+                Label errorLabel = new Label("• " + error);
+                errorLabel.setWrapText(true);
+                validationBox.getChildren().add(errorLabel);
+            }
+            vbox.getChildren().add(validationBox);
         }
         
         vbox.getChildren().addAll(
@@ -252,48 +262,18 @@ public class ScannedDataDialog extends Dialog<Thesis> {
      * Build Thesis entity from edited field values
      */
     private Thesis buildThesisFromFields() {
-        Thesis thesis = new Thesis();
-        
         try {
-            thesis.setStudentId(getFieldValue("student_id"));
-            thesis.setName(getFieldValue("name"));
-            thesis.setSurname(getFieldValue("surname"));
-            thesis.setUniEmail(getFieldValue("uni_email"));
-            thesis.setPrivateEmail(getFieldValue("private_email"));
-            thesis.setPhone(getFieldValue("phone"));
-            thesis.setPostalAddress(getFieldValue("postal_address"));
-            thesis.setDob(parseDate(getFieldValue("dob")));
-            thesis.setBirthPlace(getFieldValue("birth_place"));
-            thesis.setDegree(getFieldValue("degree"));
-            thesis.setFieldOfStudy(getFieldValue("field_of_study"));
-            thesis.setExaminationRegulations(getFieldValue("examination_regulations"));
-            thesis.setExaminer(getFieldValue("examiner"));
-            thesis.setReviewer(getFieldValue("reviewer"));
-            thesis.setTitle(getFieldValue("title"));
-            thesis.setStartDate(parseDate(getFieldValue("start_date")));
-            thesis.setEndDate(parseDate(getFieldValue("end_date")));
-            thesis.setSubmittedDate(parseDate(getFieldValue("submitted_date")));
-            thesis.setPreferredLang(getFieldValue("preferred_lang", "DE"));
-            thesis.setAlumniParticipation(parseBoolean(getFieldValue("alumni_participation"), "alumni_participation"));
-            thesis.setRequirementMet(parseBoolean(getFieldValue("requirement_met"), "requirement_met"));
-            thesis.setComment(getFieldValue("comment"));
-            thesis.setResearchGroup(getFieldValue("research_group"));
-            thesis.setExtension1(parseDate(getFieldValue("extension_1")));
-            thesis.setExtension2(parseDate(getFieldValue("extension_2")));
-            thesis.setFirstReviewDeadline(parseDate(getFieldValue("first_review_deadline")));
-            thesis.setFirstReviewReceivedDate(parseDate(getFieldValue("first_review_received_date")));
-            thesis.setDefenseDate(parseDate(getFieldValue("defense_date")));
-            thesis.setDegreeCompletionDate(parseDate(getFieldValue("degree_completion_date")));
-            thesis.setCertificateIssued(parseBoolean(getFieldValue("certificate_issued"), "certificate_issued"));
-            thesis.setCertificateIssueDate(parseDate(getFieldValue("certificate_issue_date")));
-            thesis.setFormVersion(getFieldValue("form_version"));
-            thesis.setIsExternalThesis(parseBoolean(getFieldValue("is_external_thesis"), "is_external_thesis"));
-            thesis.setRegistrationEmailSent(parseBoolean(getFieldValue("registration_email_sent"), "registration_email_sent", false));
-            thesis.setSubmissionEmailSent(parseBoolean(getFieldValue("submission_email_sent"), "submission_email_sent", false));
-            thesis.setDeadlineEmailSent(parseBoolean(getFieldValue("deadline_email_sent"), "deadline_email_sent", false));
+            Map<String, String> editedFields = new LinkedHashMap<>();
+            fieldEditors.forEach((key, editor) -> {
+                String value = editor.getText();
+                if (value != null && !value.isBlank()) {
+                    editedFields.put(key, value.trim());
+                }
+            });
+            Thesis thesis = QrImportService.createThesisFromFields(editedFields);
             
             // Validate all fields using centralized validation
-            java.util.List<String> validationErrors = ThesisValidation.validateThesisData(thesis);
+            java.util.List<String> validationErrors = ThesisValidation.validateThesisData(thesis, false);
             String validationError = null;
             if (!validationErrors.isEmpty()) {
                 StringBuilder formattedErrors = new StringBuilder();
@@ -303,102 +283,30 @@ public class ScannedDataDialog extends Dialog<Thesis> {
                 validationError = formattedErrors.toString();
             }
             if (validationError != null) {
-                app.services.DesktopNotificationService.getInstance()
-                    .notifyImportExport(
-                        i18n.getString("dialog.scan.validation.title"),
-                        "failed",
-                        i18n.getString("dialog.scan.validation.message") + "\n" + validationError
-                    );
+                InAppAlerts.error(
+                    getDialogPane(),
+                    i18n.getString("dialog.scan.validation.title"),
+                    i18n.getString("dialog.scan.validation.message") + "\n" + validationError
+                );
                 return null;
             }
-            
+            return thesis;
         } catch (IllegalArgumentException e) {
-            app.services.DesktopNotificationService.getInstance()
-                .notifyImportExport(
-                    i18n.getString("dialog.scan.validation.title"),
-                    "failed",
-                    i18n.getString("dialog.scan.validation.message") + "\n• " + e.getMessage()
-                );
+            InAppAlerts.error(
+                getDialogPane(),
+                i18n.getString("dialog.scan.validation.title"),
+                i18n.getString("dialog.scan.validation.message") + "\n• " + e.getMessage()
+            );
             return null;
         } catch (Exception e) {
             LogManager.logSystemError("Failed to build thesis from scanned fields", e);
-            app.services.DesktopNotificationService.getInstance()
-                .notifyImportExport(
-                    i18n.getString("dialog.scan.validation.title"),
-                    "failed",
-                    i18n.getString("dialog.scan.validation.unexpected")
-                );
+            InAppAlerts.error(
+                getDialogPane(),
+                i18n.getString("dialog.scan.validation.title"),
+                i18n.getString("dialog.scan.validation.unexpected")
+            );
             return null;
         }
-
-        return thesis;
-    }
-    
-    /**
-     * Get field value from editor or parsed data
-     */
-    private String getFieldValue(String key) {
-        TextField field = fieldEditors.get(key);
-        if (field != null) {
-            String value = field.getText();
-            return (value != null && !value.trim().isEmpty()) ? value.trim() : null;
-        }
-        return null;
-    }
-    
-    private String getFieldValue(String key, String defaultValue) {
-        String value = getFieldValue(key);
-        return value != null ? value : defaultValue;
-    }
-    
-    /**
-     * Parse date string to LocalDate
-     */
-    private LocalDate parseDate(String dateStr) {
-        if (dateStr == null || dateStr.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(dateStr.trim(), DATE_FORMATTER);
-        } catch (DateTimeParseException e) {
-            // Try other common formats
-            try {
-                return LocalDate.parse(dateStr.trim(), DateTimeFormatter.ofPattern("dd.MM.yyyy"));
-            } catch (DateTimeParseException e2) {
-                try {
-                    return LocalDate.parse(dateStr.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                } catch (DateTimeParseException e3) {
-                    LogManager.logSystemWarning("Could not parse date value from QR data: " + dateStr);
-                    return null;
-                }
-            }
-        }
-    }
-    
-    /**
-     * Parse boolean string
-     */
-    private Boolean parseBoolean(String value, String fieldKey) {
-        if (value == null || value.trim().isEmpty()) {
-            return null;
-        }
-
-        String normalized = value.trim();
-        if (normalized.equals("1")) {
-            return true;
-        }
-        if (normalized.equals("0")) {
-            return false;
-        }
-
-        throw new IllegalArgumentException(
-            i18n.getString("dialog.scan.validation.boolean.format", getDisplayName(fieldKey))
-        );
-    }
-
-    private boolean parseBoolean(String value, String fieldKey, boolean defaultValue) {
-        Boolean result = parseBoolean(value, fieldKey);
-        return result != null ? result : defaultValue;
     }
     
     /**
@@ -475,10 +383,8 @@ public class ScannedDataDialog extends Dialog<Thesis> {
         return rawData;
     }
     
-    /**
-     * Check if valid JSON was detected
-     */
-    public boolean isValidJson() {
-        return isValidJson;
+    /** Check whether a supported university QR payload was detected. */
+    public boolean isValidPayload() {
+        return isValidPayload;
     }
 }

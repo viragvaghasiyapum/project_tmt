@@ -30,6 +30,8 @@ class ThesisServiceFilterIntegrationTest extends DatabaseIntegrationTest {
         completed.setEndDate(LocalDate.now().minusDays(10));
         completed.setRegistrationEmailSent(true);
         completed.setSubmissionEmailSent(true);
+        completed.setCertificateIssued(true);
+        completed.setCertificateIssueDate(LocalDate.now().minusDays(3));
 
         Thesis withComment = TestThesisFactory.validThesis("FLT03");
         withComment.setComment("Needs follow-up from examination office");
@@ -43,9 +45,9 @@ class ThesisServiceFilterIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void filtersByThesisStatusInProgress() {
+    void filtersByThesisStatusActive() {
         FilterCriteria filters = new FilterCriteria();
-        filters.setThesisStatus("in_progress");
+        filters.setThesisStatus("active");
 
         List<Thesis> results = thesisService.getPage(0, 50, null, filters, "studentId", true);
         assertThat(results).isNotEmpty();
@@ -59,6 +61,39 @@ class ThesisServiceFilterIntegrationTest extends DatabaseIntegrationTest {
 
         List<Thesis> results = thesisService.getPage(0, 50, null, filters, "studentId", true);
         assertThat(results).extracting(Thesis::getStudentId).contains("STUFLT02");
+    }
+
+    @Test
+    void overdueUsesEffectiveDeadlineNotEndDate() {
+        Thesis extended = TestThesisFactory.validThesis("EXT01");
+        extended.setEndDate(LocalDate.now().minusDays(20));    // original deadline lapsed
+        extended.setExtension2(LocalDate.now().plusDays(30));  // extension moves it into the future
+        extended.setSubmittedDate(null);
+
+        Thesis lapsed = TestThesisFactory.validThesis("EXT02");
+        lapsed.setEndDate(LocalDate.now().minusDays(20));      // lapsed, no extension
+        lapsed.setSubmittedDate(null);
+
+        for (Thesis thesis : List.of(extended, lapsed)) {
+            ThesisValidation.sanitizeThesis(thesis);
+            thesisService.saveSanitizedWithResult(thesis);
+        }
+
+        List<String> overdueIds = thesisService.getOverdueTheses().stream()
+            .map(Thesis::getStudentId).toList();
+        assertThat(overdueIds).contains("STUEXT02");       // no extension -> still overdue
+        assertThat(overdueIds).doesNotContain("STUEXT01"); // extension into the future -> not overdue
+    }
+
+    @Test
+    void dashboardStats_countSubmittedButNotCertifiedAsUnderReview() {
+        Thesis submittedOnly = TestThesisFactory.validThesis("REV09");
+        submittedOnly.setSubmittedDate(LocalDate.now().minusDays(5)); // submitted, no certificate/completion
+        ThesisValidation.sanitizeThesis(submittedOnly);
+        thesisService.saveSanitizedWithResult(submittedOnly);
+
+        long[] stats = thesisService.getDashboardStats(); // [active, underReview, completed]
+        assertThat(stats[1]).isGreaterThanOrEqualTo(1);   // submitted-but-not-certified counts as under review
     }
 
     @Test

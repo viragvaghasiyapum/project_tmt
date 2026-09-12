@@ -2,9 +2,9 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
-<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
+<?import app.ui.SvgIcon?>
 
 <VBox xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
       fx:controller="app.ui.controllers.DashboardController" spacing="20.0" 
@@ -23,9 +23,7 @@
       <Button mnemonicParsing="false" onAction="#refreshDashboard" 
             styleClass="header-btn-secondary" text="%common.refresh">
          <graphic>
-            <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-               <Image url="@/icons/refresh.png" />
-            </ImageView>
+            <SvgIcon icon="refresh" iconSize="16" styleClass="icon-primary" />
          </graphic>
          <tooltip><Tooltip text="%dashboard.refresh.tooltip" /></tooltip>
       </Button>
@@ -45,57 +43,51 @@
                <Insets />
             </HBox.margin>
          
-         <!-- LEFT COLUMN - ROW 1: Three Status Columns -->
+         <!-- LEFT COLUMN - ROW 1: Three Lifecycle Status Columns -->
          <HBox spacing="20.0" VBox.vgrow="NEVER" minHeight="180">
-            <!-- Completed Tile -->
-            <VBox fx:id="completedTile" styleClass="dashboard-tile, tile-completed, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS" 
+            <!-- Active Tile: registered, not yet submitted -->
+            <VBox fx:id="activeTile" styleClass="dashboard-tile, tile-in-progress, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS"
+                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  onMouseClicked="#onActiveTileClick">
+               <padding>
+                  <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
+               </padding>
+               <HBox alignment="CENTER_LEFT" spacing="8.0">
+                  <SvgIcon icon="in-progress" iconSize="22" styleClass="icon-primary" />
+                  <Label styleClass="tile-title" text="%dashboard.tile.active" />
+               </HBox>
+               <Label fx:id="activeCount" styleClass="tile-number" text="0" />
+               <Label styleClass="tile-subtitle" text="%dashboard.tile.active.subtitle" />
+            </VBox>
+
+            <!-- Under Review Tile: submitted, assessment/certificate pending -->
+            <VBox fx:id="underReviewTile" styleClass="dashboard-tile, tile-in-review, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS"
+                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  onMouseClicked="#onUnderReviewTileClick">
+               <padding>
+                  <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
+               </padding>
+               <HBox alignment="CENTER_LEFT" spacing="8.0">
+                  <SvgIcon icon="in-review" iconSize="22" styleClass="icon-violet" />
+                  <Label styleClass="tile-title" text="%dashboard.tile.underreview" />
+               </HBox>
+               <Label fx:id="underReviewCount" styleClass="tile-number" text="0" />
+               <Label styleClass="tile-subtitle" text="%dashboard.tile.underreview.subtitle" />
+            </VBox>
+
+            <!-- Completed Tile: certificate issued or degree completion recorded -->
+            <VBox fx:id="completedTile" styleClass="dashboard-tile, tile-completed, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS"
                   minWidth="100" maxWidth="Infinity" minHeight="180"
                   onMouseClicked="#onCompletedTileClick">
                <padding>
                   <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
                </padding>
                <HBox alignment="CENTER_LEFT" spacing="8.0">
-                  <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-                     <Image url="@/icons/completed.png" />
-                  </ImageView>
+                  <SvgIcon icon="completed" iconSize="22" styleClass="icon-success" />
                   <Label styleClass="tile-title" text="%dashboard.tile.completed" />
                </HBox>
-               <Label fx:id="completedCount" styleClass="tile-number" text="1" />
+               <Label fx:id="completedCount" styleClass="tile-number" text="0" />
                <Label styleClass="tile-subtitle" text="%dashboard.tile.completed.subtitle" />
-            </VBox>
-            
-            <!-- In Progress Tile -->
-            <VBox fx:id="inProgressTile" styleClass="dashboard-tile, tile-in-progress, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS" 
-                  minWidth="100" maxWidth="Infinity" minHeight="180"
-                  onMouseClicked="#onInProgressTileClick">
-               <padding>
-                  <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
-               </padding>
-               <HBox alignment="CENTER_LEFT" spacing="8.0">
-                  <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-                     <Image url="@/icons/in-progress.png" />
-                  </ImageView>
-                  <Label styleClass="tile-title" text="%dashboard.tile.inprogress" />
-               </HBox>
-               <Label fx:id="inProgressCount" styleClass="tile-number" text="2" />
-               <Label styleClass="tile-subtitle" text="%dashboard.tile.inprogress.subtitle" />
-            </VBox>
-            
-            <!-- In Review Tile -->
-            <VBox fx:id="inReviewTile" styleClass="dashboard-tile, tile-in-review, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS" 
-                  minWidth="100" maxWidth="Infinity" minHeight="180"
-                  onMouseClicked="#onInReviewTileClick">
-               <padding>
-                  <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
-               </padding>
-               <HBox alignment="CENTER_LEFT" spacing="8.0">
-                  <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-                     <Image url="@/icons/in-review.png" />
-                  </ImageView>
-                  <Label styleClass="tile-title" text="%dashboard.tile.inreview" />
-               </HBox>
-               <Label fx:id="inReviewCount" styleClass="tile-number" text="3" />
-               <Label styleClass="tile-subtitle" text="%dashboard.tile.inreview.subtitle" />
             </VBox>
          </HBox>
          
@@ -106,9 +98,7 @@
                <Insets bottom="22.0" left="22.0" right="22.0" top="22.0" />
             </padding>
             <HBox alignment="CENTER_LEFT" spacing="8.0">
-               <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-                  <Image url="@/icons/scheduler.png" />
-               </ImageView>
+               <SvgIcon icon="scheduler" iconSize="22" styleClass="icon-primary" />
                <Label styleClass="tile-title" text="%dashboard.tile.pendingemails" />
             </HBox>
             
@@ -122,9 +112,7 @@
                   </padding>
                   <HBox alignment="CENTER_LEFT" spacing="10.0">
                      <Label text="%dashboard.email.view" styleClass="view-records-label" />
-                     <ImageView fitHeight="26" fitWidth="26" preserveRatio="true" styleClass="view-records-arrow" translateY="1.0">
-                        <Image url="@/icons/chevron-right.png" />
-                     </ImageView>
+                     <SvgIcon icon="chevron-right" iconSize="22" styleClass="view-records-arrow, icon-muted" translateY="1.0" />
                   </HBox>
                </VBox>
                
@@ -173,9 +161,7 @@
                <Insets bottom="22.0" left="22.0" right="22.0" top="22.0" />
             </padding>
             <HBox alignment="CENTER_LEFT" spacing="8.0">
-               <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-                  <Image url="@/icons/export-selected.png" />
-               </ImageView>
+               <SvgIcon icon="export-selected" iconSize="22" styleClass="icon-primary" />
                <Label styleClass="tile-title" text="%dashboard.tile.quickexport" />
             </HBox>
             
@@ -185,9 +171,7 @@
                        minWidth="80" HBox.hgrow="ALWAYS">
                   <graphic>
                      <VBox spacing="6.0" alignment="CENTER">
-                        <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
-                           <Image url="@/icons/calendar-today.png" />
-                        </ImageView>
+                        <SvgIcon icon="calendar-today" iconSize="18" styleClass="icon-primary" />
                         <Label text="%dashboard.export.today" styleClass="export-btn-title" />
                      </VBox>
                   </graphic>
@@ -198,9 +182,7 @@
                        minWidth="80" HBox.hgrow="ALWAYS">
                   <graphic>
                      <VBox spacing="6.0" alignment="CENTER">
-                        <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
-                           <Image url="@/icons/calendar-week.png" />
-                        </ImageView>
+                        <SvgIcon icon="calendar-week" iconSize="18" styleClass="icon-violet" />
                         <Label text="%dashboard.export.week" styleClass="export-btn-title" />
                      </VBox>
                   </graphic>
@@ -211,9 +193,7 @@
                        minWidth="80" HBox.hgrow="ALWAYS">
                   <graphic>
                      <VBox spacing="6.0" alignment="CENTER">
-                        <ImageView fitHeight="18" fitWidth="18" preserveRatio="true">
-                           <Image url="@/icons/calendar-month.png" />
-                        </ImageView>
+                        <SvgIcon icon="calendar-month" iconSize="18" styleClass="icon-success" />
                         <Label text="%dashboard.export.month" styleClass="export-btn-title" />
                      </VBox>
                   </graphic>
@@ -237,14 +217,10 @@
                <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
             </padding>
             <HBox alignment="CENTER_LEFT" spacing="8.0" VBox.vgrow="NEVER">
-               <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-                  <Image url="@/icons/deadline.png" />
-               </ImageView>
+               <SvgIcon icon="deadline" iconSize="22" styleClass="icon-warning" />
                <Label styleClass="tile-title" text="%dashboard.deadline.title" />
                <Region HBox.hgrow="ALWAYS" />
-               <ImageView fx:id="deadlineArrowIcon" fitHeight="34" fitWidth="34" preserveRatio="true" styleClass="tile-arrow-icon">
-                  <Image url="@/icons/arrow-top-right-thin-circle-outline.png" />
-               </ImageView>
+               <SvgIcon fx:id="deadlineArrowIcon" icon="arrow-top-right-thin-circle-outline" iconSize="32" styleClass="tile-arrow-icon, icon-muted" />
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
@@ -265,14 +241,10 @@
                <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
             </padding>
             <HBox alignment="CENTER_LEFT" spacing="8.0" VBox.vgrow="NEVER">
-               <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-                  <Image url="@/icons/overdue.png" />
-               </ImageView>
+               <SvgIcon icon="overdue" iconSize="22" styleClass="icon-danger" />
                <Label styleClass="tile-title" text="%dashboard.overdue.title" />
                <Region HBox.hgrow="ALWAYS" />
-               <ImageView fx:id="overdueArrowIcon" fitHeight="34" fitWidth="34" preserveRatio="true" styleClass="tile-arrow-icon">
-                  <Image url="@/icons/arrow-top-right-thin-circle-outline.png" />
-               </ImageView>
+               <SvgIcon fx:id="overdueArrowIcon" icon="arrow-top-right-thin-circle-outline" iconSize="32" styleClass="tile-arrow-icon, icon-muted" />
             </HBox>
             <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
                         hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">

@@ -4,8 +4,11 @@ import app.entities.Thesis;
 import app.services.ThesisService;
 import app.services.ConfigService;
 import app.utils.ThesisValidation;
+import app.utils.ThesisDeadlineCalculator;
 import app.utils.I18nManager;
 import app.ui.FontSizeManager;
+import app.ui.InAppAlerts;
+import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -34,7 +37,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     private TextField birthPlaceField;
     private ComboBox<String> degreeField;
     private ComboBox<String> fieldOfStudyField;
-    private TextField examinationRegulationsField;
+    private ComboBox<String> examinationRegulationsField;
     
     // Thesis fields (matching database schema exactly)
     private TextArea titleField;
@@ -63,6 +66,9 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
     
     private Thesis existingThesis;
     private boolean isEditMode;
+    private boolean updatingDefaultEndDate;
+    private boolean endDateManuallyChanged;
+    private Thesis pendingResult;
     
     public AddEditThesisDialog(Thesis thesis) {
         this.existingThesis = thesis;
@@ -85,6 +91,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         VBox mainContent = createForm();
         scrollPane.setContent(mainContent);
         dialogPane.setContent(scrollPane);
+        configureEndDateDefault();
         
         // Apply font sizes
         FontSizeManager.getInstance().applyFontSizes(mainContent);
@@ -97,17 +104,31 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
             startDatePicker.setValue(LocalDate.now());
             preferredLangComboBox.setValue("DE");
         }
-        
+
+        Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
+        okButton.addEventFilter(ActionEvent.ACTION, event -> {
+            if (!validateFields()) {
+                event.consume();
+                return;
+            }
+
+            Thesis thesisToSave = createThesisFromFields();
+            if (thesisToSave == null || !thesisService.saveSanitizedWithResult(thesisToSave)) {
+                InAppAlerts.error(
+                    dialogPane,
+                    i18n.getString("dialog.thesis.validation.title"),
+                    i18n.getString("dialog.thesis.save.error")
+                );
+                event.consume();
+                return;
+            }
+            pendingResult = thesisToSave;
+        });
+
         // Convert the result when OK is clicked
         setResultConverter(dialogButton -> {
             if (dialogButton == ButtonType.OK) {
-                if (validateFields()) {
-                    Thesis t = createThesisFromFields();
-                    if (t != null) {
-                        thesisService.saveSanitized(t);
-                        return t;
-                    }
-                }
+                return pendingResult;
             }
             return null;
         });
@@ -259,8 +280,9 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         
         // Examination Regulations
         Label examinationRegulationsLabel = new Label(i18n.getString("dialog.thesis.examregulations"));
-        examinationRegulationsField = new TextField();
+        examinationRegulationsField = new ComboBox<>();
         examinationRegulationsField.setPromptText(i18n.getString("dialog.thesis.examregulations.prompt"));
+        examinationRegulationsField.getItems().addAll(configService.getDropdownValues("examination_regulations"));
         examinationRegulationsField.setPrefWidth(500);
         studentGrid.add(examinationRegulationsLabel, 0, row);
         studentGrid.add(examinationRegulationsField, 1, row++);
@@ -311,6 +333,38 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         grid.add(preferredLangComboBox, 1, row++);
         
         return grid;
+    }
+
+    private void configureEndDateDefault() {
+        endDatePicker.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (!updatingDefaultEndDate) {
+                endDateManuallyChanged = true;
+            }
+        });
+
+        startDatePicker.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (!isEditMode && !endDateManuallyChanged) {
+                setDefaultEndDate();
+            }
+        });
+
+        degreeField.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (!isEditMode && !endDateManuallyChanged) {
+                setDefaultEndDate();
+            }
+        });
+    }
+
+    private void setDefaultEndDate() {
+        updatingDefaultEndDate = true;
+        try {
+            endDatePicker.setValue(ThesisDeadlineCalculator.calculate(
+                startDatePicker.getValue(),
+                degreeField.getValue()
+            ));
+        } finally {
+            updatingDefaultEndDate = false;
+        }
     }
     
     private GridPane createSupervisionSection() {
@@ -450,6 +504,12 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         certificateIssueDatePicker.setPrefWidth(500);
         grid.add(certificateIssueDateLabel, 0, row);
         grid.add(certificateIssueDatePicker, 1, row++);
+
+        // Convenience: ticking "Certificate Issued" fills today's date; unticking clears it.
+        // The user can still adjust the date afterwards. In edit mode populateFields() sets the
+        // checkbox before the stored date, so an existing issue date is preserved.
+        certificateIssuedCheck.selectedProperty().addListener((obs, wasSelected, isSelected) ->
+            certificateIssueDatePicker.setValue(isSelected ? LocalDate.now() : null));
         
         // Form Version
         Label formVersionLabel = new Label(i18n.getString("dialog.thesis.formversion"));
@@ -551,7 +611,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
             fieldOfStudyField.setValue(thesis.getFieldOfStudy());
         }
         if (thesis.getExaminationRegulations() != null) {
-            examinationRegulationsField.setText(thesis.getExaminationRegulations());
+            examinationRegulationsField.setValue(thesis.getExaminationRegulations());
         }
         
         if (thesis.getTitle() != null) {
@@ -636,9 +696,11 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         }
         
         if (errors.length() > 0) {
-            app.services.DesktopNotificationService.getInstance()
-                .notifyImportExport(i18n.getString("dialog.thesis.validation.title"), "failed", 
-                    i18n.getString("dialog.thesis.validation.message") + "\n" + errors.toString());
+            InAppAlerts.error(
+                getDialogPane(),
+                i18n.getString("dialog.thesis.validation.title"),
+                i18n.getString("dialog.thesis.validation.message") + "\n" + errors
+            );
             return false;
         }
         
@@ -658,7 +720,7 @@ public class AddEditThesisDialog extends Dialog<Thesis> {
         thesis.setBirthPlace(birthPlaceField.getText());
         thesis.setDegree(degreeField.getValue());
         thesis.setFieldOfStudy(fieldOfStudyField.getValue());
-        thesis.setExaminationRegulations(examinationRegulationsField.getText());
+        thesis.setExaminationRegulations(examinationRegulationsField.getValue());
 
         thesis.setTitle(titleField.getText());
         thesis.setExaminer(examinerField.getValue());

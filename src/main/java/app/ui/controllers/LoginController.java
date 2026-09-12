@@ -35,8 +35,10 @@ public class LoginController {
         userService = new UserService();
         i18n = I18nManager.getInstance();
         
-        // Focus on username field when loaded
-        Platform.runLater(() -> usernameField.requestFocus());
+        // Prefill the single admin username so the user only needs to type the password.
+        usernameField.setText("admin");
+        // Username is already filled in, so put the cursor straight in the password field.
+        Platform.runLater(() -> passwordField.requestFocus());
     }
     
     @FXML
@@ -226,7 +228,8 @@ public class LoginController {
             stage.setMinHeight(600);
             stage.setResizable(true);
             stage.centerOnScreen();
-            
+            stage.setMaximized(true);
+
         } catch (IOException e) {
             LogManager.logSystemError("Unexpected error", e);
             showError(i18n.getString("login.error.general"));

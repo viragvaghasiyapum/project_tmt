@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -113,6 +114,50 @@ class QRScannerServiceTest {
 
         assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(payload.get()).contains("SCAN001");
+    }
+
+    @Test
+    void processIncomingData_buffersFragmentsUntilLineTerminator() throws Exception {
+        AtomicReference<String> payload = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        service.setOnDataReceived(value -> {
+            payload.set(value);
+            latch.countDown();
+        });
+
+        service.processIncomingDataForTesting("SCAN".getBytes(StandardCharsets.UTF_8));
+        assertThat(latch.await(150, TimeUnit.MILLISECONDS)).isFalse();
+
+        service.processIncomingDataForTesting("002\r\n".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(payload.get()).isEqualTo("SCAN002");
+    }
+
+    @Test
+    void processIncomingData_deliversMultipleCompleteLines() throws Exception {
+        AtomicInteger deliveries = new AtomicInteger();
+        CountDownLatch latch = new CountDownLatch(2);
+        service.setOnDataReceived(value -> {
+            deliveries.incrementAndGet();
+            latch.countDown();
+        });
+
+        service.processIncomingDataForTesting("first\nsecond\n".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(deliveries.get()).isEqualTo(2);
+    }
+
+    @Test
+    void monitoringLifecycle_isIdempotentAndExposesDetectionProperty() {
+        service.startMonitoring();
+        service.startMonitoring();
+
+        assertThat(service.deviceDetectedProperty()).isNotNull();
+
+        service.stopMonitoring();
+        service.stopMonitoring();
     }
 
     @Test

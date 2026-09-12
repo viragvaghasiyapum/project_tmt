@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 
 public class ConfigService {
     
@@ -268,6 +270,8 @@ public class ConfigService {
                     }
                 })
                 .orElse(new ArrayList<>());
+
+            values = normalizeDropdownValues(values);
             
             dropdownCache.put(dropdownType, new ArrayList<>(values));
             return new ArrayList<>(values);
@@ -308,7 +312,9 @@ public class ConfigService {
      */
     public void deleteDropdownValue(String dropdownType, String value) {
         List<String> existing = getDropdownValues(dropdownType);
-        existing.remove(value);
+        if (value != null) {
+            existing.removeIf(item -> item != null && item.equalsIgnoreCase(value.trim()));
+        }
         
         String jsonValue = gson.toJson(existing);
         saveSettingWithCategory("form_dropdown_values", dropdownType, jsonValue);
@@ -326,9 +332,21 @@ public class ConfigService {
         }
         
         List<String> existing = getDropdownValues(dropdownType);
-        int index = existing.indexOf(oldValue);
+        int index = -1;
+        for (int i = 0; i < existing.size(); i++) {
+            if (oldValue != null && existing.get(i).equalsIgnoreCase(oldValue.trim())) {
+                index = i;
+                break;
+            }
+        }
         if (index != -1) {
-            existing.set(index, newValue.trim());
+            String normalizedNewValue = newValue.trim();
+            for (int i = 0; i < existing.size(); i++) {
+                if (i != index && existing.get(i).equalsIgnoreCase(normalizedNewValue)) {
+                    return;
+                }
+            }
+            existing.set(index, normalizedNewValue);
             String jsonValue = gson.toJson(existing);
             saveSettingWithCategory("form_dropdown_values", dropdownType, jsonValue);
             
@@ -350,12 +368,34 @@ public class ConfigService {
      */
     public void warmupDropdownCache() {
         if (!cacheInitialized) {
-            String[] types = {"examiner", "reviewer", "language", "degree", "field_of_study"};
+            String[] types = {"examiner", "reviewer", "language", "degree", "field_of_study", "examination_regulations"};
             for (String type : types) {
                 getDropdownValues(type);
             }
             cacheInitialized = true;
         }
+    }
+
+    /**
+     * Trims values, removes blank entries, and de-duplicates case-insensitively
+     * while preserving the configured display spelling and order.
+     */
+    public static List<String> normalizeDropdownValues(List<String> values) {
+        LinkedHashMap<String, String> unique = new LinkedHashMap<>();
+        if (values == null) {
+            return new ArrayList<>();
+        }
+
+        for (String value : values) {
+            if (value == null) {
+                continue;
+            }
+            String trimmed = value.trim();
+            if (!trimmed.isEmpty()) {
+                unique.putIfAbsent(trimmed.toLowerCase(Locale.ROOT), trimmed);
+            }
+        }
+        return new ArrayList<>(unique.values());
     }
 
     /**

@@ -23,6 +23,47 @@
     -fx-font-family: "SF Pro Text", "Helvetica Neue", "Source Sans 3", sans-serif;
 }
 
+/* Crisp, themeable SVG icons. The same vector artwork is used at every DPI. */
+.svg-icon {
+    -tmt-icon-color: #475569;
+}
+
+.svg-icon .svg-icon-fill {
+    -fx-fill: -tmt-icon-color;
+}
+
+.svg-icon .svg-icon-stroke {
+    -fx-stroke: -tmt-icon-color;
+}
+
+.icon-on-dark {
+    -tmt-icon-color: #f8fafc;
+}
+
+.icon-primary {
+    -tmt-icon-color: #2f80c5;
+}
+
+.icon-success {
+    -tmt-icon-color: #239b56;
+}
+
+.icon-warning {
+    -tmt-icon-color: #d68910;
+}
+
+.icon-danger {
+    -tmt-icon-color: #d64545;
+}
+
+.icon-violet {
+    -tmt-icon-color: #7656b3;
+}
+
+.icon-muted {
+    -tmt-icon-color: #64748b;
+}
+
 /* Header Bar */
 .header-bar {
     -fx-background-color: linear-gradient(to bottom, #2c3e50, #34495e);
@@ -508,6 +549,7 @@
 
 .tile-arrow-icon-filled {
     -fx-opacity: 1.0;
+    -tmt-icon-color: #4c57d8;
     -fx-effect: dropshadow(gaussian, #4c57d8, 4, 0.4, 0, 0);
 }
 
@@ -526,6 +568,7 @@
 
 .tile-overdue-filled .tile-arrow-icon {
     -fx-opacity: 1.0;
+    -tmt-icon-color: white;
 }
 
 .tile-overdue-filled .tile-arrow-icon:hover {
@@ -2009,15 +2052,15 @@
 
 /* Login Root */
 .login-root {
-    -fx-background-color: linear-gradient(to bottom right, #2c3e50, #3498db);
+    -fx-background-color: white;
 }
 
 /* Login Container */
 .login-container {
     -fx-background-color: white;
-    -fx-background-radius: 15px;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 20, 0, 0, 5);
-    -fx-max-width: 450px;
+    -fx-background-radius: 0;
+    -fx-max-width: Infinity;
+    -fx-max-height: Infinity;
 }
 
 /* Login Header */
@@ -2164,6 +2207,28 @@
     -fx-font-size: 15px;
 }
 
+/* User chip: avatar circle + name + role pill */
+.user-chip {
+    -fx-padding: 2 6 2 4;
+}
+.user-avatar {
+    -fx-min-width: 30; -fx-min-height: 30; -fx-max-width: 30; -fx-max-height: 30;
+    -fx-background-color: linear-gradient(to bottom right, #4a90d9, #2c6bb3);
+    -fx-background-radius: 15;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-alignment: center;
+}
+.user-role-badge {
+    -fx-background-color: rgba(255, 255, 255, 0.14);
+    -fx-text-fill: #dfe6e9;
+    -fx-background-radius: 10;
+    -fx-padding: 2 9 2 9;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
 /* Logout Button */
 .logout-btn {
     -fx-background-color: #e74c3c;
@@ -2179,10 +2244,23 @@
 
 /* ===== QR Scanner Status Indicator ===== */
 .scanner-status-box {
-    -fx-background-color: rgba(255, 255, 255, 0.05);
-    -fx-background-radius: 5;
-    -fx-padding: 5 10 5 10;
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-radius: 20;
+    -fx-border-radius: 20;
+    -fx-border-color: rgba(255, 255, 255, 0.12);
+    -fx-border-width: 1;
+    -fx-padding: 4 8 4 12;
 }
+
+/* Scanner connection status dot (color follows the same status classes as the label) */
+.scanner-dot {
+    -fx-min-width: 9; -fx-min-height: 9; -fx-max-width: 9; -fx-max-height: 9;
+    -fx-background-radius: 5;
+    -fx-background-color: #95a5a6;
+}
+.scanner-dot.scanner-status-disconnected { -fx-background-color: #e74c3c; }
+.scanner-dot.scanner-status-connected { -fx-background-color: #2ecc71; }
+.scanner-dot.scanner-status-scanning { -fx-background-color: #f39c12; }
 
 .scanner-label {
     -fx-text-fill: #ecf0f1;
@@ -2364,4 +2442,3 @@
 .page-header {
     -fx-padding: 0 0 10 0;
 }
-

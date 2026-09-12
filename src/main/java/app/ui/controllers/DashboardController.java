@@ -2,7 +2,6 @@ package app.ui.controllers;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
-import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
@@ -13,6 +12,7 @@ import app.services.CsvImportExportService;
 import app.services.DesktopNotificationService;
 import app.services.ConfigService;
 import app.ui.FontSizeManager;
+import app.ui.SvgIcon;
 import app.utils.I18nManager;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -30,12 +30,12 @@ public class DashboardController {
     private static DashboardController instance;
     
     @FXML private Label completedCount;
-    @FXML private Label inProgressCount;
-    @FXML private Label inReviewCount;
+    @FXML private Label activeCount;
+    @FXML private Label underReviewCount;
     @FXML private VBox deadlinesList;
-    @FXML private ImageView deadlineArrowIcon;
+    @FXML private SvgIcon deadlineArrowIcon;
     @FXML private VBox overdueList;
-    @FXML private ImageView overdueArrowIcon;
+    @FXML private SvgIcon overdueArrowIcon;
     @FXML private Label pendingRegistrationCount;
     @FXML private Label pendingSubmissionCount;
     @FXML private Label pendingDeadlineCount;
@@ -188,9 +188,9 @@ public class DashboardController {
         DashboardSnapshot snapshot = new DashboardSnapshot();
         try {
             long[] stats = thesisService.getDashboardStats();
-            snapshot.completed = stats[0];
-            snapshot.inProgress = stats[1];
-            snapshot.inReview = stats[2];
+            snapshot.active = stats[0];
+            snapshot.underReview = stats[1];
+            snapshot.completed = stats[2];
             snapshot.upcomingTheses = thesisService.getUpcomingDeadlines();
             snapshot.overdueTheses = thesisService.getOverdueTheses();
 
@@ -208,17 +208,17 @@ public class DashboardController {
     }
 
     private void applyDashboardSnapshot(DashboardSnapshot snapshot) {
+        activeCount.setText(String.valueOf(snapshot.active));
+        underReviewCount.setText(String.valueOf(snapshot.underReview));
         completedCount.setText(String.valueOf(snapshot.completed));
-        inProgressCount.setText(String.valueOf(snapshot.inProgress));
-        inReviewCount.setText(String.valueOf(snapshot.inReview));
 
         allDeadlines = snapshot.upcomingTheses.stream()
-            .map(t -> new DeadlineItem(String.valueOf(t.getId()), t.getTitle(), t.getEndDate()))
+            .map(t -> new DeadlineItem(String.valueOf(t.getId()), t.getTitle(), t.getEffectiveDeadline()))
             .collect(Collectors.toList());
         updateDeadlinesDisplay();
 
         allOverdue = snapshot.overdueTheses.stream()
-            .map(t -> new DeadlineItem(String.valueOf(t.getId()), t.getTitle(), t.getEndDate()))
+            .map(t -> new DeadlineItem(String.valueOf(t.getId()), t.getTitle(), t.getEffectiveDeadline()))
             .collect(Collectors.toList());
         updateOverdueDisplay();
 
@@ -228,9 +228,9 @@ public class DashboardController {
     }
 
     private static class DashboardSnapshot {
+        long active = 0;
+        long underReview = 0;
         long completed = 0;
-        long inProgress = 0;
-        long inReview = 0;
         List<Thesis> upcomingTheses = List.of();
         List<Thesis> overdueTheses = List.of();
         long pendingRegistrationCount = 0;
@@ -248,18 +248,18 @@ public class DashboardController {
             mainController.showThesisGridWithStatusFilter("completed");
         }
     }
-    
+
     @FXML
-    private void onInProgressTileClick(MouseEvent event) {
+    private void onActiveTileClick(MouseEvent event) {
         if (mainController != null) {
-            mainController.showThesisGridWithStatusFilter("in_progress");
+            mainController.showThesisGridWithStatusFilter("active");
         }
     }
-    
+
     @FXML
-    private void onInReviewTileClick(MouseEvent event) {
+    private void onUnderReviewTileClick(MouseEvent event) {
         if (mainController != null) {
-            mainController.showThesisGridWithStatusFilter("in_review");
+            mainController.showThesisGridWithStatusFilter("under_review");
         }
     }
     

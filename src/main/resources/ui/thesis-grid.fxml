@@ -2,9 +2,9 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
-<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
+<?import app.ui.SvgIcon?>
 
 <BorderPane xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
       fx:controller="app.ui.controllers.ThesisGridController">
@@ -38,18 +38,14 @@
          <Button fx:id="searchBtn" mnemonicParsing="false" onAction="#performSearch" 
                  styleClass="search-btn">
             <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/thesis-search.png" />
-               </ImageView>
+               <SvgIcon icon="thesis-search" iconSize="16" styleClass="icon-on-dark" />
             </graphic>
             <tooltip><Tooltip text="%thesisgrid.search.tooltip" /></tooltip>
          </Button>
          <Button fx:id="clearSearchBtn" mnemonicParsing="false" onAction="#clearSearch" 
                  styleClass="clear-search-btn">
             <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/close-clear.png" />
-               </ImageView>
+               <SvgIcon icon="close-clear" iconSize="16" styleClass="icon-on-dark" />
             </graphic>
             <tooltip><Tooltip text="%thesisgrid.clear.tooltip" /></tooltip>
          </Button>
@@ -66,84 +62,64 @@
                <MenuItem fx:id="deleteSelectedMenuItem" mnemonicParsing="false" 
                         onAction="#deleteSelected" text="%thesisgrid.bulkactions.delete">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/delete-selected.png" />
-                     </ImageView>
+                     <SvgIcon icon="delete-selected" iconSize="14" styleClass="icon-danger" />
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="exportSelectedMenuItem" mnemonicParsing="false" 
                         onAction="#exportSelected" text="%thesisgrid.bulkactions.export">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/export-selected.png" />
-                     </ImageView>
+                     <SvgIcon icon="export-selected" iconSize="14" styleClass="icon-primary" />
                   </graphic>
                </MenuItem>
                <SeparatorMenuItem />
                <MenuItem fx:id="markRegistrationEmailSentMenuItem" mnemonicParsing="false" 
                         onAction="#markRegistrationEmailSent" text="%thesisgrid.bulkactions.registration.sent">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-sent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-sent" iconSize="14" styleClass="icon-success" />
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markSubmissionEmailSentMenuItem" mnemonicParsing="false" 
                         onAction="#markSubmissionEmailSent" text="%thesisgrid.bulkactions.submission.sent">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-sent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-sent" iconSize="14" styleClass="icon-success" />
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markDeadlineEmailSentMenuItem" mnemonicParsing="false" 
                         onAction="#markDeadlineEmailSent" text="%thesisgrid.bulkactions.deadline.sent">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-sent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-sent" iconSize="14" styleClass="icon-success" />
                   </graphic>
                </MenuItem>
                <SeparatorMenuItem />
                <MenuItem fx:id="markRegistrationEmailNotSentMenuItem" mnemonicParsing="false" 
                         onAction="#markRegistrationEmailNotSent" text="%thesisgrid.bulkactions.registration.unsent">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-unsent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-unsent" iconSize="14" styleClass="icon-danger" />
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markSubmissionEmailNotSentMenuItem" mnemonicParsing="false" 
                         onAction="#markSubmissionEmailNotSent" text="%thesisgrid.bulkactions.submission.unsent">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-unsent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-unsent" iconSize="14" styleClass="icon-danger" />
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markDeadlineEmailNotSentMenuItem" mnemonicParsing="false" 
                         onAction="#markDeadlineEmailNotSent" text="%thesisgrid.bulkactions.deadline.unsent">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-unsent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-unsent" iconSize="14" styleClass="icon-danger" />
                   </graphic>
                </MenuItem>
                <SeparatorMenuItem />
                <MenuItem fx:id="markCertificateIssuedMenuItem" mnemonicParsing="false" 
                         onAction="#markCertificateIssued" text="%thesisgrid.bulkactions.certificate.issued">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-sent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-sent" iconSize="14" styleClass="icon-success" />
                   </graphic>
                </MenuItem>
                <MenuItem fx:id="markCertificateNotIssuedMenuItem" mnemonicParsing="false" 
                         onAction="#markCertificateNotIssued" text="%thesisgrid.bulkactions.certificate.notissued">
                   <graphic>
-                     <ImageView fitHeight="14" fitWidth="14" preserveRatio="true">
-                        <Image url="@/icons/mark-unsent.png" />
-                     </ImageView>
+                     <SvgIcon icon="mark-unsent" iconSize="14" styleClass="icon-danger" />
                   </graphic>
                </MenuItem>
             </items>
@@ -153,9 +129,7 @@
           <Button fx:id="filtersBtn" mnemonicParsing="false" onAction="#showFilters" 
              styleClass="filter-btn" text="%thesisgrid.filters.tooltip">
             <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/filters.png" />
-               </ImageView>
+               <SvgIcon icon="filters" iconSize="16" />
             </graphic>
             <tooltip><Tooltip text="%thesisgrid.filters.open" /></tooltip>
          </Button>
@@ -164,9 +138,7 @@
           <Button fx:id="viewBtn" mnemonicParsing="false" onAction="#showViewOptions" 
              styleClass="view-btn" text="%thesisgrid.view.tooltip">
             <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/view.png" />
-               </ImageView>
+               <SvgIcon icon="view" iconSize="16" />
             </graphic>
             <tooltip><Tooltip text="%thesisgrid.view.columns" /></tooltip>
          </Button>
@@ -175,9 +147,7 @@
           <Button fx:id="addBtn" mnemonicParsing="false" onAction="#addNewThesis" 
              styleClass="primary-btn" text="%thesisgrid.add.tooltip">
             <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/add-thesis.png" />
-               </ImageView>
+               <SvgIcon icon="add-thesis" iconSize="16" styleClass="icon-on-dark" />
             </graphic>
             <tooltip><Tooltip text="%thesisgrid.add.tooltip" /></tooltip>
          </Button>

@@ -12,7 +12,8 @@
            fx:controller="app.ui.controllers.LoginController"
            styleClass="login-root">
     
-    <VBox alignment="CENTER" spacing="30" styleClass="login-container">
+    <VBox alignment="CENTER" spacing="30" styleClass="login-container"
+          maxWidth="Infinity" maxHeight="Infinity">
         <padding>
             <Insets top="50" bottom="50" left="50" right="50"/>
         </padding>

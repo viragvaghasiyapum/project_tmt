@@ -24,7 +24,7 @@ class FilterCriteriaTest {
     @Test
     void hasFilters_trueWhenThesisStatusSet() {
         FilterCriteria criteria = new FilterCriteria();
-        criteria.setThesisStatus("in_progress");
+        criteria.setThesisStatus("active");
 
         assertThat(criteria.hasFilters()).isTrue();
     }

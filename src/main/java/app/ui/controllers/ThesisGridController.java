@@ -6,8 +6,6 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -45,6 +43,8 @@ import app.ui.dialogs.AddEditThesisDialog;
 import app.ui.history.EditHistoryManager;
 import app.ui.history.FieldEditCommand;
 import app.ui.FontSizeManager;
+import app.ui.SvgIcon;
+import app.ui.InAppAlerts;
 
 public class ThesisGridController {
 
@@ -176,6 +176,7 @@ public class ThesisGridController {
         i18n = I18nManager.getInstance();
         initializeData();
         setupTable();
+        fitColumnWidthsToHeaders();
         setupSearch();
         setupPagination();
         setupColumnVisibility();
@@ -204,7 +205,29 @@ public class ThesisGridController {
             handleSortChange();
         });
     }
-    
+
+    /**
+     * Give every column a default width wide enough to show its full header text.
+     * Applied as a minimum, so content-sized columns (title, e-mails, actions) keep
+     * their wider defaults. The user can still resize any column afterwards.
+     */
+    private void fitColumnWidthsToHeaders() {
+        javafx.scene.text.Font headerFont = javafx.scene.text.Font.font(null, javafx.scene.text.FontWeight.BOLD, 14);
+        double padding = 42; // header CSS padding (~20) + sort-arrow allowance + small buffer
+        for (TableColumn<Thesis, ?> column : tableView.getColumns()) {
+            String header = column.getText();
+            if (header == null || header.isBlank()) {
+                continue;
+            }
+            javafx.scene.text.Text sample = new javafx.scene.text.Text(header);
+            sample.setFont(headerFont);
+            double needed = Math.ceil(sample.getLayoutBounds().getWidth() + padding);
+            if (column.getPrefWidth() < needed) {
+                column.setPrefWidth(needed);
+            }
+        }
+    }
+
     private void setupKeyboardShortcuts() {
         tableView.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (undoShortcut.match(event)) {
@@ -834,9 +857,16 @@ public class ThesisGridController {
                             FieldEditCommand<Thesis, Boolean> command = new FieldEditCommand<>(
                                 thesis, i18n.getString("column.certificateissued"), oldValue, newValue,
                                 Thesis::setCertificateIssued, Thesis::getCertificateIssued,
-                                () -> thesisService.save(thesis)
+                                () -> {
+                                    // Auto-fill today's date when marked issued, clear it when not.
+                                    // Runs on both execute and undo, so the date always follows the checkbox.
+                                    thesis.setCertificateIssueDate(
+                                        Boolean.TRUE.equals(thesis.getCertificateIssued()) ? LocalDate.now() : null);
+                                    thesisService.save(thesis);
+                                }
                             );
                             executeCommandWithHistoryUpdate(command);
+                            tableView.refresh(); // reflect the auto-updated issue date immediately
                         } else {
                             // Revert checkbox
                             checkBox.setSelected(oldValue);
@@ -1066,8 +1096,7 @@ public class ThesisGridController {
                 if (validator != null) {
                     String errorMessage = validator.validate(editingThesis, newValue);
                     if (errorMessage != null) {
-                        app.services.DesktopNotificationService.getInstance()
-                            .notifyImportExport(i18n.getString("settings.validation.error.title"), "failed", errorMessage);
+                        InAppAlerts.error(textField, i18n.getString("settings.validation.error.title"), errorMessage);
                         textField.requestFocus();
                         return;
                     }
@@ -1180,9 +1209,8 @@ public class ThesisGridController {
                 if (validator != null) {
                     String errorMessage = validator.validate(editingThesis, newValue);
                     if (errorMessage != null) {
-                        // Show error notification and keep editing
-                        app.services.DesktopNotificationService.getInstance()
-                            .notifyImportExport(i18n.getString("settings.validation.error.title"), "failed", errorMessage);
+                        // Show an in-app error and keep editing.
+                        InAppAlerts.error(datePicker, i18n.getString("settings.validation.error.title"), errorMessage);
                         datePicker.requestFocus();
                         return; // Don't commit invalid value
                     }
@@ -1317,8 +1345,7 @@ public class ThesisGridController {
                     if (validator != null) {
                         String errorMessage = validator.validate(editingThesis, valueToStore);
                         if (errorMessage != null) {
-                            app.services.DesktopNotificationService.getInstance()
-                                .notifyImportExport(i18n.getString("settings.validation.error.title"), "failed", errorMessage);
+                            InAppAlerts.error(comboBox, i18n.getString("settings.validation.error.title"), errorMessage);
                             comboBox.requestFocus();
                             return;
                         }
@@ -1413,22 +1440,16 @@ public class ThesisGridController {
             {
                 // Set icons
                 try {
-                    ImageView editIcon = new ImageView(new Image(getClass().getResourceAsStream("/icons/edit-thesis.png")));
-                    editIcon.setFitHeight(14);
-                    editIcon.setFitWidth(14);
-                    editIcon.setPreserveRatio(true);
+                    SvgIcon editIcon = new SvgIcon("edit-thesis", 14);
+                    editIcon.getStyleClass().add("icon-on-dark");
                     editBtn.setGraphic(editIcon);
                     
-                    ImageView emailIcon = new ImageView(new Image(getClass().getResourceAsStream("/icons/send-email.png")));
-                    emailIcon.setFitHeight(14);
-                    emailIcon.setFitWidth(14);
-                    emailIcon.setPreserveRatio(true);
+                    SvgIcon emailIcon = new SvgIcon("send-email", 14);
+                    emailIcon.getStyleClass().add("icon-on-dark");
                     emailBtn.setGraphic(emailIcon);
                     
-                    ImageView deleteIcon = new ImageView(new Image(getClass().getResourceAsStream("/icons/delete.png")));
-                    deleteIcon.setFitHeight(14);
-                    deleteIcon.setFitWidth(14);
-                    deleteIcon.setPreserveRatio(true);
+                    SvgIcon deleteIcon = new SvgIcon("delete", 14);
+                    deleteIcon.getStyleClass().add("icon-on-dark");
                     deleteBtn.setGraphic(deleteIcon);
                 } catch (Exception e) {
                     editBtn.setText("Edit");
@@ -1744,7 +1765,7 @@ public class ThesisGridController {
     
     /**
      * Apply thesis status filter programmatically (called from Dashboard)
-     * @param status One of: "completed", "in_progress", "in_review"
+     * @param status One of: "active", "under_review", "completed"
      */
     public void applyThesisStatusFilter(String status) {
         // Clear existing filters first
@@ -1753,24 +1774,23 @@ public class ThesisGridController {
         currentSearchKeyword = null;
         searchField.clear();
         currentPage = 0;
-        
-        // Apply the appropriate status filter
-        // Status logic:
-        // - completed: submittedDate IS NOT NULL
-        // - in_progress: submittedDate IS NULL AND endDate IS NULL
-        // - in_review: endDate IS NOT NULL AND submittedDate IS NULL
+
+        // Apply the appropriate lifecycle status filter (mutually exclusive partition):
+        // - active:       registered but not yet submitted
+        // - under_review: submitted, but not yet completed
+        // - completed:    certificate issued OR degree completion recorded
         switch (status.toLowerCase()) {
             case "completed":
                 currentFilters.setThesisStatus("completed");
                 filterValues.put("thesisStatus", "completed");
                 break;
-            case "in_progress":
-                currentFilters.setThesisStatus("in_progress");
-                filterValues.put("thesisStatus", "in_progress");
+            case "active":
+                currentFilters.setThesisStatus("active");
+                filterValues.put("thesisStatus", "active");
                 break;
-            case "in_review":
-                currentFilters.setThesisStatus("in_review");
-                filterValues.put("thesisStatus", "in_review");
+            case "under_review":
+                currentFilters.setThesisStatus("under_review");
+                filterValues.put("thesisStatus", "under_review");
                 break;
             default:
                 LogManager.logSystemWarning("Unknown status type: " + status);
@@ -1934,20 +1954,24 @@ public class ThesisGridController {
         
         // Thesis status filters (from Dashboard) - show actual filter conditions
         if (currentFilters.getThesisStatus() != null && !currentFilters.getThesisStatus().trim().isEmpty()) {
+            // Break each dashboard status down into the actual query constraints, one box per
+            // constraint (AND). "completed" is an OR, so it stays a single combined box.
             switch (currentFilters.getThesisStatus().toLowerCase()) {
                 case "completed":
-                    // completed: submittedDate IS NOT NULL
-                    addFilterTag(i18n.getString("thesisgrid.filter.tag.submitted.hasvalue"), "#27ae60", "thesisStatus");
+                    // certificateIssued = true OR degreeCompletionDate IS NOT NULL
+                    addFilterTag(i18n.getString("thesisgrid.filter.tag.status.completed"), "#27ae60", "thesisStatus");
                     break;
-                case "in_progress":
-                    // in_progress: submittedDate IS NULL AND endDate IS NULL
+                case "active":
+                    // submittedDate IS NULL AND certificate not issued AND degreeCompletionDate IS NULL
                     addFilterTag(i18n.getString("thesisgrid.filter.tag.submitted.empty"), "#3498db", "thesisStatus");
-                    addFilterTag(i18n.getString("thesisgrid.filter.tag.end.empty"), "#3498db", "thesisStatus");
+                    addFilterTag(i18n.getString("thesisgrid.filter.tag.certificate.notissued"), "#3498db", "thesisStatus");
+                    addFilterTag(i18n.getString("thesisgrid.filter.tag.degreecompletion.empty"), "#3498db", "thesisStatus");
                     break;
-                case "in_review":
-                    // in_review: endDate IS NOT NULL AND submittedDate IS NULL
-                    addFilterTag(i18n.getString("thesisgrid.filter.tag.end.hasvalue"), "#9b59b6", "thesisStatus");
-                    addFilterTag(i18n.getString("thesisgrid.filter.tag.submitted.empty"), "#9b59b6", "thesisStatus");
+                case "under_review":
+                    // submittedDate IS NOT NULL AND certificate not issued AND degreeCompletionDate IS NULL
+                    addFilterTag(i18n.getString("thesisgrid.filter.tag.submitted.hasvalue"), "#9b59b6", "thesisStatus");
+                    addFilterTag(i18n.getString("thesisgrid.filter.tag.certificate.notissued"), "#9b59b6", "thesisStatus");
+                    addFilterTag(i18n.getString("thesisgrid.filter.tag.degreecompletion.empty"), "#9b59b6", "thesisStatus");
                     break;
             }
         }
@@ -2146,7 +2170,6 @@ public class ThesisGridController {
         degreeText.setPromptText(i18n.getString("thesisgrid.filters.student.degree.prompt"));
         degreeText.setPrefWidth(350);
         degreeText.setStyle("-fx-background-radius: 5;");
-        degreeText.getItems().add("");
         degreeText.getItems().addAll(getCombinedFilterValues("degree", "degree"));
         if (currentFilterValues.containsKey("degree")) {
             degreeText.setValue((String) currentFilterValues.get("degree"));
@@ -2161,7 +2184,6 @@ public class ThesisGridController {
         fieldText.setPromptText(i18n.getString("thesisgrid.filters.student.field.prompt"));
         fieldText.setPrefWidth(350);
         fieldText.setStyle("-fx-background-radius: 5;");
-        fieldText.getItems().add("");
         fieldText.getItems().addAll(getCombinedFilterValues("field_of_study", "fieldOfStudy"));
         if (currentFilterValues.containsKey("field")) {
             fieldText.setValue((String) currentFilterValues.get("field"));
@@ -2172,11 +2194,13 @@ public class ThesisGridController {
         VBox examRegBox = new VBox(8);
         Label examRegLabel = new Label(i18n.getString("thesisgrid.filters.student.examreg"));
         examRegLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50;");
-        TextField examRegText = new TextField();
+        ComboBox<String> examRegText = new ComboBox<>();
         examRegText.setPromptText(i18n.getString("thesisgrid.filters.student.examreg.prompt"));
-        examRegText.setStyle("-fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #bdc3c7;");
+        examRegText.setPrefWidth(350);
+        examRegText.setStyle("-fx-background-radius: 5;");
+        examRegText.getItems().addAll(getCombinedFilterValues("examination_regulations", "examinationRegulations"));
         if (currentFilterValues.containsKey("examRegulations")) {
-            examRegText.setText((String) currentFilterValues.get("examRegulations"));
+            examRegText.setValue((String) currentFilterValues.get("examRegulations"));
         }
         examRegBox.getChildren().addAll(examRegLabel, examRegText);
         
@@ -2222,7 +2246,6 @@ public class ThesisGridController {
         examinerText.setPromptText(i18n.getString("thesisgrid.filters.thesis.examiner.prompt"));
         examinerText.setPrefWidth(350);
         examinerText.setStyle("-fx-background-radius: 5;");
-        examinerText.getItems().add("");
         examinerText.getItems().addAll(getCombinedFilterValues("examiner", "examiner"));
         if (currentFilterValues.containsKey("examiner")) {
             examinerText.setValue((String) currentFilterValues.get("examiner"));
@@ -2237,7 +2260,6 @@ public class ThesisGridController {
         reviewerText.setPromptText(i18n.getString("thesisgrid.filters.thesis.reviewer.prompt"));
         reviewerText.setPrefWidth(350);
         reviewerText.setStyle("-fx-background-radius: 5;");
-        reviewerText.getItems().add("");
         reviewerText.getItems().addAll(getCombinedFilterValues("reviewer", "reviewer"));
         if (currentFilterValues.containsKey("reviewer")) {
             reviewerText.setValue((String) currentFilterValues.get("reviewer"));
@@ -2252,7 +2274,6 @@ public class ThesisGridController {
         langText.setPromptText(i18n.getString("thesisgrid.filters.thesis.language.prompt"));
         langText.setPrefWidth(350);
         langText.setStyle("-fx-background-radius: 5;");
-        langText.getItems().add("");
         LinkedHashSet<String> filterLanguages = new LinkedHashSet<>(getCombinedFilterValues("language", "preferredLang"));
         langText.getItems().addAll(filterLanguages);
         if (currentFilterValues.containsKey("language")) {
@@ -2736,14 +2757,14 @@ public class ThesisGridController {
             studentIdText.clear();
             studentNameText.clear();
             studentEmailText.clear();
-            degreeText.setValue("");
-            fieldText.setValue("");
-            examRegText.clear();
+            degreeText.setValue(null);
+            fieldText.setValue(null);
+            examRegText.setValue(null);
             
             // Clear thesis fields
             titleText.clear();
-            examinerText.setValue("");
-            reviewerText.setValue("");
+            examinerText.setValue(null);
+            reviewerText.setValue(null);
             startDateFrom.setValue(null);
             startDateTo.setValue(null);
             endDateFrom.setValue(null);
@@ -2754,7 +2775,7 @@ public class ThesisGridController {
             createdAtTo.setValue(null);
             updatedAtFrom.setValue(null);
             updatedAtTo.setValue(null);
-            langText.setValue("");
+            langText.setValue(null);
             researchGroupText.clear();
             alumniCombo.setValue(anyOption);
             requirementCombo.setValue(anyOption);
@@ -2838,9 +2859,9 @@ public class ThesisGridController {
                 }
                 
                 // Exam regulations
-                if (!examRegText.getText().trim().isEmpty()) {
-                    filters.setExamRegulations(examRegText.getText().trim());
-                    filterValues.put("examRegulations", examRegText.getText().trim());
+                if (examRegText.getValue() != null && !examRegText.getValue().trim().isEmpty()) {
+                    filters.setExamRegulations(examRegText.getValue().trim());
+                    filterValues.put("examRegulations", examRegText.getValue().trim());
                     hasAnyFilter = true;
                 }
                 
@@ -3452,10 +3473,6 @@ public class ThesisGridController {
             // Refresh table view
             tableView.refresh();
             updateDisplay();
-            
-            // Update in database (when enabled)
-            ThesisService service = new ThesisService();
-            service.save(updatedThesis);
         });
     }
     

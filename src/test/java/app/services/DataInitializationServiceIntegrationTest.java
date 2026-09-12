@@ -41,4 +41,16 @@ class DataInitializationServiceIntegrationTest extends DatabaseIntegrationTest {
         ConfigService configService = new ConfigService();
         assertThat(configService.getValue("general", "language", "")).isNotBlank();
     }
+
+    @Test
+    void ensureCurrentDropdownDefaults_addsRegulationsAndPreservesCustomValues() {
+        ConfigService configService = new ConfigService();
+        String customRegulation = "QR Test Regulation";
+        configService.addDropdownValue("examination_regulations", customRegulation);
+
+        new DataInitializationService().ensureCurrentDropdownDefaults();
+
+        assertThat(configService.getDropdownValues("examination_regulations"))
+            .contains("Summer 2018", "Winter 2023/24", "Other", customRegulation);
+    }
 }

@@ -138,17 +138,26 @@ public class ThesisValidation {
      * @return list of validation error messages, empty when valid
      */
     public static java.util.List<String> validateThesisData(Thesis thesis) {
+        return validateThesisData(thesis, true);
+    }
+
+    /**
+     * Validate thesis data, optionally deferring configured-dropdown membership
+     * checks. QR imports use the deferred mode so the user can approve unknown
+     * values before the record and settings are saved atomically.
+     */
+    public static java.util.List<String> validateThesisData(Thesis thesis, boolean enforceConfiguredDropdowns) {
         java.util.List<String> errors = new java.util.ArrayList<>();
         if (thesis == null) {
             errors.add(tr("validation.error.thesis.missing"));
             return errors;
         }
 
-        List<String> degreeValues = configService.getDropdownValues("degree");
-        List<String> fieldOfStudyValues = configService.getDropdownValues("field_of_study");
-        List<String> examinerValues = configService.getDropdownValues("examiner");
-        List<String> reviewerValues = configService.getDropdownValues("reviewer");
-        List<String> languageValues = configService.getDropdownValues("language");
+        List<String> degreeValues = enforceConfiguredDropdowns ? configService.getDropdownValues("degree") : List.of();
+        List<String> fieldOfStudyValues = enforceConfiguredDropdowns ? configService.getDropdownValues("field_of_study") : List.of();
+        List<String> examinerValues = enforceConfiguredDropdowns ? configService.getDropdownValues("examiner") : List.of();
+        List<String> reviewerValues = enforceConfiguredDropdowns ? configService.getDropdownValues("reviewer") : List.of();
+        List<String> languageValues = enforceConfiguredDropdowns ? configService.getDropdownValues("language") : List.of();
 
         String error;
 

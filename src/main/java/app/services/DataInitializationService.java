@@ -77,6 +77,22 @@ public class DataInitializationService {
         return true;
     }
 
+    /** Adds newly introduced dropdown categories without changing existing lists. */
+    public void ensureCurrentDropdownDefaults() {
+        Transaction transaction = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            transaction = session.beginTransaction();
+            initializeDropdownValues(session);
+            transaction.commit();
+            ConfigService.clearDropdownCache();
+        } catch (Exception exception) {
+            if (transaction != null && transaction.getStatus().canRollback()) {
+                transaction.rollback();
+            }
+            LogManager.logSystemError("Could not initialize current dropdown defaults", exception);
+        }
+    }
+
     public void initializeDefaultSettings() {
         Transaction transaction = null;
         Session session = null;
@@ -149,11 +165,16 @@ public class DataInitializationService {
             "Engineering",
             "Mathematics"
         ));
+        ensureDropdownDefaults(session, "examination_regulations", List.of(
+            "Summer 2018",
+            "Winter 2023/24",
+            "Other"
+        ));
     }
     
     private void clearOldDropdownCategories(Session session) {
         session.createMutationQuery(
-            "DELETE FROM Config WHERE category IN ('examiner', 'reviewer', 'language', 'degree', 'field_of_study')")
+            "DELETE FROM Config WHERE category IN ('examiner', 'reviewer', 'language', 'degree', 'field_of_study', 'examination_regulations')")
             .executeUpdate();
         session.createMutationQuery(
             "DELETE FROM Config WHERE category = 'form_dropdowns'")

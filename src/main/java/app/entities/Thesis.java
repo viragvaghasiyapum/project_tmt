@@ -415,6 +415,23 @@ public class Thesis {
         this.extension2 = extension2;
     }
 
+    /**
+     * The governing submission deadline: the latest of the original end date and any
+     * granted extensions. Not persisted — derived from endDate/extension1/extension2.
+     * Extensions supersede the original deadline (extension2 comes after extension1,
+     * which comes after endDate), so the most recent non-null value wins.
+     */
+    @Transient
+    public LocalDate getEffectiveDeadline() {
+        if (extension2 != null) {
+            return extension2;
+        }
+        if (extension1 != null) {
+            return extension1;
+        }
+        return endDate;
+    }
+
     public LocalDate getFirstReviewDeadline() {
         return firstReviewDeadline;
     }

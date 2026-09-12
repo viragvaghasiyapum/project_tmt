@@ -113,9 +113,9 @@ class ThesisServiceCoverageIntegrationTest extends DatabaseIntegrationTest {
 
     @Test
     void filtersByReviewAndDeadlineStatuses() {
-        FilterCriteria inReview = new FilterCriteria();
-        inReview.setThesisStatus("in_review");
-        assertThat(thesisService.count(null, inReview)).isGreaterThanOrEqualTo(1);
+        FilterCriteria underReview = new FilterCriteria();
+        underReview.setThesisStatus("under_review");
+        assertThat(thesisService.count(null, underReview)).isGreaterThanOrEqualTo(1);
 
         FilterCriteria upcoming = new FilterCriteria();
         upcoming.setDeadlineStatus("upcoming");

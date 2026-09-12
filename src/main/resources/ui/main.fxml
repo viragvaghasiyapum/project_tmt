@@ -5,6 +5,7 @@
 <?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
+<?import app.ui.SvgIcon?>
 
 <BorderPane xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
             fx:controller="app.ui.controllers.MainController">
@@ -18,9 +19,7 @@
          <Button fx:id="menuToggleBtn" mnemonicParsing="false" onAction="#toggleSidebar" 
                  prefHeight="40.0" prefWidth="40.0" styleClass="menu-toggle-btn">
             <graphic>
-               <ImageView fitHeight="20" fitWidth="20" preserveRatio="true">
-                  <Image url="@/icons/menu.png" />
-               </ImageView>
+               <SvgIcon fx:id="menuIconView" icon="menu" iconSize="20" styleClass="icon-on-dark" />
             </graphic>
             <tooltip><Tooltip text="%main.menu.toggle" /></tooltip>
          </Button>
@@ -31,31 +30,21 @@
          <!-- QR Scanner Status Indicator -->
          <HBox alignment="CENTER" spacing="8" styleClass="scanner-status-box">
             <Label text="%main.scanner.label" styleClass="scanner-label"/>
+            <Region fx:id="scannerStatusDot" styleClass="scanner-dot, scanner-status-disconnected"/>
             <Label fx:id="scannerStatusLabel" text="%main.scanner.status.disconnected" styleClass="scanner-status-disconnected"/>
             <Button fx:id="scannerConnectBtn" text="%main.scanner.button.connect" styleClass="scanner-btn" onAction="#handleScannerConnect"/>
          </HBox>
          
          <Separator orientation="VERTICAL" prefHeight="30.0"/>
          
-         <HBox alignment="CENTER" spacing="5.0">
-            <ImageView fitHeight="22" fitWidth="22" preserveRatio="true">
-               <Image url="@/icons/account.png" />
-            </ImageView>
+         <HBox alignment="CENTER" spacing="8.0" styleClass="user-chip">
+            <Label fx:id="userAvatarLabel" text="?" styleClass="user-avatar"/>
             <Label fx:id="currentUserLabel" text="%common.guest" styleClass="user-label"/>
+            <Label fx:id="userRoleBadge" styleClass="user-role-badge" managed="false" visible="false"/>
          </HBox>
-         <Button mnemonicParsing="false" styleClass="header-btn">
-            <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/help.png" />
-               </ImageView>
-            </graphic>
-            <tooltip><Tooltip text="%main.tooltip.help" /></tooltip>
-         </Button>
          <Button fx:id="logoutBtn" mnemonicParsing="false" onAction="#handleLogout" styleClass="logout-btn">
             <graphic>
-               <ImageView fitHeight="16" fitWidth="16" preserveRatio="true">
-                  <Image url="@/icons/logout.png" />
-               </ImageView>
+               <SvgIcon icon="logout" iconSize="16" styleClass="icon-on-dark" />
             </graphic>
             <tooltip><Tooltip text="%main.tooltip.logout" /></tooltip>
          </Button>
@@ -83,9 +72,7 @@
              mnemonicParsing="false" onAction="#showDashboard" prefHeight="50.0" 
              styleClass="sidebar-btn, sidebar-btn-active" text="%main.navigation.dashboard">
             <graphic>
-               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
-                  <Image url="@/icons/dashboard.png" />
-               </ImageView>
+               <SvgIcon icon="dashboard" iconSize="28" styleClass="icon-on-dark" />
             </graphic>
             <VBox.margin>
                <Insets bottom="10.0" />
@@ -96,9 +83,7 @@
              mnemonicParsing="false" onAction="#showThesisGrid" prefHeight="50.0" 
              styleClass="sidebar-btn" text="%main.navigation.thesisgrid">
             <graphic>
-               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
-                  <Image url="@/icons/thesis.png" />
-               </ImageView>
+               <SvgIcon icon="thesis" iconSize="28" styleClass="icon-on-dark" />
             </graphic>
             <VBox.margin>
                <Insets bottom="10.0" />
@@ -109,9 +94,7 @@
              mnemonicParsing="false" onAction="#showImportExport" prefHeight="50.0" 
              styleClass="sidebar-btn" text="%main.navigation.importexport">
             <graphic>
-               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
-                  <Image url="@/icons/import-export.png" />
-               </ImageView>
+               <SvgIcon icon="import-export" iconSize="28" styleClass="icon-on-dark" />
             </graphic>
             <VBox.margin>
                <Insets bottom="10.0" />
@@ -122,9 +105,7 @@
              mnemonicParsing="false" onAction="#showSettings" prefHeight="50.0" 
              styleClass="sidebar-btn" text="%main.navigation.settings">
             <graphic>
-               <ImageView fitHeight="32" fitWidth="32" preserveRatio="true">
-                  <Image url="@/icons/settings.png" />
-               </ImageView>
+               <SvgIcon icon="settings" iconSize="28" styleClass="icon-on-dark" />
             </graphic>
             <VBox.margin>
                <Insets bottom="8.0" />

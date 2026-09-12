@@ -42,7 +42,7 @@ public class MailtoLinkService {
                 String studentEmail = thesis.getUniEmail();
                 String studentName = thesis.getName() + " " + thesis.getSurname();
                 String thesisTitle = thesis.getTitle();
-                String deadline = thesis.getEndDate().format(DATE_FORMATTER);
+                String deadline = thesis.getEffectiveDeadline().format(DATE_FORMATTER);
                 
                 // Get template
                 String template = configService.getValue("email_and_templates", "thesis_reminder_template",

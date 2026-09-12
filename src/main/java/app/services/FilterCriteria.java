@@ -60,7 +60,7 @@ public class FilterCriteria {
     private String formVersion;
     
     // Dashboard status filters
-    // thesisStatus: "completed", "in_progress", "in_review"
+    // thesisStatus: "active", "under_review", "completed"
     private String thesisStatus;
     // deadlineStatus: "upcoming", "overdue"
     private String deadlineStatus;

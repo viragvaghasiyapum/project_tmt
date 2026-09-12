@@ -77,6 +77,46 @@ class CsvImportExportServiceIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void reimportingAnExport_reportsDuplicatesAndStillCompletesProgress() throws Exception {
+        Thesis thesis = TestThesisFactory.validThesis("CSV-DUPLICATE");
+        ThesisValidation.sanitizeThesis(thesis);
+        assertThat(thesisService.saveSanitizedWithResult(thesis)).isTrue();
+
+        File exportFile = File.createTempFile("tmt-duplicate-export-", ".csv");
+        exportFile.deleteOnExit();
+        csvService.exportCombinedToCSV(exportFile);
+
+        double[] lastProgress = {0};
+        CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(
+            exportFile,
+            true,
+            value -> lastProgress[0] = value
+        );
+
+        assertThat(result.getTotalImported()).isZero();
+        assertThat(result.getTotalSkipped()).isEqualTo(1);
+        assertThat(result.getTotalReported()).isEqualTo(1);
+        assertThat(result.getTotalErrors()).isZero();
+        assertThat(lastProgress[0]).isEqualTo(100.0);
+    }
+
+    @Test
+    void importHonorsThreadInterruptionBeforeReadingTheFile() throws Exception {
+        File importFile = File.createTempFile("tmt-cancelled-import-", ".csv");
+        importFile.deleteOnExit();
+        Files.writeString(importFile.toPath(), TestCsvSamples.headerLine(), StandardCharsets.UTF_8);
+
+        Thread.currentThread().interrupt();
+        try {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                csvService.importCombinedFromCSV(importFile, false)
+            ).isInstanceOf(CsvImportExportService.ImportCancelledException.class);
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     void importInvalidRow_reportsError() throws Exception {
         File importFile = File.createTempFile("tmt-bad-", ".csv");
         importFile.deleteOnExit();
