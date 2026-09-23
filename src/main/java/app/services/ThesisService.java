@@ -20,6 +20,17 @@ import java.util.Map;
 public class ThesisService {
 
     private static final int MIN_PARTIAL_FILTER_LENGTH = 3;
+    private static final String EFFECTIVE_DEADLINE_HQL =
+        "(CASE " +
+        "WHEN t.extension2 IS NOT NULL " +
+        "AND (t.extension1 IS NULL OR t.extension2 >= t.extension1) " +
+        "AND (t.endDate IS NULL OR t.extension2 >= t.endDate) THEN t.extension2 " +
+        "WHEN t.extension1 IS NOT NULL " +
+        "AND (t.endDate IS NULL OR t.extension1 >= t.endDate) THEN t.extension1 " +
+        "ELSE t.endDate END)";
+    private static final String NOT_COMPLETED_HQL =
+        "((t.certificateIssued = false OR t.certificateIssued IS NULL) " +
+        "AND t.degreeCompletionDate IS NULL)";
     private static final Map<String, List<String>> distinctValuesCache = new HashMap<>();
     
     private final ConfigService configService;
@@ -768,11 +779,53 @@ public class ThesisService {
             hql.append(" AND (").append(String.join(" OR ", emailStatusConditions)).append(")");
         }
         
-        // Any Pending Email filter - shows theses with at least one email not sent
-        if (filters.getAnyPendingEmail() != null && filters.getAnyPendingEmail()) {
-            hql.append(" AND ((t.registrationEmailSent = false OR t.registrationEmailSent IS NULL) OR ")
-               .append("(t.submissionEmailSent = false OR t.submissionEmailSent IS NULL) OR ")
-               .append("(t.deadlineEmailSent = false OR t.deadlineEmailSent IS NULL))");
+        // Dashboard pending-email filters use the exact same eligibility rules as
+        // their counters, so opening a counter cannot display unrelated records.
+        String pendingEmailType = filters.getPendingEmailType();
+        if ((pendingEmailType == null || pendingEmailType.isBlank())
+                && Boolean.TRUE.equals(filters.getAnyPendingEmail())) {
+            pendingEmailType = "any";
+        }
+        if (pendingEmailType != null && !pendingEmailType.isBlank()) {
+            int reminderDays = 7;
+            try {
+                reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
+            } catch (Exception ignored) {
+                // Use the documented default.
+            }
+            LocalDate reminderCutoff = LocalDate.now().plusDays(reminderDays);
+            String registrationPending =
+                "(t.registrationEmailSent = false OR t.registrationEmailSent IS NULL)";
+            String submissionPending =
+                "(t.submittedDate IS NOT NULL AND " +
+                "(t.submissionEmailSent = false OR t.submissionEmailSent IS NULL))";
+            String deadlinePending =
+                "(" + NOT_COMPLETED_HQL + " AND t.submittedDate IS NULL AND " +
+                EFFECTIVE_DEADLINE_HQL + " IS NOT NULL AND " + EFFECTIVE_DEADLINE_HQL +
+                " <= ?" + (parameters.size() + 1) +
+                " AND (t.deadlineEmailSent = false OR t.deadlineEmailSent IS NULL))";
+
+            switch (pendingEmailType.toLowerCase()) {
+                case "registration":
+                    hql.append(" AND ").append(registrationPending);
+                    break;
+                case "submission":
+                    hql.append(" AND ").append(submissionPending);
+                    break;
+                case "deadline":
+                    hql.append(" AND ").append(deadlinePending);
+                    parameters.add(reminderCutoff);
+                    break;
+                case "any":
+                    hql.append(" AND (").append(registrationPending)
+                       .append(" OR ").append(submissionPending)
+                       .append(" OR ").append(deadlinePending).append(")");
+                    parameters.add(reminderCutoff);
+                    break;
+                default:
+                    LogManager.logSystemWarning("Unknown pending email type: " + pendingEmailType);
+                    break;
+            }
         }
         
         // Research Group (LIKE)
@@ -903,15 +956,17 @@ public class ThesisService {
                         // Use default
                     }
                     LocalDate endDate = today.plusDays(reminderDays);
-                    hql.append(" AND COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL AND t.submittedDate IS NULL")
-                       .append(" AND COALESCE(t.extension2, t.extension1, t.endDate) >= ?").append(parameters.size() + 1)
-                       .append(" AND COALESCE(t.extension2, t.extension1, t.endDate) <= ?").append(parameters.size() + 2);
+                    hql.append(" AND ").append(NOT_COMPLETED_HQL)
+                       .append(" AND ").append(EFFECTIVE_DEADLINE_HQL).append(" IS NOT NULL AND t.submittedDate IS NULL")
+                       .append(" AND ").append(EFFECTIVE_DEADLINE_HQL).append(" >= ?").append(parameters.size() + 1)
+                       .append(" AND ").append(EFFECTIVE_DEADLINE_HQL).append(" <= ?").append(parameters.size() + 2);
                     parameters.add(today);
                     parameters.add(endDate);
                     break;
                 case "overdue":
-                    hql.append(" AND COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL AND t.submittedDate IS NULL")
-                       .append(" AND COALESCE(t.extension2, t.extension1, t.endDate) < ?").append(parameters.size() + 1);
+                    hql.append(" AND ").append(NOT_COMPLETED_HQL)
+                       .append(" AND ").append(EFFECTIVE_DEADLINE_HQL).append(" IS NOT NULL AND t.submittedDate IS NULL")
+                       .append(" AND ").append(EFFECTIVE_DEADLINE_HQL).append(" < ?").append(parameters.size() + 1);
                     parameters.add(today);
                     break;
             }
@@ -1009,8 +1064,9 @@ public class ThesisService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             String hql = "SELECT COUNT(t) FROM Thesis t " +
                         "WHERE t.submittedDate IS NULL " +
-                        "AND COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL " +
-                        "AND COALESCE(t.extension2, t.extension1, t.endDate) <= :withinDate " +
+                        "AND " + NOT_COMPLETED_HQL + " " +
+                        "AND " + EFFECTIVE_DEADLINE_HQL + " IS NOT NULL " +
+                        "AND " + EFFECTIVE_DEADLINE_HQL + " <= :withinDate " +
                         "AND (t.deadlineEmailSent = false OR t.deadlineEmailSent IS NULL)";
             return session.createQuery(hql, Long.class)
                     .setParameter("withinDate", withinDate)
@@ -1079,14 +1135,11 @@ public class ThesisService {
             LocalDate today = LocalDate.now();
             LocalDate endDate = today.plusDays(reminderDays);
             
-            String hql = """
-                FROM Thesis t
-                WHERE COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL
-                  AND t.submittedDate IS NULL
-                  AND COALESCE(t.extension2, t.extension1, t.endDate) >= :today
-                  AND COALESCE(t.extension2, t.extension1, t.endDate) <= :endDate
-                ORDER BY COALESCE(t.extension2, t.extension1, t.endDate) ASC
-            """;
+            String hql = "FROM Thesis t WHERE " + EFFECTIVE_DEADLINE_HQL + " IS NOT NULL " +
+                "AND " + NOT_COMPLETED_HQL + " AND t.submittedDate IS NULL " +
+                "AND " + EFFECTIVE_DEADLINE_HQL + " >= :today " +
+                "AND " + EFFECTIVE_DEADLINE_HQL + " <= :endDate " +
+                "ORDER BY " + EFFECTIVE_DEADLINE_HQL + " ASC";
             
             return session.createQuery(hql, Thesis.class)
                     .setParameter("today", today)
@@ -1104,13 +1157,10 @@ public class ThesisService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             LocalDate today = LocalDate.now();
             
-            String hql = """
-                FROM Thesis t
-                WHERE COALESCE(t.extension2, t.extension1, t.endDate) IS NOT NULL
-                  AND t.submittedDate IS NULL
-                  AND COALESCE(t.extension2, t.extension1, t.endDate) < :today
-                ORDER BY COALESCE(t.extension2, t.extension1, t.endDate) ASC
-            """;
+            String hql = "FROM Thesis t WHERE " + EFFECTIVE_DEADLINE_HQL + " IS NOT NULL " +
+                "AND " + NOT_COMPLETED_HQL + " AND t.submittedDate IS NULL " +
+                "AND " + EFFECTIVE_DEADLINE_HQL + " < :today " +
+                "ORDER BY " + EFFECTIVE_DEADLINE_HQL + " ASC";
             
             return session.createQuery(hql, Thesis.class)
                     .setParameter("today", today)

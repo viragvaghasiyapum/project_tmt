@@ -14,6 +14,10 @@ import app.utils.I18nManager;
 import app.ui.FontSizeManager;
 import app.ui.InAppAlerts;
 import java.io.File;
+import java.util.Arrays;
+import java.util.List;
+import javafx.beans.InvalidationListener;
+import javafx.beans.Observable;
 
 public class SettingsController {
     
@@ -53,6 +57,9 @@ public class SettingsController {
     // Buttons
     @FXML private Button save;
     @FXML private TabPane settings_tabs;
+
+    private List<Object> savedGeneralValues;
+    private List<Object> savedOtherValues;
     
     @FXML
     public void initialize() {
@@ -64,6 +71,7 @@ public class SettingsController {
         loadSettings();
         loadCurrentUserData();
         setupListeners();
+        setupChangeTracking();
         
         // Start backup scheduler
         BackupSchedulerService.getInstance().startScheduler();
@@ -126,6 +134,7 @@ public class SettingsController {
             "Dear {student_name},\\n\\nYour thesis registration has been confirmed.\\n\\nThesis Title: {thesis_title}\\nSupervisor: {supervisor_name}\\nStart Date: {start_date}\\nEnd Date: {end_date}\\n\\nBest regards"));
         submission_received_template.setText(configService.getValue("email_and_templates", "submission_received_template",
             "Dear {student_name},\\n\\nWe have received your thesis submission.\\n\\nThesis Title: {thesis_title}\\nSubmission Date: {submission_date}\\n\\nYour submission will be reviewed soon.\\n\\nBest regards"));
+        rememberSavedValues();
     }
     
     /**
@@ -133,6 +142,8 @@ public class SettingsController {
      * Called when settings page is selected to ensure fresh data
      */
     public void reloadSettings() {
+        // Selecting Settings again must not silently replace an existing draft.
+        if (hasUnsavedSettings()) return;
         loadSettings();
         loadCurrentUserData();
     }
@@ -157,6 +168,102 @@ public class SettingsController {
             backup_retention.setDisable(!newVal);
         });
         
+    }
+
+    private List<Object> generalValues() {
+        return Arrays.asList(language.getValue(), ui_font_size.getValue(),
+            notify_backup.isSelected(), notify_export_import.isSelected(),
+            review_qr_before_import.isSelected(), deadline_reminder_days.getEditor().getText());
+    }
+
+    private List<Object> otherValues() {
+        return Arrays.asList(auto_backup.isSelected(), backup_frequency.getValue(),
+            backup_time.getText(), backup_location.getText(), backup_retention.getEditor().getText(),
+            thesis_reminder_template.getText(), registration_confirmation_template.getText(),
+            submission_received_template.getText());
+    }
+
+    public boolean hasUnsavedGeneralSettings() {
+        return savedGeneralValues != null && !savedGeneralValues.equals(generalValues());
+    }
+
+    boolean hasUnsavedSettings() {
+        return hasUnsavedGeneralSettings()
+            || (savedOtherValues != null && !savedOtherValues.equals(otherValues()));
+    }
+
+    private void rememberSavedValues() {
+        savedGeneralValues = generalValues();
+        savedOtherValues = otherValues();
+        updateSaveButton();
+    }
+
+    private void updateSaveButton() {
+        save.setDisable(!hasUnsavedSettings());
+    }
+
+    private void setupChangeTracking() {
+        InvalidationListener changed = ignored -> updateSaveButton();
+        Observable[] inputs = {
+            language.valueProperty(), ui_font_size.valueProperty(), notify_backup.selectedProperty(),
+            notify_export_import.selectedProperty(), review_qr_before_import.selectedProperty(),
+            deadline_reminder_days.getEditor().textProperty(), auto_backup.selectedProperty(),
+            backup_frequency.valueProperty(), backup_time.textProperty(), backup_location.textProperty(),
+            backup_retention.getEditor().textProperty(), thesis_reminder_template.textProperty(),
+            registration_confirmation_template.textProperty(), submission_received_template.textProperty()
+        };
+        for (Observable input : inputs) input.addListener(changed);
+        updateSaveButton();
+    }
+
+    /** Only the General tab participates in leave-page confirmation. */
+    public boolean confirmNavigationAway() {
+        if (!hasUnsavedGeneralSettings()) return true;
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(i18n.getString("settings.unsaved.title"));
+        alert.setHeaderText(i18n.getString("settings.unsaved.header"));
+        alert.setContentText(i18n.getString("settings.unsaved.message"));
+        ButtonType saveChanges = new ButtonType(i18n.getString("settings.unsaved.save"), ButtonBar.ButtonData.YES);
+        ButtonType discard = new ButtonType(i18n.getString("settings.unsaved.discard"), ButtonBar.ButtonData.NO);
+        alert.getButtonTypes().setAll(saveChanges, discard, ButtonType.CANCEL);
+        if (save.getScene() != null && save.getScene().getWindow() != null) {
+            alert.initOwner(save.getScene().getWindow());
+        }
+        FontSizeManager.getInstance().applyToAlert(alert);
+        return resolveUnsavedChanges(alert.showAndWait().orElse(ButtonType.CANCEL).getButtonData());
+    }
+
+    boolean resolveUnsavedChanges(ButtonBar.ButtonData choice) {
+        if (choice == ButtonBar.ButtonData.YES) {
+            return saveSettings(true, false);
+        }
+        if (choice == ButtonBar.ButtonData.NO) {
+            language.setValue((String) savedGeneralValues.get(0));
+            ui_font_size.setValue((String) savedGeneralValues.get(1));
+            notify_backup.setSelected((Boolean) savedGeneralValues.get(2));
+            notify_export_import.setSelected((Boolean) savedGeneralValues.get(3));
+            review_qr_before_import.setSelected((Boolean) savedGeneralValues.get(4));
+            deadline_reminder_days.getValueFactory().setValue(Integer.parseInt((String) savedGeneralValues.get(5)));
+            deadline_reminder_days.getEditor().setText((String) savedGeneralValues.get(5));
+            updateSaveButton();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean commitSpinner(Spinner<Integer> spinner, int min, int max) {
+        try {
+            int value = Integer.parseInt(spinner.getEditor().getText().trim());
+            if (value < min || value > max) throw new NumberFormatException();
+            spinner.getValueFactory().setValue(value);
+            spinner.getEditor().setText(Integer.toString(value));
+            return true;
+        } catch (NumberFormatException exception) {
+            InAppAlerts.error(save, i18n.getString("settings.validation.error.title"),
+                i18n.getString("settings.validation.number.range", min, max));
+            spinner.requestFocus();
+            return false;
+        }
     }
     
     private boolean validateSettings() {
@@ -197,9 +304,15 @@ public class SettingsController {
     
     @FXML
     private void handleSave() {
+        saveSettings(false, true);
+    }
+
+    private boolean saveSettings(boolean generalOnly, boolean showFeedback) {
+        if (!commitSpinner(deadline_reminder_days, 1, 30)) return false;
+        if (!generalOnly && !commitSpinner(backup_retention, 1, 365)) return false;
         // Validate settings before saving
-        if (!validateSettings()) {
-            return;
+        if (!generalOnly && !validateSettings()) {
+            return false;
         }
         
         try {
@@ -226,29 +339,40 @@ public class SettingsController {
             configService.saveSettingWithCategory("general", "deadline_reminder_days", String.valueOf(deadline_reminder_days.getValue()));
             
             // Save Backup Settings (sanitized)
-            configService.saveSettingWithCategory("backup", "auto_backup", String.valueOf(auto_backup.isSelected()));
-            configService.saveSettingWithCategory("backup", "backup_frequency", backupFrequencyCode);
-            configService.saveSettingWithCategory("backup", "backup_time", ValidationUtils.sanitize(backup_time.getText()));
-            configService.saveSettingWithCategory("backup", "backup_location", ValidationUtils.sanitize(backup_location.getText()));
-            configService.saveSettingWithCategory("backup", "backup_retention", String.valueOf(backup_retention.getValue()));
-
-            // Keep i18n locale synced with canonical setting value.
-            i18n.setLocale(I18nManager.localeFromLanguageCode(languageCode));
+            if (!generalOnly) {
+                configService.saveSettingWithCategory("backup", "auto_backup", String.valueOf(auto_backup.isSelected()));
+                configService.saveSettingWithCategory("backup", "backup_frequency", backupFrequencyCode);
+                configService.saveSettingWithCategory("backup", "backup_time", ValidationUtils.sanitize(backup_time.getText()));
+                configService.saveSettingWithCategory("backup", "backup_location", ValidationUtils.sanitize(backup_location.getText()));
+                configService.saveSettingWithCategory("backup", "backup_retention", String.valueOf(backup_retention.getValue()));
+            }
 
             boolean languageChanged = !languageCode.equalsIgnoreCase(previousLanguageCode);
             
             // Save Email Message Templates (used for mailto link body content)
-            configService.saveSettingWithCategory("email_and_templates", "thesis_reminder_template", ValidationUtils.sanitize(thesis_reminder_template.getText()));
-            configService.saveSettingWithCategory("email_and_templates", "registration_confirmation_template", ValidationUtils.sanitize(registration_confirmation_template.getText()));
-            configService.saveSettingWithCategory("email_and_templates", "submission_received_template", ValidationUtils.sanitize(submission_received_template.getText()));
+            if (!generalOnly) {
+                configService.saveSettingWithCategory("email_and_templates", "thesis_reminder_template", ValidationUtils.sanitize(thesis_reminder_template.getText()));
+                configService.saveSettingWithCategory("email_and_templates", "registration_confirmation_template", ValidationUtils.sanitize(registration_confirmation_template.getText()));
+                configService.saveSettingWithCategory("email_and_templates", "submission_received_template", ValidationUtils.sanitize(submission_received_template.getText()));
             
             // Restart backup scheduler if settings changed
-            BackupSchedulerService.getInstance().restartScheduler();
+                BackupSchedulerService.getInstance().restartScheduler();
+            }
+
+            i18n.setLocale(I18nManager.localeFromLanguageCode(languageCode));
+
+            if (generalOnly) {
+                savedGeneralValues = generalValues();
+                updateSaveButton();
+            } else {
+                rememberSavedValues();
+            }
             
             // Refresh font sizes across the application
             FontSizeManager.getInstance().refresh();
             javafx.application.Platform.runLater(() -> {
                 try {
+                    if (save.getScene() == null) return;
                     javafx.scene.Parent root = save.getScene().getRoot();
                     FontSizeManager.getInstance().applyFontSizes(root);
                 } catch (Exception ex) {
@@ -256,15 +380,16 @@ public class SettingsController {
                 }
             });
             
-            InAppAlerts.information(
+            if (showFeedback) InAppAlerts.information(
                 save,
                 i18n.getString("settings.title"),
                 i18n.getString("notification.settings.success")
             );
 
-            if (languageChanged && MainController.getInstance() != null) {
+            if (showFeedback && languageChanged && MainController.getInstance() != null) {
                 MainController.getInstance().reloadForLanguageChange();
             }
+            return true;
             
         } catch (Exception e) {
             LogManager.logSystemError("Unexpected error", e);
@@ -273,6 +398,7 @@ public class SettingsController {
                 i18n.getString("settings.title"),
                 i18n.getString("notification.settings.failed", e.getMessage())
             );
+            return false;
         }
     }
 

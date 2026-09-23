@@ -99,4 +99,58 @@ class ThesisValidationExtendedTest extends DatabaseIntegrationTest {
         assertThat(ValidationUtils.isWithinMaxLength("short", 10)).isTrue();
         assertThat(ValidationUtils.isAlphanumericWithSpecialChars("abc-123", "-_")).isTrue();
     }
+
+    @Test
+    void extensionCannotShortenOriginalDeadline() {
+        LocalDate endDate = LocalDate.of(2026, 6, 30);
+
+        assertThat(ThesisValidation.validateExtensionDateRange(
+            endDate, LocalDate.of(2026, 6, 29), null)).isNotNull();
+        assertThat(ThesisValidation.validateExtensionDateRange(
+            endDate, LocalDate.of(2026, 7, 15), LocalDate.of(2026, 7, 14))).isNotNull();
+        assertThat(ThesisValidation.validateExtensionDateRange(
+            endDate, LocalDate.of(2026, 7, 15), LocalDate.of(2026, 8, 1))).isNull();
+    }
+
+    @Test
+    void completionAndCertificateRequireEarlierMilestones() {
+        Thesis thesis = TestThesisFactory.validThesis("VAL04");
+        thesis.setDegreeCompletionDate(LocalDate.now());
+        thesis.setCertificateIssued(true);
+        thesis.setCertificateIssueDate(LocalDate.now());
+
+        assertThat(ThesisValidation.validateThesisData(thesis)).isNotEmpty();
+
+        thesis.setSubmittedDate(LocalDate.now().minusDays(2));
+        thesis.setDegreeCompletionDate(LocalDate.now().minusDays(1));
+        assertThat(ThesisValidation.validateThesisData(thesis)).isEmpty();
+    }
+
+    @Test
+    void inlineDateEditsCannotBreakExistingLifecycle() {
+        LocalDate start = LocalDate.of(2026, 1, 1);
+        LocalDate end = LocalDate.of(2026, 6, 1);
+        LocalDate submitted = LocalDate.of(2026, 6, 5);
+        LocalDate completion = LocalDate.of(2026, 7, 1);
+        LocalDate certificate = LocalDate.of(2026, 7, 2);
+
+        assertThat(ThesisValidation.validateStartDateWithExistingMilestones(
+            LocalDate.of(2026, 6, 6), end, submitted, null, null, null, completion, certificate))
+            .isNotNull();
+        assertThat(ThesisValidation.validateEndDateWithExistingDates(
+            start, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 7, 1), null))
+            .isNotNull();
+        assertThat(ThesisValidation.validateSubmittedDateWithExistingMilestones(
+            start, null, null, null, null, completion, false, null))
+            .isNotNull();
+        assertThat(ThesisValidation.validateSubmittedDateWithExistingMilestones(
+            start, LocalDate.of(2026, 7, 2), null, null, null, completion, false, null))
+            .isNotNull();
+        assertThat(ThesisValidation.validateDegreeCompletionWithExistingCertificate(
+            null, true, certificate)).isNotNull();
+        assertThat(ThesisValidation.validateCertificateIssueDateWithIssuedStatus(
+            null, true)).isNotNull();
+        assertThat(ThesisValidation.validateCertificateIssueDateWithIssuedStatus(
+            certificate, false)).isNotNull();
+    }
 }

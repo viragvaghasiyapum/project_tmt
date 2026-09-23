@@ -423,13 +423,14 @@ public class Thesis {
      */
     @Transient
     public LocalDate getEffectiveDeadline() {
-        if (extension2 != null) {
-            return extension2;
+        LocalDate effectiveDeadline = endDate;
+        if (extension1 != null && (effectiveDeadline == null || extension1.isAfter(effectiveDeadline))) {
+            effectiveDeadline = extension1;
         }
-        if (extension1 != null) {
-            return extension1;
+        if (extension2 != null && (effectiveDeadline == null || extension2.isAfter(effectiveDeadline))) {
+            effectiveDeadline = extension2;
         }
-        return endDate;
+        return effectiveDeadline;
     }
 
     public LocalDate getFirstReviewDeadline() {

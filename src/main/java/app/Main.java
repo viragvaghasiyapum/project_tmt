@@ -71,6 +71,12 @@ public class Main extends Application {
         
         // Shutdown backup scheduler on close
         primaryStage.setOnCloseRequest(event -> {
+            app.ui.controllers.MainController controller = app.ui.controllers.MainController.getInstance();
+            if (app.config.SessionManager.getInstance().isLoggedIn() && controller != null
+                    && !controller.confirmSettingsNavigationAway()) {
+                event.consume();
+                return;
+            }
             QRScannerService.getInstance().stopMonitoring();
             QRScannerService.getInstance().disconnect();
             BackupSchedulerService.getInstance().shutdown();

@@ -76,4 +76,15 @@ class ThesisTest {
         thesis.setExtension2(ext2);
         assertThat(thesis.getEffectiveDeadline()).isEqualTo(ext2);
     }
+
+    @Test
+    void getEffectiveDeadline_neverLetsAnEarlierExtensionShortenTheDeadline() {
+        Thesis thesis = new Thesis();
+        LocalDate originalDeadline = LocalDate.of(2026, 6, 30);
+        thesis.setEndDate(originalDeadline);
+        thesis.setExtension1(LocalDate.of(2026, 6, 10));
+        thesis.setExtension2(LocalDate.of(2026, 6, 20));
+
+        assertThat(thesis.getEffectiveDeadline()).isEqualTo(originalDeadline);
+    }
 }

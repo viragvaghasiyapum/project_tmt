@@ -16,7 +16,7 @@
             <HBox alignment="CENTER_LEFT" spacing="15">
                 <Label text="%settings.title" styleClass="settings-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="save" text="%settings.button.save" styleClass="save-settings-btn" onAction="#handleSave">
+                <Button fx:id="save" text="%settings.button.save" styleClass="save-settings-btn" onAction="#handleSave" disable="true">
                    <graphic>
                       <SvgIcon icon="save" iconSize="16" styleClass="icon-on-dark" />
                    </graphic>
@@ -60,8 +60,8 @@
                             </HBox>
 
                             <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
-                                <CheckBox fx:id="review_qr_before_import" text="%settings.general.qr.review"/>
-                                <Label text="%settings.general.qr.review.help" styleClass="help-text"/>
+                                <CheckBox fx:id="review_qr_before_import" text="%settings.general.qr.review" wrapText="true" maxWidth="320"/>
+                                <Label text="%settings.general.qr.review.help" styleClass="help-text" wrapText="true" minWidth="0" maxWidth="360" HBox.hgrow="ALWAYS"/>
                             </HBox>
                         </VBox>
                         

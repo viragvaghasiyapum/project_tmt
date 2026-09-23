@@ -82,6 +82,7 @@ public class MainController {
     private boolean sidebarAnimating = false;
     private boolean contentSwitchAnimating = false;
     private Node activeContentNode;
+    private SettingsController settingsController;
     private final double SIDEBAR_EXPANDED_WIDTH = 270.0;
     private final double SIDEBAR_COLLAPSED_WIDTH = 60.0;
     private static final Duration SIDEBAR_ANIMATION_DURATION = Duration.millis(260);
@@ -264,12 +265,19 @@ public class MainController {
     @FXML private void showImportExport() { switchContent(VIEW_IMPORT_EXPORT, i18n.getString("main.status.importexport"), false); }
     @FXML private void showSettings() { switchContent(VIEW_SETTINGS, i18n.getString("main.status.settings"), false); }
     
-    private void switchContent(String viewKey, String status, boolean showDashboard) {
+    private boolean switchContent(String viewKey, String status, boolean showDashboard) {
+        if (contentSwitchAnimating) return false;
+        var previousLocale = i18n.getCurrentLocale();
+        if (!VIEW_SETTINGS.equals(viewKey) && !confirmSettingsNavigationAway()) return false;
+        if (!previousLocale.equals(i18n.getCurrentLocale())) {
+            reloadForLanguageChange(viewKey);
+            return true;
+        }
         statusLabel.setText(status);
 
         Node targetNode = resolveTargetContentNode(viewKey, showDashboard);
         if (targetNode == null) {
-            return;
+            return false;
         }
         
         // Update active button styling - remove active class from all buttons
@@ -287,7 +295,7 @@ public class MainController {
         }
 
         if (contentSwitchAnimating) {
-            return;
+            return false;
         }
 
         if (activeContentNode == null) {
@@ -296,10 +304,16 @@ public class MainController {
 
         if (activeContentNode == targetNode) {
             runPostSwitchActions(viewKey, showDashboard);
-            return;
+            return true;
         }
 
         animateContentSwitch(targetNode, () -> runPostSwitchActions(viewKey, showDashboard));
+        return true;
+    }
+
+    public boolean confirmSettingsNavigationAway() {
+        return settingsController == null || !settingsHost.isVisible()
+            || settingsController.confirmNavigationAway();
     }
 
     private Node resolveTargetContentNode(String viewKey, boolean showDashboard) {
@@ -347,6 +361,7 @@ public class MainController {
             loader.setResources(i18n.getBundle());
             Parent content = loader.load();
             host.getChildren().setAll(content);
+            if (SETTINGS_FXML.equals(fxmlPath)) settingsController = loader.getController();
         } catch (IOException e) {
             LogManager.logSystemError("Failed to lazy-load content: " + fxmlPath, e);
             if (statusLabel != null) {
@@ -422,8 +437,8 @@ public class MainController {
             return;
         }
 
-        if (VIEW_SETTINGS.equals(viewKey) && SettingsController.getInstance() != null) {
-            SettingsController.getInstance().reloadSettings();
+        if (VIEW_SETTINGS.equals(viewKey) && settingsController != null) {
+            settingsController.reloadSettings();
         }
     }
     
@@ -433,7 +448,7 @@ public class MainController {
      */
     public void showThesisGridWithEmailFilter(String emailType) {
         // First, switch to Thesis Grid
-        switchContent(VIEW_THESIS_GRID, "Filtered by pending " + emailType + " email", false);
+        if (!switchContent(VIEW_THESIS_GRID, "Filtered by pending " + emailType + " email", false)) return;
         
         // Then apply the email filter
         Platform.runLater(() -> {
@@ -451,7 +466,7 @@ public class MainController {
     public void showThesisGridWithStatusFilter(String status) {
         String statusLabel = status.replace("_", " ");
         // First, switch to Thesis Grid
-        switchContent(VIEW_THESIS_GRID, "Filtered by " + statusLabel + " theses", false);
+        if (!switchContent(VIEW_THESIS_GRID, "Filtered by " + statusLabel + " theses", false)) return;
         
         // Then apply the status filter
         Platform.runLater(() -> {
@@ -468,7 +483,7 @@ public class MainController {
      */
     public void showThesisGridWithDeadlineFilter(String deadlineType) {
         // First, switch to Thesis Grid
-        switchContent(VIEW_THESIS_GRID, "Filtered by " + deadlineType + " theses", false);
+        if (!switchContent(VIEW_THESIS_GRID, "Filtered by " + deadlineType + " theses", false)) return;
         
         // Then apply the deadline filter
         Platform.runLater(() -> {
@@ -481,6 +496,10 @@ public class MainController {
 
     /** Reloads the main FXML with the current resource bundle and returns to Settings. */
     public void reloadForLanguageChange() {
+        reloadForLanguageChange(VIEW_SETTINGS);
+    }
+
+    private void reloadForLanguageChange(String targetView) {
         try {
             Stage stage = (Stage) contentArea.getScene().getWindow();
             disposeScannerBindings();
@@ -494,7 +513,14 @@ public class MainController {
             stage.setTitle("TMT");
 
             MainController refreshedController = loader.getController();
-            Platform.runLater(refreshedController::showSettings);
+            Platform.runLater(() -> {
+                switch (targetView) {
+                    case VIEW_DASHBOARD -> refreshedController.showDashboard();
+                    case VIEW_THESIS_GRID -> refreshedController.showThesisGrid();
+                    case VIEW_IMPORT_EXPORT -> refreshedController.showImportExport();
+                    default -> refreshedController.showSettings();
+                }
+            });
         } catch (IOException exception) {
             LogManager.logSystemError("Failed to reload interface after language change", exception);
             setupScanner();
@@ -516,6 +542,7 @@ public class MainController {
         
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
+                if (!confirmSettingsNavigationAway()) return;
                 disposeScannerBindings();
                 // Clear session
                 SessionManager.getInstance().logout();

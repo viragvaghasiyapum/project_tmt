@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ThesisServiceFilterIntegrationTest extends DatabaseIntegrationTest {
 
     private final ThesisService thesisService = new ThesisService();
+    private final ConfigService configService = new ConfigService();
 
     @BeforeEach
     void seedVariedTheses() {
@@ -179,5 +182,99 @@ class ThesisServiceFilterIntegrationTest extends DatabaseIntegrationTest {
         assertThat(thesisService.countThesesNeedingSubmissionEmail()).isGreaterThanOrEqualTo(0);
         assertThat(thesisService.countThesesNeedingDeadlineEmail(LocalDate.now().plusDays(30)))
             .isGreaterThanOrEqualTo(0);
+    }
+
+    @Test
+    void dashboardPendingEmailDrilldownsMatchTheirCounters() {
+        configService.setValue("general", "deadline_reminder_days", "7");
+
+        Thesis active = TestThesisFactory.validThesis("MAIL-ACTIVE");
+        active.setEndDate(LocalDate.now().plusMonths(2));
+
+        Thesis submitted = TestThesisFactory.validThesis("MAIL-SUBMITTED");
+        submitted.setSubmittedDate(LocalDate.now().minusDays(1));
+
+        Thesis deadlineDue = TestThesisFactory.validThesis("MAIL-DEADLINE");
+        deadlineDue.setEndDate(LocalDate.now().plusDays(3));
+
+        for (Thesis thesis : List.of(active, submitted, deadlineDue)) {
+            ThesisValidation.sanitizeThesis(thesis);
+            assertThat(thesisService.saveSanitizedWithResult(thesis)).isTrue();
+        }
+
+        assertPendingFilterMatchesCounter("registration", thesisService.countThesesNeedingRegistrationEmail());
+        assertPendingFilterMatchesCounter("submission", thesisService.countThesesNeedingSubmissionEmail());
+        assertPendingFilterMatchesCounter("deadline",
+            thesisService.countThesesNeedingDeadlineEmail(LocalDate.now().plusDays(7)));
+
+        FilterCriteria submissionFilter = new FilterCriteria();
+        submissionFilter.setPendingEmailType("submission");
+        assertThat(thesisService.getPage(0, 100, null, submissionFilter, "studentId", true))
+            .extracting(Thesis::getStudentId)
+            .contains("STUMAIL-SUBMITTED")
+            .doesNotContain("STUMAIL-ACTIVE");
+    }
+
+    @Test
+    void anyPendingEmailIsExactlyTheUnionOfActionableCategories() {
+        Set<String> expected = new HashSet<>();
+        for (String type : List.of("registration", "submission", "deadline")) {
+            FilterCriteria category = new FilterCriteria();
+            category.setPendingEmailType(type);
+            thesisService.getPage(0, 1000, null, category, "studentId", true).stream()
+                .map(Thesis::getStudentId)
+                .forEach(expected::add);
+        }
+
+        FilterCriteria any = new FilterCriteria();
+        any.setPendingEmailType("any");
+        Set<String> actual = thesisService.getPage(0, 1000, null, any, "studentId", true).stream()
+            .map(Thesis::getStudentId)
+            .collect(java.util.stream.Collectors.toSet());
+
+        assertThat(actual).isEqualTo(expected);
+    }
+
+    @Test
+    void completedRecordWithoutSubmissionIsExcludedFromDeadlineWork() {
+        Thesis legacyCompleted = TestThesisFactory.validThesis("DONE-NOSUB");
+        legacyCompleted.setEndDate(LocalDate.now().minusDays(10));
+        legacyCompleted.setCertificateIssued(true);
+        legacyCompleted.setCertificateIssueDate(LocalDate.now().minusDays(1));
+        ThesisValidation.sanitizeThesis(legacyCompleted);
+        assertThat(thesisService.saveSanitizedWithResult(legacyCompleted)).isTrue();
+
+        assertThat(thesisService.getOverdueTheses())
+            .extracting(Thesis::getStudentId)
+            .doesNotContain("STUDONE-NOSUB");
+
+        FilterCriteria overdue = new FilterCriteria();
+        overdue.setDeadlineStatus("overdue");
+        assertThat(thesisService.getPage(0, 100, null, overdue, "studentId", true))
+            .extracting(Thesis::getStudentId)
+            .doesNotContain("STUDONE-NOSUB");
+    }
+
+    @Test
+    void databaseDeadlineQueriesIgnoreAnEarlierLegacyExtension() {
+        configService.setValue("general", "deadline_reminder_days", "7");
+        Thesis thesis = TestThesisFactory.validThesis("LEGACY-EXT");
+        thesis.setEndDate(LocalDate.now().plusDays(3));
+        thesis.setExtension1(LocalDate.now().minusDays(5));
+        ThesisValidation.sanitizeThesis(thesis);
+        assertThat(thesisService.saveSanitizedWithResult(thesis)).isTrue();
+
+        assertThat(thesisService.getOverdueTheses())
+            .extracting(Thesis::getStudentId)
+            .doesNotContain("STULEGACY-EXT");
+        assertThat(thesisService.getUpcomingDeadlines())
+            .extracting(Thesis::getStudentId)
+            .contains("STULEGACY-EXT");
+    }
+
+    private void assertPendingFilterMatchesCounter(String type, long expectedCount) {
+        FilterCriteria filters = new FilterCriteria();
+        filters.setPendingEmailType(type);
+        assertThat(thesisService.count(null, filters)).isEqualTo(expectedCount);
     }
 }

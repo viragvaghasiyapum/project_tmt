@@ -37,6 +37,7 @@ public class ThesisValidation {
     private static final String FIELD_THESIS_FIRST_REVIEW_RECEIVED = "validation.field.thesis.first_review_received_date";
     private static final String FIELD_THESIS_DEFENSE_DATE = "validation.field.thesis.defense_date";
     private static final String FIELD_THESIS_DEGREE_COMPLETION_DATE = "validation.field.thesis.degree_completion_date";
+    private static final String FIELD_THESIS_CERTIFICATE_ISSUED = "validation.field.thesis.certificate_issued";
     private static final String FIELD_THESIS_CERTIFICATE_ISSUE_DATE = "validation.field.thesis.certificate_issue_date";
     private static final String FIELD_THESIS_EXTENSION_1 = "validation.field.thesis.extension_1";
     private static final String FIELD_THESIS_EXTENSION_2 = "validation.field.thesis.extension_2";
@@ -228,7 +229,14 @@ public class ThesisValidation {
             thesis.getExtension2()
         ));
 
-        return errors;
+        errors.addAll(validateCompletionState(
+            thesis.getSubmittedDate(),
+            thesis.getDegreeCompletionDate(),
+            Boolean.TRUE.equals(thesis.getCertificateIssued()),
+            thesis.getCertificateIssueDate()
+        ));
+
+        return new java.util.ArrayList<>(new java.util.LinkedHashSet<>(errors));
     }
     
     // ========== Student Field Validations ==========
@@ -540,12 +548,26 @@ public class ThesisValidation {
      * Rules: extension_2 >= extension_1 when both are present.
      */
     public static String validateExtensionDateRange(LocalDate extension1, LocalDate extension2) {
-        if (extension1 == null || extension2 == null) {
-            return null;
+        return validateExtensionDateRange(null, extension1, extension2);
+    }
+
+    /**
+     * Validate extension dates against the original deadline and each other.
+     * An extension may preserve or lengthen a deadline, but never shorten it.
+     */
+    public static String validateExtensionDateRange(LocalDate endDate, LocalDate extension1, LocalDate extension2) {
+        if (extension1 != null && endDate != null && extension1.isBefore(endDate)) {
+            return afterOrEqual(FIELD_THESIS_EXTENSION_1, FIELD_THESIS_END_DATE);
         }
-        if (extension2.isBefore(extension1)) {
+
+        if (extension2 != null && extension1 != null && extension2.isBefore(extension1)) {
             return before(FIELD_THESIS_EXTENSION_2, FIELD_THESIS_EXTENSION_1);
         }
+
+        if (extension2 != null && endDate != null && extension2.isBefore(endDate)) {
+            return afterOrEqual(FIELD_THESIS_EXTENSION_2, FIELD_THESIS_END_DATE);
+        }
+
         return null;
     }
     
@@ -559,6 +581,45 @@ public class ThesisValidation {
         }
         if (!ValidationUtils.isValidDateRange(newStartDate, existingEndDate)) {
             return before(FIELD_THESIS_START_DATE, FIELD_THESIS_END_DATE);
+        }
+        return null;
+    }
+
+    /**
+     * Validate a changed start date against every already-recorded milestone.
+     * This prevents an inline edit from silently moving the start after later work.
+     */
+    public static String validateStartDateWithExistingMilestones(
+            LocalDate newStartDate,
+            LocalDate existingEndDate,
+            LocalDate submittedDate,
+            LocalDate firstReviewDeadline,
+            LocalDate firstReviewReceived,
+            LocalDate defenseDate,
+            LocalDate degreeCompletionDate,
+            LocalDate certificateIssueDate) {
+        String error = validateStartDateWithExistingEndDate(newStartDate, existingEndDate);
+        if (error != null || newStartDate == null) {
+            return error;
+        }
+
+        if (submittedDate != null && submittedDate.isBefore(newStartDate)) {
+            return before(FIELD_THESIS_SUBMITTED_DATE, FIELD_THESIS_START_DATE);
+        }
+        if (firstReviewDeadline != null && firstReviewDeadline.isBefore(newStartDate)) {
+            return before(FIELD_THESIS_FIRST_REVIEW_DEADLINE, FIELD_THESIS_START_DATE);
+        }
+        if (firstReviewReceived != null && firstReviewReceived.isBefore(newStartDate)) {
+            return before(FIELD_THESIS_FIRST_REVIEW_RECEIVED, FIELD_THESIS_START_DATE);
+        }
+        if (defenseDate != null && defenseDate.isBefore(newStartDate)) {
+            return before(FIELD_THESIS_DEFENSE_DATE, FIELD_THESIS_START_DATE);
+        }
+        if (degreeCompletionDate != null && degreeCompletionDate.isBefore(newStartDate)) {
+            return before(FIELD_THESIS_DEGREE_COMPLETION_DATE, FIELD_THESIS_START_DATE);
+        }
+        if (certificateIssueDate != null && certificateIssueDate.isBefore(newStartDate)) {
+            return before(FIELD_THESIS_CERTIFICATE_ISSUE_DATE, FIELD_THESIS_START_DATE);
         }
         return null;
     }
@@ -576,6 +637,16 @@ public class ThesisValidation {
         }
         return null;
     }
+
+    /** Validate a changed original deadline against its start date and extensions. */
+    public static String validateEndDateWithExistingDates(LocalDate existingStartDate, LocalDate newEndDate,
+                                                           LocalDate extension1, LocalDate extension2) {
+        String error = validateEndDateWithExistingStartDate(existingStartDate, newEndDate);
+        if (error != null) {
+            return error;
+        }
+        return validateExtensionDateRange(newEndDate, extension1, extension2);
+    }
     
     /**
      * Validate submitted date when start date is already set (for inline editing).
@@ -592,10 +663,81 @@ public class ThesisValidation {
     }
 
     /**
+     * Validate a changed submission date against existing downstream milestones.
+     * Submission may be cleared only while no completion/certificate data depends on it.
+     */
+    public static String validateSubmittedDateWithExistingMilestones(
+            LocalDate existingStartDate,
+            LocalDate newSubmittedDate,
+            LocalDate firstReviewDeadline,
+            LocalDate firstReviewReceived,
+            LocalDate defenseDate,
+            LocalDate degreeCompletionDate,
+            boolean certificateIssued,
+            LocalDate certificateIssueDate) {
+        if (newSubmittedDate == null) {
+            if (degreeCompletionDate != null) {
+                return tr("validation.error.completion.requires_submission");
+            }
+            if (certificateIssued || certificateIssueDate != null) {
+                return tr("validation.error.certificate.requires_submission");
+            }
+            return null;
+        }
+
+        String error = validateSubmittedDateWithExistingStartDate(existingStartDate, newSubmittedDate);
+        if (error != null) {
+            return error;
+        }
+        if (firstReviewDeadline != null && firstReviewDeadline.isBefore(newSubmittedDate)) {
+            return before(FIELD_THESIS_FIRST_REVIEW_DEADLINE, FIELD_THESIS_SUBMITTED_DATE);
+        }
+        if (firstReviewReceived != null && firstReviewReceived.isBefore(newSubmittedDate)) {
+            return before(FIELD_THESIS_FIRST_REVIEW_RECEIVED, FIELD_THESIS_SUBMITTED_DATE);
+        }
+        if (defenseDate != null && defenseDate.isBefore(newSubmittedDate)) {
+            return before(FIELD_THESIS_DEFENSE_DATE, FIELD_THESIS_SUBMITTED_DATE);
+        }
+        if (degreeCompletionDate != null && degreeCompletionDate.isBefore(newSubmittedDate)) {
+            return before(FIELD_THESIS_DEGREE_COMPLETION_DATE, FIELD_THESIS_SUBMITTED_DATE);
+        }
+        if (certificateIssueDate != null && certificateIssueDate.isBefore(newSubmittedDate)) {
+            return before(FIELD_THESIS_CERTIFICATE_ISSUE_DATE, FIELD_THESIS_SUBMITTED_DATE);
+        }
+        return null;
+    }
+
+    /** Prevent clearing degree completion while certificate data depends on it. */
+    public static String validateDegreeCompletionWithExistingCertificate(
+            LocalDate newDegreeCompletionDate, boolean certificateIssued, LocalDate certificateIssueDate) {
+        if (newDegreeCompletionDate == null && (certificateIssued || certificateIssueDate != null)) {
+            return tr("validation.error.certificate.requires_completion");
+        }
+        return null;
+    }
+
+    /** Keep the certificate checkbox and its issue date synchronized during inline edits. */
+    public static String validateCertificateIssueDateWithIssuedStatus(
+            LocalDate newCertificateIssueDate, boolean certificateIssued) {
+        if (certificateIssued && newCertificateIssueDate == null) {
+            return required(FIELD_THESIS_CERTIFICATE_ISSUE_DATE);
+        }
+        if (!certificateIssued && newCertificateIssueDate != null) {
+            return tr("validation.error.certificate.date_requires_issued", field(FIELD_THESIS_CERTIFICATE_ISSUED));
+        }
+        return null;
+    }
+
+    /**
      * Validate extension 1 when extension 2 is already set (for inline editing).
      */
     public static String validateExtension1WithExistingExtension2(LocalDate newExtension1, LocalDate existingExtension2) {
         return validateExtensionDateRange(newExtension1, existingExtension2);
+    }
+
+    public static String validateExtension1WithExistingDates(LocalDate endDate, LocalDate newExtension1,
+                                                              LocalDate existingExtension2) {
+        return validateExtensionDateRange(endDate, newExtension1, existingExtension2);
     }
 
     /**
@@ -603,6 +745,11 @@ public class ThesisValidation {
      */
     public static String validateExtension2WithExistingExtension1(LocalDate existingExtension1, LocalDate newExtension2) {
         return validateExtensionDateRange(existingExtension1, newExtension2);
+    }
+
+    public static String validateExtension2WithExistingDates(LocalDate endDate, LocalDate existingExtension1,
+                                                              LocalDate newExtension2) {
+        return validateExtensionDateRange(endDate, existingExtension1, newExtension2);
     }
     
     // ========== Comprehensive Date Chronology Validations ==========
@@ -682,6 +829,10 @@ public class ThesisValidation {
             return null; // Optional field
         }
         
+        if (submittedDate == null) {
+            return required(FIELD_THESIS_SUBMITTED_DATE);
+        }
+
         if (startDate != null && degreeCompletionDate.isBefore(startDate)) {
             return before(FIELD_THESIS_DEGREE_COMPLETION_DATE, FIELD_THESIS_START_DATE);
         }
@@ -707,6 +858,14 @@ public class ThesisValidation {
             return null; // Optional field
         }
         
+        if (submittedDate == null) {
+            return required(FIELD_THESIS_SUBMITTED_DATE);
+        }
+
+        if (degreeCompletionDate == null) {
+            return required(FIELD_THESIS_DEGREE_COMPLETION_DATE);
+        }
+
         if (startDate != null && certificateIssueDate.isBefore(startDate)) {
             return before(FIELD_THESIS_CERTIFICATE_ISSUE_DATE, FIELD_THESIS_START_DATE);
         }
@@ -764,9 +923,36 @@ public class ThesisValidation {
         String certificateError = validateCertificateIssueDateChronology(startDate, submittedDate, degreeCompletionDate, certificateIssueDate);
         if (certificateError != null) errors.add(certificateError);
 
-        String extensionError = validateExtensionDateRange(extension1, extension2);
+        String extensionError = validateExtensionDateRange(endDate, extension1, extension2);
         if (extensionError != null) errors.add(extensionError);
         
+        return errors;
+    }
+
+    /**
+     * Validate milestone dependencies that cannot be expressed as date ordering alone.
+     */
+    public static java.util.List<String> validateCompletionState(
+            LocalDate submittedDate,
+            LocalDate degreeCompletionDate,
+            boolean certificateIssued,
+            LocalDate certificateIssueDate) {
+        java.util.List<String> errors = new java.util.ArrayList<>();
+
+        if (certificateIssued) {
+            if (certificateIssueDate == null) {
+                if (submittedDate == null) {
+                    errors.add(tr("validation.error.certificate.requires_submission"));
+                }
+                if (degreeCompletionDate == null) {
+                    errors.add(tr("validation.error.certificate.requires_completion"));
+                }
+                errors.add(required(FIELD_THESIS_CERTIFICATE_ISSUE_DATE));
+            }
+        } else if (certificateIssueDate != null) {
+            errors.add(tr("validation.error.certificate.date_requires_issued", field(FIELD_THESIS_CERTIFICATE_ISSUED)));
+        }
+
         return errors;
     }
     

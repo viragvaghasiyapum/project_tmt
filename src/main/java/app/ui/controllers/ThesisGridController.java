@@ -449,7 +449,11 @@ public class ThesisGridController {
         }, (thesis, newValue) -> {
             String error = ThesisValidation.validateStartDate(newValue, true);
             if (error != null) return error;
-            return ThesisValidation.validateStartDateWithExistingEndDate(newValue, thesis.getEndDate());
+            return ThesisValidation.validateStartDateWithExistingMilestones(
+                newValue, thesis.getEndDate(), thesis.getSubmittedDate(),
+                thesis.getFirstReviewDeadline(), thesis.getFirstReviewReceivedDate(),
+                thesis.getDefenseDate(), thesis.getDegreeCompletionDate(),
+                thesis.getCertificateIssueDate());
         });
         
         colEndDate.setCellValueFactory(new PropertyValueFactory<>("endDate"));
@@ -464,7 +468,8 @@ public class ThesisGridController {
         }, (thesis, newValue) -> {
             String error = ThesisValidation.validateEndDate(newValue, false);
             if (error != null) return error;
-            return ThesisValidation.validateEndDateWithExistingStartDate(thesis.getStartDate(), newValue);
+            return ThesisValidation.validateEndDateWithExistingDates(
+                thesis.getStartDate(), newValue, thesis.getExtension1(), thesis.getExtension2());
         });
         
         colSubmittedDate.setCellValueFactory(new PropertyValueFactory<>("submittedDate"));
@@ -479,7 +484,11 @@ public class ThesisGridController {
         }, (thesis, newValue) -> {
             String error = ThesisValidation.validateSubmittedDate(newValue, false);
             if (error != null) return error;
-            return ThesisValidation.validateSubmittedDateWithExistingStartDate(thesis.getStartDate(), newValue);
+            return ThesisValidation.validateSubmittedDateWithExistingMilestones(
+                thesis.getStartDate(), newValue, thesis.getFirstReviewDeadline(),
+                thesis.getFirstReviewReceivedDate(), thesis.getDefenseDate(),
+                thesis.getDegreeCompletionDate(), Boolean.TRUE.equals(thesis.getCertificateIssued()),
+                thesis.getCertificateIssueDate());
         });
         
         // Email sent status columns (editable checkboxes with confirmation)
@@ -758,7 +767,8 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        }, (thesis, newValue) -> ThesisValidation.validateExtension1WithExistingExtension2(newValue, thesis.getExtension2()));
+        }, (thesis, newValue) -> ThesisValidation.validateExtension1WithExistingDates(
+            thesis.getEndDate(), newValue, thesis.getExtension2()));
         
         // Extension 2 (editable date)
         colExtension2.setCellValueFactory(new PropertyValueFactory<>("extension2"));
@@ -770,7 +780,8 @@ public class ThesisGridController {
                 () -> thesisService.save(thesis)
             );
             executeCommandWithHistoryUpdate(command);
-        }, (thesis, newValue) -> ThesisValidation.validateExtension2WithExistingExtension1(thesis.getExtension1(), newValue));
+        }, (thesis, newValue) -> ThesisValidation.validateExtension2WithExistingDates(
+            thesis.getEndDate(), thesis.getExtension1(), newValue));
         
         // First Review Deadline (editable date)
         colFirstReviewDeadline.setCellValueFactory(new PropertyValueFactory<>("firstReviewDeadline"));
@@ -829,9 +840,13 @@ public class ThesisGridController {
             );
             executeCommandWithHistoryUpdate(command);
         }, (thesis, newValue) -> {
-            return ThesisValidation.validateDegreeCompletionDateChronology(
+            String error = ThesisValidation.validateDegreeCompletionDateChronology(
                 thesis.getStartDate(), thesis.getSubmittedDate(), 
                 thesis.getDefenseDate(), newValue);
+            if (error != null) return error;
+            return ThesisValidation.validateDegreeCompletionWithExistingCertificate(
+                newValue, Boolean.TRUE.equals(thesis.getCertificateIssued()),
+                thesis.getCertificateIssueDate());
         });
         
         // Certificate Issued (editable checkbox with confirmation)
@@ -845,6 +860,23 @@ public class ThesisGridController {
                     if (thesis != null) {
                         boolean newValue = checkBox.isSelected();
                         boolean oldValue = thesis.getCertificateIssued() != null ? thesis.getCertificateIssued() : false;
+                        LocalDate oldIssueDate = thesis.getCertificateIssueDate();
+
+                        String certificateError = newValue
+                            ? ThesisValidation.validateCertificateIssueDateChronology(
+                                thesis.getStartDate(), thesis.getSubmittedDate(),
+                                thesis.getDegreeCompletionDate(), LocalDate.now())
+                            : null;
+                        if (certificateError != null) {
+                            checkBox.setSelected(oldValue);
+                            Alert warning = new Alert(Alert.AlertType.WARNING);
+                            warning.setTitle(i18n.getString("thesisgrid.certificate.prerequisites.title"));
+                            warning.setHeaderText(i18n.getString("thesisgrid.certificate.prerequisites.header"));
+                            warning.setContentText(certificateError);
+                            FontSizeManager.getInstance().applyToAlert(warning);
+                            warning.showAndWait();
+                            return;
+                        }
                         
                         // Show confirmation dialog
                         Alert confirmAlert = new Alert(Alert.AlertType.CONFIRMATION);
@@ -860,8 +892,11 @@ public class ThesisGridController {
                                 () -> {
                                     // Auto-fill today's date when marked issued, clear it when not.
                                     // Runs on both execute and undo, so the date always follows the checkbox.
-                                    thesis.setCertificateIssueDate(
-                                        Boolean.TRUE.equals(thesis.getCertificateIssued()) ? LocalDate.now() : null);
+                                    if (Boolean.TRUE.equals(thesis.getCertificateIssued())) {
+                                        thesis.setCertificateIssueDate(oldValue ? oldIssueDate : LocalDate.now());
+                                    } else {
+                                        thesis.setCertificateIssueDate(null);
+                                    }
                                     thesisService.save(thesis);
                                 }
                             );
@@ -898,9 +933,12 @@ public class ThesisGridController {
             );
             executeCommandWithHistoryUpdate(command);
         }, (thesis, newValue) -> {
-            return ThesisValidation.validateCertificateIssueDateChronology(
+            String error = ThesisValidation.validateCertificateIssueDateChronology(
                 thesis.getStartDate(), thesis.getSubmittedDate(), 
                 thesis.getDegreeCompletionDate(), newValue);
+            if (error != null) return error;
+            return ThesisValidation.validateCertificateIssueDateWithIssuedStatus(
+                newValue, Boolean.TRUE.equals(thesis.getCertificateIssued()));
         });
         
         // Form Version (editable)
@@ -1734,24 +1772,23 @@ public class ThesisGridController {
         searchField.clear();
         currentPage = 0;
         
-        // Apply the appropriate email filter (filter for NOT sent = pending)
+        // Apply the same eligibility-aware pending filter used by the Dashboard counter.
         switch (emailType.toLowerCase()) {
             case "registration":
-                currentFilters.setRegistrationEmailSent(false);
-                filterValues.put("registrationEmailSent", false);
+                currentFilters.setPendingEmailType("registration");
+                filterValues.put("pendingEmailType", "registration");
                 break;
             case "submission":
-                currentFilters.setSubmissionEmailSent(false);
-                filterValues.put("submissionEmailSent", false);
+                currentFilters.setPendingEmailType("submission");
+                filterValues.put("pendingEmailType", "submission");
                 break;
             case "deadline":
-                currentFilters.setDeadlineEmailSent(false);
-                filterValues.put("deadlineEmailSent", false);
+                currentFilters.setPendingEmailType("deadline");
+                filterValues.put("pendingEmailType", "deadline");
                 break;
             case "any_pending":
-                // Show theses with ANY pending email (registration OR submission OR deadline not sent)
-                currentFilters.setAnyPendingEmail(true);
-                filterValues.put("anyPendingEmail", true);
+                currentFilters.setPendingEmailType("any");
+                filterValues.put("pendingEmailType", "any");
                 break;
             default:
                 LogManager.logSystemWarning("Unknown email type: " + emailType);
@@ -2007,8 +2044,15 @@ public class ThesisGridController {
             addFilterTag(i18n.getString("thesisgrid.filter.tag.deadline") + (currentFilters.getDeadlineEmailSent() ? i18n.getString("thesisgrid.status.sent") : i18n.getString("thesisgrid.status.notsent")), "#3498db", "deadlineEmailSent");
         }
         
-        // Any Pending Email filter (from Dashboard "View Any Pending")
-        if (currentFilters.getAnyPendingEmail() != null && currentFilters.getAnyPendingEmail()) {
+        if (currentFilters.getPendingEmailType() != null) {
+            String key = switch (currentFilters.getPendingEmailType().toLowerCase()) {
+                case "registration" -> "thesisgrid.filter.tag.pending.registration";
+                case "submission" -> "thesisgrid.filter.tag.pending.submission";
+                case "deadline" -> "thesisgrid.filter.tag.pending.deadline";
+                default -> "thesisgrid.filter.tag.anypending";
+            };
+            addFilterTag(i18n.getString(key), "#e74c3c", "pendingEmailType");
+        } else if (Boolean.TRUE.equals(currentFilters.getAnyPendingEmail())) {
             addFilterTag(i18n.getString("thesisgrid.filter.tag.anypending"), "#e74c3c", "anyPendingEmail");
         }
     }
@@ -2065,6 +2109,7 @@ public class ThesisGridController {
             // Dashboard status filters
             case "thesisStatus": currentFilters.setThesisStatus(null); filterValues.remove("thesisStatus"); break;
             case "deadlineStatus": currentFilters.setDeadlineStatus(null); filterValues.remove("deadlineStatus"); break;
+            case "pendingEmailType": currentFilters.setPendingEmailType(null); filterValues.remove("pendingEmailType"); break;
             // Email status filters
             case "registrationEmailSent": currentFilters.setRegistrationEmailSent(null); filterValues.remove("registrationEmailSent"); break;
             case "submissionEmailSent": currentFilters.setSubmissionEmailSent(null); filterValues.remove("submissionEmailSent"); break;
@@ -3267,7 +3312,7 @@ public class ThesisGridController {
                 .notifyImportExport(i18n.getString("thesisgrid.export.warning.title"), "warning", i18n.getString("thesisgrid.export.warning.message"));
             return;
         }
-        
+
         // Show file chooser
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle(i18n.getString("thesisgrid.export.chooser.title"));
@@ -3346,6 +3391,23 @@ public class ThesisGridController {
             alert.showAndWait();
             return;
         }
+
+        if (issued) {
+            long invalidCount = selectedItems.stream()
+                .filter(thesis -> ThesisValidation.validateCertificateIssueDateChronology(
+                    thesis.getStartDate(), thesis.getSubmittedDate(),
+                    thesis.getDegreeCompletionDate(), LocalDate.now()) != null)
+                .count();
+            if (invalidCount > 0) {
+                Alert warning = new Alert(Alert.AlertType.WARNING);
+                warning.setTitle(i18n.getString("thesisgrid.certificate.prerequisites.title"));
+                warning.setHeaderText(i18n.getString("thesisgrid.certificate.prerequisites.header"));
+                warning.setContentText(i18n.getString("thesisgrid.certificate.prerequisites.bulk", invalidCount));
+                FontSizeManager.getInstance().applyToAlert(warning);
+                warning.showAndWait();
+                return;
+            }
+        }
         
         // Confirmation dialog
         String action = issued ? "issued" : "not issued";
@@ -3362,11 +3424,14 @@ public class ThesisGridController {
                 int successCount = 0;
                 for (Thesis thesis : selectedItems) {
                     Boolean previousIssued = thesis.getCertificateIssued();
+                    LocalDate previousIssueDate = thesis.getCertificateIssueDate();
                     thesis.setCertificateIssued(issued);
+                    thesis.setCertificateIssueDate(issued ? LocalDate.now() : null);
                     if (thesisService.saveWithResult(thesis)) {
                         successCount++;
                     } else {
                         thesis.setCertificateIssued(previousIssued);
+                        thesis.setCertificateIssueDate(previousIssueDate);
                     }
                 }
                 

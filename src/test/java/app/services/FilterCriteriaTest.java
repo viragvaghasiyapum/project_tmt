@@ -28,4 +28,12 @@ class FilterCriteriaTest {
 
         assertThat(criteria.hasFilters()).isTrue();
     }
+
+    @Test
+    void hasFilters_trueWhenDashboardPendingEmailTypeSet() {
+        FilterCriteria criteria = new FilterCriteria();
+        criteria.setPendingEmailType("submission");
+
+        assertThat(criteria.hasFilters()).isTrue();
+    }
 }

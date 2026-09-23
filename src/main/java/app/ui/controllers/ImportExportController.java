@@ -1,6 +1,7 @@
 package app.ui.controllers;
 
 import app.services.CsvImportExportService;
+import app.services.ConfigService;
 import app.ui.FontSizeManager;
 import app.ui.StageIconHelper;
 import app.utils.I18nManager;
@@ -259,6 +260,8 @@ public class ImportExportController {
                         if (thesisController != null) {
                             thesisController.refreshData();
                         }
+                        Alert summary = createImportSummary(file, result);
+                        if (summary != null) summary.showAndWait();
                     });
                 } catch (Exception e) {
                     boolean cancelled = e instanceof CsvImportExportService.ImportCancelledException
@@ -293,6 +296,32 @@ public class ImportExportController {
     private void handleClearLog() {
         logArea.setText("");
         statusLabel.setText(i18n.getString("importexport.status.logcleared"));
+    }
+
+    /** Uses the same saved preference as the QR review dialog. */
+    Alert createImportSummary(File file, CsvImportExportService.ImportResult result) {
+        if (!new ConfigService().getBooleanSetting("review_qr_before_import", true)) return null;
+        int processed = result.getTotalImported() + result.getTotalUpdated()
+            + result.getTotalSkipped() + result.getTotalErrors();
+        String message = i18n.getString("importexport.summary.counts", file.getName(), processed,
+            result.getTotalImported(), result.getTotalSkipped(), result.getTotalReported(), result.getTotalErrors());
+        if (result.getReportFilePath() != null) {
+            message += "\n\n" + i18n.getString("importexport.summary.report", result.getReportFilePath());
+        }
+        if (result.hasErrors()) message += "\n\n" + i18n.getString("importexport.summary.errors.help");
+
+        Alert alert = new Alert(result.hasErrors() ? Alert.AlertType.WARNING : Alert.AlertType.INFORMATION,
+            message, ButtonType.OK);
+        alert.setTitle(i18n.getString("importexport.summary.title"));
+        alert.setHeaderText(i18n.getString(result.hasErrors()
+            ? "importexport.status.completed.errors" : "importexport.status.import.completed"));
+        if (logArea.getScene() != null && logArea.getScene().getWindow() != null) {
+            alert.initOwner(logArea.getScene().getWindow());
+        }
+        alert.getDialogPane().setPrefWidth(560);
+        alert.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        FontSizeManager.getInstance().applyToAlert(alert);
+        return alert;
     }
     
     /**

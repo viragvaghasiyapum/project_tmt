@@ -1866,6 +1866,14 @@
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 4, 0, 0, 2);
 }
 
+.save-settings-btn:disabled {
+    -fx-background-color: #d5d9dd;
+    -fx-text-fill: #65717c;
+    -fx-opacity: 1;
+    -fx-effect: null;
+    -fx-cursor: default;
+}
+
 /* Settings Tab Pane */
 .settings-tab-pane {
     -fx-background-color: #ffffff;

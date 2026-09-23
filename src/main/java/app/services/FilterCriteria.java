@@ -64,7 +64,11 @@ public class FilterCriteria {
     private String thesisStatus;
     // deadlineStatus: "upcoming", "overdue"
     private String deadlineStatus;
+    // pendingEmailType: "registration", "submission", "deadline", "any"
+    // Applies the same eligibility rules used by the Dashboard counters.
+    private String pendingEmailType;
     // anyPendingEmail: true = show theses with ANY pending email
+    // Kept for compatibility with existing callers; prefer pendingEmailType="any".
     private Boolean anyPendingEmail;
     
     // Getters and setters
@@ -205,6 +209,9 @@ public class FilterCriteria {
     
     public String getDeadlineStatus() { return deadlineStatus; }
     public void setDeadlineStatus(String deadlineStatus) { this.deadlineStatus = deadlineStatus; }
+
+    public String getPendingEmailType() { return pendingEmailType; }
+    public void setPendingEmailType(String pendingEmailType) { this.pendingEmailType = pendingEmailType; }
     
     public Boolean getAnyPendingEmail() { return anyPendingEmail; }
     public void setAnyPendingEmail(Boolean anyPendingEmail) { this.anyPendingEmail = anyPendingEmail; }
@@ -232,6 +239,6 @@ public class FilterCriteria {
                degreeCompletionDateFrom != null || degreeCompletionDateTo != null ||
                certificateIssueDateFrom != null || certificateIssueDateTo != null ||
                formVersion != null || isExternalThesis != null ||
-               thesisStatus != null || deadlineStatus != null || anyPendingEmail != null;
+               thesisStatus != null || deadlineStatus != null || pendingEmailType != null || anyPendingEmail != null;
     }
 }
