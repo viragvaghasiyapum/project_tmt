@@ -11,6 +11,7 @@ import org.hibernate.exception.ConstraintViolationException;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.charset.CodingErrorAction;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -193,7 +194,9 @@ public class CsvImportExportService {
         // Phase 1: Parse all rows
         List<RowContext> allRows = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)))) {
             // Skip BOM if present
             reader.mark(1);
             if (reader.read() != 0xFEFF) {

@@ -5,6 +5,10 @@ import com.fazecast.jSerialComm.*;
 import javafx.application.Platform;
 import javafx.beans.property.*;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,11 +50,13 @@ public class QRScannerService {
     private final BooleanProperty scanningProperty = new SimpleBooleanProperty(false);
     private final BooleanProperty deviceDetectedProperty = new SimpleBooleanProperty(false);
     
-    private Consumer<String> onDataReceived;
-    private StringBuilder dataBuffer = new StringBuilder();
+    private volatile Consumer<String> onDataReceived;
+    // Buffer bytes: a UTF-8 character may span serial events.
+    private final ByteArrayOutputStream dataBuffer = new ByteArrayOutputStream();
     private ScheduledExecutorService portMonitor;
     private volatile String autoConnectSuppressedPort;
     private volatile String lastAutoConnectAttempt;
+    private volatile Runnable onDecodingError;
     
     private QRScannerService() {}
     
@@ -301,7 +307,7 @@ public class QRScannerService {
             }
             comPort = null;
         }
-        dataBuffer.setLength(0);
+        dataBuffer.reset();
         updateStatus("Disconnected");
         setConnected(false);
         setScanning(false);
@@ -319,7 +325,7 @@ public class QRScannerService {
             }
         }
         comPort = null;
-        dataBuffer.setLength(0);
+        dataBuffer.reset();
         updateStatus("Disconnected");
         setConnected(false);
         setScanning(false);
@@ -338,51 +344,46 @@ public class QRScannerService {
 
         List<String> completedPayloads = new ArrayList<>();
         Consumer<String> callback;
+        Runnable decodingErrorCallback;
         boolean foundTerminator = false;
+        boolean decodingFailed = false;
         synchronized (this) {
-            dataBuffer.append(decodeData(data));
-
-            int terminatorIndex;
-            while ((terminatorIndex = findLineTerminator(dataBuffer)) >= 0) {
-                foundTerminator = true;
-                String payload = dataBuffer.substring(0, terminatorIndex).trim();
-
-                int nextContentIndex = terminatorIndex;
-                while (nextContentIndex < dataBuffer.length()) {
-                    char character = dataBuffer.charAt(nextContentIndex);
-                    if (character != '\r' && character != '\n') {
-                        break;
+            for (byte value : data) {
+                if (value == '\r' || value == '\n') {
+                    foundTerminator = true;
+                    if (dataBuffer.size() > 0) {
+                        try {
+                            String payload = decodeData(dataBuffer.toByteArray()).trim();
+                            if (!payload.isEmpty()) {
+                                completedPayloads.add(payload);
+                            }
+                        } catch (IllegalArgumentException exception) {
+                            decodingFailed = true;
+                            LogManager.logSystemWarning("Scanner sent malformed UTF-8; scan discarded");
+                        }
+                        dataBuffer.reset();
                     }
-                    nextContentIndex++;
-                }
-                dataBuffer.delete(0, nextContentIndex);
-
-                if (!payload.isEmpty()) {
-                    completedPayloads.add(payload);
+                } else {
+                    dataBuffer.write(value);
                 }
             }
             callback = onDataReceived;
+            decodingErrorCallback = onDecodingError;
         }
 
         if (foundTerminator) {
+            boolean reportDecodingFailure = decodingFailed;
             runOnFxThread(() -> {
                 if (callback != null) {
                     completedPayloads.forEach(callback);
+                }
+                if (reportDecodingFailure && decodingErrorCallback != null) {
+                    decodingErrorCallback.run();
                 }
                 setScanning(false);
                 updateStatus("Ready");
             });
         }
-    }
-
-    private int findLineTerminator(CharSequence value) {
-        for (int index = 0; index < value.length(); index++) {
-            char character = value.charAt(index);
-            if (character == '\r' || character == '\n') {
-                return index;
-            }
-        }
-        return -1;
     }
     
     /**
@@ -390,6 +391,10 @@ public class QRScannerService {
      */
     public void setOnDataReceived(Consumer<String> callback) {
         this.onDataReceived = callback;
+    }
+
+    public void setOnDecodingError(Runnable callback) {
+        this.onDecodingError = callback;
     }
     
     /**
@@ -477,33 +482,16 @@ public class QRScannerService {
         return "None";
     }
     
-    /**
-     * Decode data with multiple encoding attempts
-     * Tries ISO-8859-1, Windows-1252, and UTF-8 to handle special characters
-     */
+    /** Decode a complete scanner line as UTF-8, rejecting malformed bytes. */
     String decodeData(byte[] data) {
-        // Try ISO-8859-1 first (common for European characters)
         try {
-            String decoded = new String(data, "ISO-8859-1");
-            // Check if it contains valid characters
-            if (!decoded.contains("�")) {
-                return decoded;
-            }
-        } catch (Exception e) {
-            // Fall through to next encoding
+            return StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(data))
+                .toString();
+        } catch (CharacterCodingException exception) {
+            throw new IllegalArgumentException("Scanner data is not valid UTF-8", exception);
         }
-        
-        // Try Windows-1252 (common for Western European)
-        try {
-            String decoded = new String(data, "Windows-1252");
-            if (!decoded.contains("�")) {
-                return decoded;
-            }
-        } catch (Exception e) {
-            // Fall through to UTF-8
-        }
-        
-        // Default to UTF-8
-        return new String(data, StandardCharsets.UTF_8);
     }
 }

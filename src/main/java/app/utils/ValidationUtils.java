@@ -1,6 +1,7 @@
 package app.utils;
 
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -24,10 +25,10 @@ public class ValidationUtils {
         "^[\\p{L}\\p{N}_-]{3,50}$", Pattern.UNICODE_CHARACTER_CLASS
     );
     
-    // Name pattern (letters, spaces, hyphens, apostrophes)
-    // Supports all Unicode letters including German (ä,ö,ü,ß), French (é,è,à), Spanish (ñ), etc.
+    // Include combining marks, common Unicode apostrophes/hyphens, and script joiners.
     private static final Pattern NAME_PATTERN = Pattern.compile(
-        "^[\\p{L}\\s'-]{1,100}$", Pattern.UNICODE_CHARACTER_CLASS
+        "^[\\p{L}\\p{M}\\p{Zs}\\p{Pd}.'\\u2019\\u02BC\\u00B7\\u30FB\\u200C\\u200D]{1,100}$",
+        Pattern.UNICODE_CHARACTER_CLASS
     );
     
     /**
@@ -46,8 +47,8 @@ public class ValidationUtils {
         // This preserves all Unicode letters and European special characters
         sanitized = sanitized.replaceAll("[\\p{Cntrl}&&[^\n\t\r]]", "");
         
-        // Remove zero-width characters and other invisible characters
-        sanitized = sanitized.replaceAll("[\u200B-\u200D\uFEFF]", "");
+        // Remove zero-width space and BOM; keep ZWNJ/ZWJ used by several scripts.
+        sanitized = sanitized.replaceAll("[\u200B\uFEFF]", "");
         
         return sanitized;
     }
@@ -60,7 +61,7 @@ public class ValidationUtils {
             return "";
         }
         // Trim, lowercase, and remove whitespace
-        return email.trim().toLowerCase().replaceAll("\\s+", "");
+        return email.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
     }
     
     /**
@@ -117,7 +118,8 @@ public class ValidationUtils {
             return false;
         }
         String trimmed = name.trim();
-        return NAME_PATTERN.matcher(trimmed).matches() && trimmed.length() >= 2;
+        return NAME_PATTERN.matcher(trimmed).matches()
+            && trimmed.codePoints().anyMatch(Character::isLetter);
     }
     
     /**

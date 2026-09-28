@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Tests QR scanner serial connectivity and payload decoding.
@@ -32,6 +33,8 @@ class QRScannerServiceTest {
     void resetScanner() {
         service = QRScannerService.getInstance();
         service.disconnect();
+        service.setOnDataReceived(null);
+        service.setOnDecodingError(null);
     }
 
     @Test
@@ -89,14 +92,44 @@ class QRScannerServiceTest {
 
     @Test
     void decodeData_readsUtf8Bytes() {
-        String expected = "STU-UTF8-9001";
+        String expected = "Müller, Çağla, Łukasz, Nguyễn, 李, 😀";
         assertThat(service.decodeData(expected.getBytes(StandardCharsets.UTF_8))).isEqualTo(expected);
     }
 
     @Test
-    void decodeData_readsIso8859Bytes() {
+    void decodeData_rejectsLegacySingleByteEncodingInsteadOfCorruptingText() {
         byte[] data = "Müller".getBytes(StandardCharsets.ISO_8859_1);
-        assertThat(service.decodeData(data)).contains("M");
+        assertThatThrownBy(() -> service.decodeData(data))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("UTF-8");
+    }
+
+    @Test
+    void processIncomingData_preservesUtf8CharacterSplitAcrossEvents() throws Exception {
+        AtomicReference<String> payload = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        service.setOnDataReceived(value -> {
+            payload.set(value);
+            latch.countDown();
+        });
+        byte[] encoded = "Müller, Çağla, 李\r\n".getBytes(StandardCharsets.UTF_8);
+        service.processIncomingDataForTesting(java.util.Arrays.copyOfRange(encoded, 0, 2));
+        service.processIncomingDataForTesting(java.util.Arrays.copyOfRange(encoded, 2, encoded.length));
+
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(payload.get()).isEqualTo("Müller, Çağla, 李");
+    }
+
+    @Test
+    void processIncomingData_discardsMalformedUtf8AndNotifiesUser() throws Exception {
+        AtomicInteger received = new AtomicInteger();
+        CountDownLatch error = new CountDownLatch(1);
+        service.setOnDataReceived(value -> received.incrementAndGet());
+        service.setOnDecodingError(error::countDown);
+        service.processIncomingDataForTesting(new byte[] {'M', (byte) 0xFC, '\n'});
+
+        assertThat(error.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(received.get()).isZero();
     }
 
     @Test

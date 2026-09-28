@@ -119,6 +119,23 @@ class QrPayloadParserTest {
         assertThat(QrPayloadParser.parse(null).valid()).isFalse();
     }
 
+    @Test
+    void preservesInternationalNamesAndTitles() {
+        String[] fields = professorPayload(
+            "Data Science", "Master", "", "", "FALSE", "", "", PROFESSOR_FORM_VERSION
+        ).split("\t", -1);
+        fields[4] = "'Şahin";
+        fields[5] = "'İpek";
+        fields[9] = "'Über die Analyse von öğrenci verileri";
+
+        QrPayloadParser.QrParseResult result = QrPayloadParser.parse(String.join("\t", fields));
+        assertThat(result.valid()).isTrue();
+        assertThat(result.fields())
+            .containsEntry("surname", "Şahin")
+            .containsEntry("name", "İpek")
+            .containsEntry("title", "Über die Analyse von öğrenci verileri");
+    }
+
     private static String professorPayload(
         String fieldOfStudy,
         String degree,

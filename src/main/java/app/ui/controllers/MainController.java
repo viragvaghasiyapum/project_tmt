@@ -609,6 +609,11 @@ public class MainController {
         
         // Set up callback for scanned data
         scanner.setOnDataReceived(this::showScannedDataDialog);
+        scanner.setOnDecodingError(() -> InAppAlerts.error(
+            scannerConnectBtn,
+            i18n.getString("notification.qrscanner.title"),
+            i18n.getString("main.scan.encoding.error")
+        ));
         scannerStatusLabel.setText(localizeScannerStatus(scanner.statusProperty().get()));
         updateScannerStatusStyle(scanner.statusProperty().get());
         scannerConnectBtn.setText(scanner.isConnected()
@@ -632,6 +637,7 @@ public class MainController {
             scannerDetectedListener = null;
         }
         scanner.setOnDataReceived(null);
+        scanner.setOnDecodingError(null);
     }
 
     private String localizeScannerStatus(String status) {

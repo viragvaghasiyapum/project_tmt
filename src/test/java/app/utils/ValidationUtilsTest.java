@@ -40,6 +40,17 @@ class ValidationUtilsTest {
     void acceptsUnicodeNames() {
         assertThat(ValidationUtils.isValidName("Müller")).isTrue();
         assertThat(ValidationUtils.isValidName("François")).isTrue();
+        assertThat(ValidationUtils.isValidName("Çağla")).isTrue();
+        assertThat(ValidationUtils.isValidName("İpek Şahin")).isTrue();
+        assertThat(ValidationUtils.isValidName("N\u0067\u0075\u0079\u0065\u0302\u0303n")).isTrue();
+        assertThat(ValidationUtils.isValidName("O’Connor")).isTrue();
+        assertThat(ValidationUtils.isValidName("A. R. Rahman")).isTrue();
+        assertThat(ValidationUtils.isValidName("Ana·María")).isTrue();
+        assertThat(ValidationUtils.isValidName("李")).isTrue();
+        assertThat(ValidationUtils.isValidName("नाम")).isTrue();
+        assertThat(ValidationUtils.isValidName("क्‍ष")).isTrue();
+        assertThat(ValidationUtils.isValidName("😀")).isFalse();
+        assertThat(ValidationUtils.sanitize("क्‍ष")).isEqualTo("क्‍ष");
     }
 
     @Test

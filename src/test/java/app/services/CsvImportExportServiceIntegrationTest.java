@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CsvImportExportServiceIntegrationTest extends DatabaseIntegrationTest {
 
@@ -45,6 +46,50 @@ class CsvImportExportServiceIntegrationTest extends DatabaseIntegrationTest {
         List<Thesis> loaded = thesisService.findByStudentId("STUCSV01");
         assertThat(loaded).isNotEmpty();
         assertThat(loaded.get(0).getUniEmail()).contains("csv01");
+    }
+
+    @Test
+    void utf8CsvAndDatabaseRoundTripPreservesInternationalText() throws Exception {
+        Thesis thesis = TestThesisFactory.validThesis("CSV-UNICODE");
+        thesis.setName("İpek");
+        thesis.setSurname("Şahin");
+        thesis.setBirthPlace("İzmir");
+        thesis.setTitle("Über die Analyse von öğrenci verileri");
+        thesis.setComment("Müller, Nguyễn, 李; 😀");
+        assertThat(thesisService.saveSanitizedWithResult(thesis)).isTrue();
+
+        File exportFile = File.createTempFile("tmt-unicode-", ".csv");
+        exportFile.deleteOnExit();
+        csvService.exportCombinedToCSV(exportFile);
+        String csv = Files.readString(exportFile.toPath(), StandardCharsets.UTF_8);
+        assertThat(csv).contains("İpek", "Şahin", "Nguyễn", "李", "😀");
+
+        clearAllTheses();
+        CsvImportExportService.ImportResult result = csvService.importCombinedFromCSV(exportFile, false);
+        assertThat(result.getTotalErrors()).isZero();
+        assertThat(result.getTotalImported()).isEqualTo(1);
+        Thesis loaded = thesisService.findByStudentId("STUCSV-UNICODE").get(0);
+        assertThat(loaded.getName()).isEqualTo("İpek");
+        assertThat(loaded.getSurname()).isEqualTo("Şahin");
+        assertThat(loaded.getBirthPlace()).isEqualTo("İzmir");
+        assertThat(loaded.getTitle()).isEqualTo("Über die Analyse von öğrenci verileri");
+        assertThat(loaded.getComment()).isEqualTo("Müller, Nguyễn, 李; 😀");
+    }
+
+    @Test
+    void importRejectsMalformedUtf8InsteadOfReplacingStudentName() throws Exception {
+        File importFile = File.createTempFile("tmt-invalid-utf8-", ".csv");
+        importFile.deleteOnExit();
+        String header = TestCsvSamples.headerLine() + "\n";
+        String csv = header + TestCsvSamples.validDataLine("BAD-UTF8") + "\n";
+        byte[] content = csv.getBytes(StandardCharsets.UTF_8);
+        int nameStart = (header + "STUBAD-UTF8,").getBytes(StandardCharsets.UTF_8).length;
+        content[nameStart] = (byte) 0xff;
+        Files.write(importFile.toPath(), content);
+
+        assertThatThrownBy(() -> csvService.importCombinedFromCSV(importFile, false))
+            .isInstanceOf(java.io.IOException.class);
+        assertThat(thesisService.findByStudentId("STUBAD-UTF8")).isEmpty();
     }
 
     @Test

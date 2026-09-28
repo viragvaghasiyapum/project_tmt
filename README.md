@@ -18,11 +18,11 @@ Data is stored under `%USERPROFILE%\.tmt\data` on Windows (or `~/.tmt/data` on L
 ## Tests and CI
 
 ```bash
-mvn test          # 222 unit/integration tests (in-memory H2)
+mvn test          # unit/integration tests (in-memory H2)
 mvn verify        # tests + JaCoCo coverage report (report only, not a gate)
 ```
 
-Every main-source class has a matching `*Test` under `src/test/java`. The build's
+Unit, JavaFX, and database integration tests live under `src/test/java`. The build's
 acceptance criterion is **all tests passing**; JaCoCo produces a coverage report
 (`target/site/jacoco/index.html`) for visibility but does **not** fail the build on
 a coverage percentage.

@@ -6,6 +6,7 @@ import app.support.TestThesisFactory;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -16,6 +17,42 @@ class QrImportServiceIntegrationTest extends DatabaseIntegrationTest {
 
     private final ConfigService configService = new ConfigService();
     private final QrImportService qrImportService = new QrImportService(configService);
+
+    @Test
+    void internationalProfessorQrPersistsNamesWithoutChangingCharacters() {
+        String[] columns = new String[32];
+        Arrays.fill(columns, "");
+        columns[0] = "'Prof. Dr. John Smith";
+        columns[2] = "'Prof. Dr. Alice Brown";
+        columns[3] = "'QR-UNICODE-01";
+        columns[4] = "'Şahin";
+        columns[5] = "'İpek";
+        columns[6] = "'Computer Science";
+        columns[7] = "'Master";
+        columns[8] = "'MPO 2020";
+        columns[9] = "'Über die Analyse von öğrenci verileri";
+        columns[10] = "'2026-09-11";
+        columns[21] = "'ipek@students.uni-marburg.de";
+        columns[24] = "'FALSE";
+        columns[26] = "'en";
+        columns[27] = "'1998-05-20";
+        columns[28] = "'İzmir";
+        columns[29] = "'zugelassen";
+        columns[31] = "'umr-fb12-finalthesis_1.0.2_2026-01-20";
+
+        QrPayloadParser.QrParseResult parsed = QrPayloadParser.parse(String.join("\t", columns));
+        assertThat(parsed.valid()).isTrue();
+        Thesis thesis = QrImportService.createThesisFromFields(parsed.fields());
+        LinkedHashMap<String, String> newDropdownValues = qrImportService.reconcileConfiguredValues(thesis);
+        assertThat(app.utils.ThesisValidation.validateThesisData(thesis, false)).isEmpty();
+        qrImportService.importAtomically(thesis, newDropdownValues);
+
+        Thesis loaded = new ThesisService().findByStudentId("QR-UNICODE-01").get(0);
+        assertThat(loaded.getName()).isEqualTo("İpek");
+        assertThat(loaded.getSurname()).isEqualTo("Şahin");
+        assertThat(loaded.getBirthPlace()).isEqualTo("İzmir");
+        assertThat(loaded.getTitle()).isEqualTo("Über die Analyse von öğrenci verileri");
+    }
 
     @Test
     void reconcileConfiguredValues_usesCanonicalSpellingAliasesAndLanguageCodes() {
