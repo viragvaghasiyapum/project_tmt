@@ -30,6 +30,7 @@ import app.config.SessionManager;
 import app.ui.dialogs.ScannedDataDialog;
 import app.ui.FontSizeManager;
 import app.ui.InAppAlerts;
+import app.ui.SystemTrayService;
 import app.ui.SvgIcon;
 import app.utils.I18nManager;
 import app.utils.ThesisValidation;
@@ -621,11 +622,12 @@ public class MainController {
         
         // Set up callback for scanned data
         scanner.setOnDataReceived(this::showScannedDataDialog);
-        scanner.setOnDecodingError(() -> InAppAlerts.error(
-            scannerConnectBtn,
-            i18n.getString("notification.qrscanner.title"),
-            i18n.getString("main.scan.encoding.error")
-        ));
+        scanner.setOnDecodingError(() -> {
+            SystemTrayService.getInstance().restore();
+            InAppAlerts.error(scannerConnectBtn,
+                i18n.getString("notification.qrscanner.title"),
+                i18n.getString("main.scan.encoding.error"));
+        });
         scannerStatusLabel.setText(localizeScannerStatus(scanner.statusProperty().get()));
         updateScannerStatusStyle(scanner.statusProperty().get());
         scannerConnectBtn.setText(scanner.isConnected()
@@ -784,6 +786,7 @@ public class MainController {
     }
 
     private void showScannedDataReview(String rawData, List<String> validationErrors) {
+        SystemTrayService.getInstance().restore();
         ScannedDataDialog dialog = new ScannedDataDialog(rawData, validationErrors);
         dialog.showAndWait().ifPresent(thesis -> {
             if (thesis != null) {
@@ -834,6 +837,7 @@ public class MainController {
     }
 
     private void showDuplicateQrError(Thesis thesis) {
+        SystemTrayService.getInstance().restore();
         InAppAlerts.warning(
             scannerConnectBtn,
             i18n.getString("main.scan.duplicate.title"),
@@ -848,6 +852,7 @@ public class MainController {
     }
 
     private void showQrPersistenceError(Exception exception) {
+        SystemTrayService.getInstance().restore();
         LogManager.logSystemError("Failed to save thesis from scanned data", exception);
         InAppAlerts.error(
             scannerConnectBtn,
@@ -858,6 +863,7 @@ public class MainController {
     }
 
     private boolean confirmUnknownQrValues(Map<String, String> unknownValues) {
+        SystemTrayService.getInstance().restore();
         StringBuilder details = new StringBuilder(i18n.getString("main.scan.unknown.message"));
         details.append("\n\n");
         unknownValues.forEach((category, value) -> details

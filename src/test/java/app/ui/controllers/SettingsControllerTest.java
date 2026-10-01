@@ -71,6 +71,36 @@ class SettingsControllerTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void trayPreferenceIsTrackedSavedAndRestoredOnDiscard() {
+        JavaFxTestSupport.runOnFxThread(() -> {
+            ConfigService config = new ConfigService();
+            String original = config.getValue("general", "minimize_to_tray_on_close", "false");
+            try {
+                FXMLLoader loader = loadSettings();
+                SettingsController controller = loader.getController();
+                CheckBox tray = (CheckBox) loader.getNamespace().get("minimize_to_tray_on_close");
+                Button save = (Button) loader.getNamespace().get("save");
+                boolean initial = tray.isSelected();
+
+                tray.setSelected(!initial);
+                assertThat(controller.hasUnsavedGeneralSettings()).isTrue();
+                assertThat(save.isDisabled()).isFalse();
+                assertThat(controller.resolveUnsavedChanges(ButtonBar.ButtonData.NO)).isTrue();
+                assertThat(tray.isSelected()).isEqualTo(initial);
+                assertThat(save.isDisabled()).isTrue();
+
+                tray.setSelected(!initial);
+                assertThat(controller.resolveUnsavedChanges(ButtonBar.ButtonData.YES)).isTrue();
+                assertThat(config.getBooleanSetting("minimize_to_tray_on_close", initial))
+                    .isEqualTo(!initial);
+                assertThat(controller.hasUnsavedGeneralSettings()).isFalse();
+            } finally {
+                config.setValue("general", "minimize_to_tray_on_close", original);
+            }
+        });
+    }
+
+    @Test
     void cancelPreservesDraftAndDiscardRestoresOnlyGeneralSettings() {
         JavaFxTestSupport.runOnFxThread(() -> {
             FXMLLoader loader = loadSettings();

@@ -8,6 +8,7 @@ import javafx.scene.Scene;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.application.Platform;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -20,6 +21,8 @@ import app.services.BackupSchedulerService;
 import app.services.StartupPreferences;
 import app.services.QRScannerService;
 import app.ui.StageIconHelper;
+import app.ui.SystemTrayService;
+import app.ui.InAppAlerts;
 import app.utils.I18nManager;
 import app.config.HibernateUtil;
 import app.config.LogManager;
@@ -69,25 +72,40 @@ public class Main extends Application {
         // Defer heavy startup work so login appears immediately.
         startBackgroundInitialization();
         
-        // Shutdown backup scheduler on close
+        // Closing may hide the window; Quit in the tray always exits.
         primaryStage.setOnCloseRequest(event -> {
-            app.ui.controllers.MainController controller = app.ui.controllers.MainController.getInstance();
-            if (app.config.SessionManager.getInstance().isLoggedIn() && controller != null
-                    && !controller.confirmSettingsNavigationAway()) {
+            if (!confirmSettingsNavigationAway()) {
                 event.consume();
                 return;
             }
-            QRScannerService.getInstance().stopMonitoring();
-            QRScannerService.getInstance().disconnect();
-            BackupSchedulerService.getInstance().shutdown();
-            HibernateUtil.shutdown();
-            javafx.application.Platform.exit();
-            System.exit(0);
+            if (new ConfigService().getBooleanSetting("minimize_to_tray_on_close", false)) {
+                event.consume();
+                if (!SystemTrayService.getInstance().hide(primaryStage, this::quitFromTray)) {
+                    InAppAlerts.warning(primaryStage.getScene().getRoot(),
+                        i18n.getString("tray.unavailable.title"),
+                        i18n.getString("tray.unavailable.message"));
+                }
+                return;
+            }
+            Platform.exit();
         });
+    }
+
+    private boolean confirmSettingsNavigationAway() {
+        app.ui.controllers.MainController controller = app.ui.controllers.MainController.getInstance();
+        return !app.config.SessionManager.getInstance().isLoggedIn() || controller == null
+            || controller.confirmSettingsNavigationAway();
+    }
+
+    private void quitFromTray() {
+        if (confirmSettingsNavigationAway()) {
+            Platform.exit();
+        }
     }
 
     @Override
     public void stop() throws Exception {
+        SystemTrayService.getInstance().dispose();
         // Called by JavaFX on normal exit — ensure full JVM shutdown so H2 releases its lock
         QRScannerService.getInstance().stopMonitoring();
         QRScannerService.getInstance().disconnect();

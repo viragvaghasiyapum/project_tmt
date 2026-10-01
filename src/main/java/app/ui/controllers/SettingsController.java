@@ -34,6 +34,7 @@ public class SettingsController {
     @FXML private CheckBox notify_backup;
     @FXML private CheckBox notify_export_import;
     @FXML private CheckBox review_qr_before_import;
+    @FXML private CheckBox minimize_to_tray_on_close;
     @FXML private Spinner<Integer> deadline_reminder_days;
     
     // Backup Settings
@@ -116,6 +117,9 @@ public class SettingsController {
         review_qr_before_import.setSelected(Boolean.parseBoolean(
             configService.getValue("general", "review_qr_before_import", "true")
         ));
+        minimize_to_tray_on_close.setSelected(Boolean.parseBoolean(
+            configService.getValue("general", "minimize_to_tray_on_close", "false")
+        ));
         deadline_reminder_days.getValueFactory().setValue(Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7")));
         
         // Backup Settings
@@ -173,7 +177,8 @@ public class SettingsController {
     private List<Object> generalValues() {
         return Arrays.asList(language.getValue(), ui_font_size.getValue(),
             notify_backup.isSelected(), notify_export_import.isSelected(),
-            review_qr_before_import.isSelected(), deadline_reminder_days.getEditor().getText());
+            review_qr_before_import.isSelected(), minimize_to_tray_on_close.isSelected(),
+            deadline_reminder_days.getEditor().getText());
     }
 
     private List<Object> otherValues() {
@@ -207,6 +212,7 @@ public class SettingsController {
         Observable[] inputs = {
             language.valueProperty(), ui_font_size.valueProperty(), notify_backup.selectedProperty(),
             notify_export_import.selectedProperty(), review_qr_before_import.selectedProperty(),
+            minimize_to_tray_on_close.selectedProperty(),
             deadline_reminder_days.getEditor().textProperty(), auto_backup.selectedProperty(),
             backup_frequency.valueProperty(), backup_time.textProperty(), backup_location.textProperty(),
             backup_retention.getEditor().textProperty(), thesis_reminder_template.textProperty(),
@@ -243,8 +249,9 @@ public class SettingsController {
             notify_backup.setSelected((Boolean) savedGeneralValues.get(2));
             notify_export_import.setSelected((Boolean) savedGeneralValues.get(3));
             review_qr_before_import.setSelected((Boolean) savedGeneralValues.get(4));
-            deadline_reminder_days.getValueFactory().setValue(Integer.parseInt((String) savedGeneralValues.get(5)));
-            deadline_reminder_days.getEditor().setText((String) savedGeneralValues.get(5));
+            minimize_to_tray_on_close.setSelected((Boolean) savedGeneralValues.get(5));
+            deadline_reminder_days.getValueFactory().setValue(Integer.parseInt((String) savedGeneralValues.get(6)));
+            deadline_reminder_days.getEditor().setText((String) savedGeneralValues.get(6));
             updateSaveButton();
             return true;
         }
@@ -336,6 +343,8 @@ public class SettingsController {
                 "review_qr_before_import",
                 String.valueOf(review_qr_before_import.isSelected())
             );
+            configService.saveSettingWithCategory("general", "minimize_to_tray_on_close",
+                String.valueOf(minimize_to_tray_on_close.isSelected()));
             configService.saveSettingWithCategory("general", "deadline_reminder_days", String.valueOf(deadline_reminder_days.getValue()));
             
             // Save Backup Settings (sanitized)

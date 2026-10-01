@@ -63,6 +63,11 @@
                                 <CheckBox fx:id="review_qr_before_import" text="%settings.general.qr.review" wrapText="true" maxWidth="320"/>
                                 <Label text="%settings.general.qr.review.help" styleClass="help-text" wrapText="true" minWidth="0" maxWidth="360" HBox.hgrow="ALWAYS"/>
                             </HBox>
+
+                            <HBox spacing="15" alignment="CENTER_LEFT" styleClass="setting-row">
+                                <CheckBox fx:id="minimize_to_tray_on_close" text="%settings.general.tray.close" wrapText="true" maxWidth="320"/>
+                                <Label text="%settings.general.tray.close.help" styleClass="help-text" wrapText="true" minWidth="0" maxWidth="360" HBox.hgrow="ALWAYS"/>
+                            </HBox>
                         </VBox>
                         
                         <!-- Notifications -->
