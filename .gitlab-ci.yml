@@ -23,6 +23,7 @@ stages:
   - test
   - build
   - package
+  - installer
 
 validate:
   stage: validate
@@ -82,6 +83,24 @@ package-fat-jar:
     expire_in: 30 days
     paths:
       - target/*-fat.jar
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+# jpackage builds installers for the host OS. The existing Docker runner is
+# Linux, so it can produce a .deb; Windows/macOS need runners on those systems.
+package-linux-deb:
+  stage: installer
+  needs: ["package-fat-jar"]
+  before_script:
+    - apt-get -o APT::Sandbox::User=root update -qq
+    - apt-get -o APT::Sandbox::User=root install -y -qq --no-install-recommends curl unzip fakeroot dpkg-dev
+  script:
+    - bash scripts/package-linux.sh
+  artifacts:
+    expire_in: 30 days
+    paths:
+      - dist/*.deb
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_COMMIT_TAG

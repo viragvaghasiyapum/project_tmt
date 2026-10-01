@@ -185,6 +185,44 @@ class ThesisServiceFilterIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void upcomingRegistrationStartsMatchGridFilterAndSortByStartDate() {
+        LocalDate today = LocalDate.now();
+
+        Thesis daySeven = TestThesisFactory.validThesis("START-DAY7");
+        daySeven.setStartDate(today.plusDays(7));
+        Thesis dayThree = TestThesisFactory.validThesis("START-DAY3");
+        dayThree.setStartDate(today.plusDays(3));
+        Thesis todayStart = TestThesisFactory.validThesis("START-TODAY");
+        todayStart.setStartDate(today);
+        Thesis tooLate = TestThesisFactory.validThesis("START-DAY8");
+        tooLate.setStartDate(today.plusDays(8));
+        Thesis alreadyStarted = TestThesisFactory.validThesis("START-PAST");
+        alreadyStarted.setStartDate(today.minusDays(1));
+        Thesis emailSent = TestThesisFactory.validThesis("START-SENT");
+        emailSent.setStartDate(today.plusDays(2));
+        emailSent.setRegistrationEmailSent(true);
+
+        for (Thesis thesis : List.of(daySeven, dayThree, todayStart, tooLate, alreadyStarted, emailSent)) {
+            ThesisValidation.sanitizeThesis(thesis);
+            assertThat(thesisService.saveSanitizedWithResult(thesis)).isTrue();
+        }
+
+        List<String> tileIds = thesisService.getUpcomingRegistrationStarts(today, today.plusDays(7))
+            .stream().map(Thesis::getStudentId).toList();
+        assertThat(tileIds).containsExactly("STUSTART-TODAY", "STUSTART-DAY3", "STUSTART-DAY7");
+
+        FilterCriteria gridFilter = new FilterCriteria();
+        gridFilter.setStartDateFrom(today);
+        gridFilter.setStartDateTo(today.plusDays(7));
+        gridFilter.setPendingEmailType("registration");
+        gridFilter.setThesisStatus("active");
+        List<String> gridIds = thesisService.getPage(0, 25, null, gridFilter, "startDate", true)
+            .stream().map(Thesis::getStudentId).toList();
+        assertThat(gridIds).containsExactlyElementsOf(tileIds);
+        assertThat(thesisService.count(null, gridFilter)).isEqualTo(tileIds.size());
+    }
+
+    @Test
     void dashboardPendingEmailDrilldownsMatchTheirCounters() {
         configService.setValue("general", "deadline_reminder_days", "7");
 

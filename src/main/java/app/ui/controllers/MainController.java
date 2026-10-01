@@ -494,6 +494,18 @@ public class MainController {
         });
     }
 
+    /** Open upcoming thesis starts with pending registration emails, sorted by start date. */
+    public void showThesisGridWithUpcomingStartFilter() {
+        if (!switchContent(VIEW_THESIS_GRID, "Upcoming thesis starts", false)) return;
+
+        Platform.runLater(() -> {
+            ThesisGridController gridController = ThesisGridController.getInstance();
+            if (gridController != null) {
+                gridController.applyUpcomingStartFilter();
+            }
+        });
+    }
+
     /** Reloads the main FXML with the current resource bundle and returns to Settings. */
     public void reloadForLanguageChange() {
         reloadForLanguageChange(VIEW_SETTINGS);

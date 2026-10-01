@@ -8,7 +8,7 @@
 
 <VBox xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" 
       fx:controller="app.ui.controllers.DashboardController" spacing="20.0" 
-      minWidth="600" minHeight="400">
+      minWidth="600" minHeight="400" maxHeight="Infinity">
    <padding>
       <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
    </padding>
@@ -38,16 +38,16 @@
          </padding>
          
          <!-- LEFT COLUMN (60% width) - Three Rows -->
-         <VBox spacing="20.0" HBox.hgrow="ALWAYS" minWidth="350" maxWidth="Infinity">
+         <VBox spacing="20.0" HBox.hgrow="ALWAYS" minWidth="350" maxWidth="Infinity" maxHeight="Infinity">
             <HBox.margin>
                <Insets />
             </HBox.margin>
          
          <!-- LEFT COLUMN - ROW 1: Three Lifecycle Status Columns -->
-         <HBox spacing="20.0" VBox.vgrow="NEVER" minHeight="180">
+         <HBox spacing="20.0" VBox.vgrow="ALWAYS" minHeight="180" prefHeight="180" maxHeight="Infinity">
             <!-- Active Tile: registered, not yet submitted -->
             <VBox fx:id="activeTile" styleClass="dashboard-tile, tile-in-progress, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS"
-                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  minWidth="100" maxWidth="Infinity" minHeight="180" maxHeight="Infinity"
                   onMouseClicked="#onActiveTileClick">
                <padding>
                   <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
@@ -62,7 +62,7 @@
 
             <!-- Under Review Tile: submitted, assessment/certificate pending -->
             <VBox fx:id="underReviewTile" styleClass="dashboard-tile, tile-in-review, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS"
-                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  minWidth="100" maxWidth="Infinity" minHeight="180" maxHeight="Infinity"
                   onMouseClicked="#onUnderReviewTileClick">
                <padding>
                   <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
@@ -77,7 +77,7 @@
 
             <!-- Completed Tile: certificate issued or degree completion recorded -->
             <VBox fx:id="completedTile" styleClass="dashboard-tile, tile-completed, clickable-tile" spacing="16.0" HBox.hgrow="ALWAYS"
-                  minWidth="100" maxWidth="Infinity" minHeight="180"
+                  minWidth="100" maxWidth="Infinity" minHeight="180" maxHeight="Infinity"
                   onMouseClicked="#onCompletedTileClick">
                <padding>
                   <Insets bottom="24.0" left="20.0" right="20.0" top="24.0" />
@@ -92,8 +92,8 @@
          </HBox>
          
          <!-- LEFT COLUMN - ROW 2: Email Status -->
-         <VBox styleClass="dashboard-tile, tile-scheduler" spacing="18.0" VBox.vgrow="NEVER" 
-               minHeight="0" maxHeight="Infinity">
+         <VBox styleClass="dashboard-tile, tile-scheduler" spacing="18.0" VBox.vgrow="ALWAYS"
+               minHeight="180" prefHeight="180" maxHeight="Infinity">
             <padding>
                <Insets bottom="22.0" left="22.0" right="22.0" top="22.0" />
             </padding>
@@ -156,7 +156,7 @@
          
          <!-- LEFT COLUMN - ROW 3: Quick Export -->
          <VBox styleClass="dashboard-tile, tile-actions" spacing="18.0" VBox.vgrow="ALWAYS" 
-               minHeight="120" maxHeight="Infinity">
+               minHeight="180" prefHeight="180" maxHeight="Infinity">
             <padding>
                <Insets bottom="22.0" left="22.0" right="22.0" top="22.0" />
             </padding>
@@ -203,15 +203,38 @@
          
       </VBox>
       
-      <!-- RIGHT COLUMN (40% width) - Two Rows -->
+      <!-- RIGHT COLUMN (40% width) - Upcoming starts and deadline work -->
       <VBox spacing="20.0" HBox.hgrow="ALWAYS" minWidth="250" maxWidth="Infinity">
          <HBox.margin>
             <Insets />
          </HBox.margin>
          
-         <!-- RIGHT COLUMN - ROW 1: Approaching Deadlines -->
+         <!-- RIGHT COLUMN - ROW 1: Upcoming starts with registration email pending -->
+         <VBox fx:id="upcomingStartsTile" styleClass="dashboard-tile, tile-deadline, clickable-tile" spacing="12.0" VBox.vgrow="ALWAYS"
+               minHeight="180" prefHeight="180" maxHeight="Infinity"
+               onMouseClicked="#onUpcomingStartsTileClick">
+            <padding>
+               <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
+            </padding>
+            <HBox alignment="CENTER_LEFT" spacing="8.0" VBox.vgrow="NEVER">
+               <SvgIcon icon="calendar-week" iconSize="22" styleClass="icon-primary" />
+               <Label styleClass="tile-title" text="%dashboard.start.title" />
+               <Region HBox.hgrow="ALWAYS" />
+               <SvgIcon fx:id="upcomingStartsArrowIcon" icon="arrow-top-right-thin-circle-outline" iconSize="32" styleClass="tile-arrow-icon, icon-muted" />
+            </HBox>
+            <ScrollPane fitToWidth="true" fitToHeight="false" pannable="true" VBox.vgrow="ALWAYS" onScroll="#scrollTileList"
+                        hbarPolicy="NEVER" vbarPolicy="NEVER" styleClass="edge-to-edge">
+               <VBox fx:id="upcomingStartsList" spacing="8.0" minHeight="0">
+                  <padding>
+                     <Insets bottom="5.0" top="5.0" />
+                  </padding>
+               </VBox>
+            </ScrollPane>
+         </VBox>
+
+         <!-- RIGHT COLUMN - ROW 2: Approaching Deadlines -->
          <VBox fx:id="deadlineTile" styleClass="dashboard-tile, tile-deadline, clickable-tile" spacing="12.0" VBox.vgrow="ALWAYS" 
-               minHeight="280" maxHeight="Infinity"
+               minHeight="180" prefHeight="180" maxHeight="Infinity"
                onMouseClicked="#onDeadlineTileClick">
             <padding>
                <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
@@ -222,8 +245,8 @@
                <Region HBox.hgrow="ALWAYS" />
                <SvgIcon fx:id="deadlineArrowIcon" icon="arrow-top-right-thin-circle-outline" iconSize="32" styleClass="tile-arrow-icon, icon-muted" />
             </HBox>
-            <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
-                        hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
+            <ScrollPane fitToWidth="true" fitToHeight="false" pannable="true" VBox.vgrow="ALWAYS" onScroll="#scrollTileList"
+                        hbarPolicy="NEVER" vbarPolicy="NEVER" styleClass="edge-to-edge">
                <VBox fx:id="deadlinesList" spacing="8.0" minHeight="0">
                   <padding>
                      <Insets bottom="5.0" top="5.0" />
@@ -233,9 +256,9 @@
             </ScrollPane>
          </VBox>
          
-         <!-- RIGHT COLUMN - ROW 2: Overdue Theses -->
+         <!-- RIGHT COLUMN - ROW 3: Overdue Theses -->
          <VBox fx:id="overdueTile" styleClass="dashboard-tile, tile-overdue, clickable-tile" spacing="12.0" VBox.vgrow="ALWAYS" 
-               minHeight="280" maxHeight="Infinity"
+               minHeight="180" prefHeight="180" maxHeight="Infinity"
                onMouseClicked="#onOverdueTileClick">
             <padding>
                <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
@@ -246,8 +269,8 @@
                <Region HBox.hgrow="ALWAYS" />
                <SvgIcon fx:id="overdueArrowIcon" icon="arrow-top-right-thin-circle-outline" iconSize="32" styleClass="tile-arrow-icon, icon-muted" />
             </HBox>
-            <ScrollPane fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" 
-                        hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="edge-to-edge">
+            <ScrollPane fitToWidth="true" fitToHeight="false" pannable="true" VBox.vgrow="ALWAYS" onScroll="#scrollTileList"
+                        hbarPolicy="NEVER" vbarPolicy="NEVER" styleClass="edge-to-edge">
                <VBox fx:id="overdueList" spacing="8.0" minHeight="0">
                   <padding>
                      <Insets bottom="5.0" top="5.0" />

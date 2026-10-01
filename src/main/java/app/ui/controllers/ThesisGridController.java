@@ -1870,6 +1870,32 @@ public class ThesisGridController {
         loadData();
         updateDisplay();
     }
+
+    /** Show active theses starting in the next seven days whose registration email is pending. */
+    public void applyUpcomingStartFilter() {
+        currentFilters = new FilterCriteria();
+        filterValues.clear();
+        currentSearchKeyword = null;
+        searchField.clear();
+        currentPage = 0;
+
+        LocalDate today = LocalDate.now();
+        currentFilters.setStartDateFrom(today);
+        currentFilters.setStartDateTo(today.plusDays(7));
+        currentFilters.setPendingEmailType("registration");
+        currentFilters.setThesisStatus("active");
+        filterValues.put("startDateFrom", today);
+        filterValues.put("startDateTo", today.plusDays(7));
+        filterValues.put("pendingEmailType", "registration");
+        filterValues.put("thesisStatus", "active");
+
+        colStartDate.setSortType(TableColumn.SortType.ASCENDING);
+        tableView.getSortOrder().setAll(colStartDate);
+        currentSortField = "startDate";
+        currentSortAscending = true;
+        loadData();
+        updateDisplay();
+    }
     
     private void updateActiveFiltersDisplay() {
         // Show if search is active OR filters are active

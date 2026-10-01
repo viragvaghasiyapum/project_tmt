@@ -122,7 +122,7 @@
          </padding>
          
          <!-- Dashboard Content -->
-         <fx:include fx:id="dashboardContent" source="dashboard.fxml" />
+         <fx:include fx:id="dashboardContent" source="dashboard.fxml" VBox.vgrow="ALWAYS" />
          
          <!-- Lazy-loaded Content Hosts (Initially Hidden) -->
          <StackPane fx:id="thesisGridHost" visible="false" managed="false" />

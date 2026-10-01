@@ -1152,6 +1152,29 @@ public class ThesisService {
             return List.of();
         }
     }
+
+    /**
+     * Registration emails still to send for theses starting within the given window.
+     * The same eligibility rules are used by the dashboard drill-down filter.
+     */
+    public List<Thesis> getUpcomingRegistrationStarts(LocalDate fromDate, LocalDate throughDate) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            String hql = "FROM Thesis t WHERE t.startDate >= :fromDate " +
+                "AND t.startDate <= :throughDate " +
+                "AND " + NOT_COMPLETED_HQL + " AND t.submittedDate IS NULL " +
+                "AND (t.registrationEmailSent = false OR t.registrationEmailSent IS NULL) " +
+                "ORDER BY t.startDate ASC, t.id ASC";
+            return session.createQuery(hql, Thesis.class)
+                .setParameter("fromDate", fromDate)
+                .setParameter("throughDate", throughDate)
+                .setMaxResults(4)
+                .setReadOnly(true)
+                .getResultList();
+        } catch (Exception e) {
+            LogManager.logSystemError("Error getting upcoming registration starts: ", e);
+            return List.of();
+        }
+    }
     
     public List<Thesis> getOverdueTheses() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {

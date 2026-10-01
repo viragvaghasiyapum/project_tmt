@@ -2,7 +2,9 @@ package app.ui.controllers;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
 import javafx.geometry.Insets;
@@ -36,6 +38,8 @@ public class DashboardController {
     @FXML private SvgIcon deadlineArrowIcon;
     @FXML private VBox overdueList;
     @FXML private SvgIcon overdueArrowIcon;
+    @FXML private VBox upcomingStartsList;
+    @FXML private SvgIcon upcomingStartsArrowIcon;
     @FXML private Label pendingRegistrationCount;
     @FXML private Label pendingSubmissionCount;
     @FXML private Label pendingDeadlineCount;
@@ -45,6 +49,7 @@ public class DashboardController {
     
     private List<DeadlineItem> allDeadlines;
     private List<DeadlineItem> allOverdue;
+    private List<StartItem> allUpcomingStarts;
     private final int MAX_VISIBLE_ITEMS = 3;
     private ThesisService thesisService;
     private CsvImportExportService csvService;
@@ -150,6 +155,66 @@ public class DashboardController {
         
         return item;
     }
+
+    private void updateUpcomingStartsDisplay() {
+        upcomingStartsList.getChildren().clear();
+        if (allUpcomingStarts.isEmpty()) {
+            Label emptyLabel = new Label(i18n.getString("dashboard.empty.nostarts"));
+            emptyLabel.setWrapText(true);
+            emptyLabel.setStyle("-fx-text-fill: #9ca3af; -fx-font-style: italic; -fx-padding: 20px; -fx-background-color: transparent;");
+            upcomingStartsList.getChildren().add(emptyLabel);
+            upcomingStartsArrowIcon.getStyleClass().remove("tile-arrow-icon-filled");
+            return;
+        }
+
+        if (allUpcomingStarts.size() > MAX_VISIBLE_ITEMS) {
+            if (!upcomingStartsArrowIcon.getStyleClass().contains("tile-arrow-icon-filled")) {
+                upcomingStartsArrowIcon.getStyleClass().add("tile-arrow-icon-filled");
+            }
+        } else {
+            upcomingStartsArrowIcon.getStyleClass().remove("tile-arrow-icon-filled");
+        }
+
+        for (StartItem start : allUpcomingStarts) {
+            HBox row = new HBox(10);
+            row.getStyleClass().add("deadline-item");
+            Label studentId = new Label(start.studentId());
+            studentId.getStyleClass().add("deadline-id");
+            VBox details = new VBox(2);
+            HBox.setHgrow(details, javafx.scene.layout.Priority.ALWAYS);
+            Label name = new Label(start.studentName());
+            name.getStyleClass().add("deadline-title");
+            name.setWrapText(true);
+            Label date = new Label(start.startDate().format(DateTimeFormatter.ofPattern("MMM dd, yyyy")));
+            long daysUntilStart = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), start.startDate());
+            date.getStyleClass().add(daysUntilStart <= 3 ? "deadline-critical" : "deadline-urgent");
+            details.getChildren().addAll(name, date);
+            row.getChildren().addAll(studentId, details);
+            upcomingStartsList.getChildren().add(row);
+        }
+    }
+
+    /** Scroll a tile's list without showing a platform scrollbar. */
+    @FXML
+    private void scrollTileList(ScrollEvent event) {
+        if (!(event.getSource() instanceof ScrollPane scrollPane)
+                || scrollPane.getContent() == null) {
+            return;
+        }
+        double overflow = scrollPane.getContent().getLayoutBounds().getHeight()
+            - scrollPane.getViewportBounds().getHeight();
+        if (overflow <= 0) {
+            return;
+        }
+        double oldValue = scrollPane.getVvalue();
+        double valueRange = scrollPane.getVmax() - scrollPane.getVmin();
+        double newValue = Math.max(scrollPane.getVmin(), Math.min(scrollPane.getVmax(),
+            oldValue - event.getDeltaY() * valueRange / overflow));
+        if (newValue != oldValue) {
+            scrollPane.setVvalue(newValue);
+            event.consume();
+        }
+    }
     
     @FXML
     private void refreshDashboard() {
@@ -193,6 +258,8 @@ public class DashboardController {
             snapshot.completed = stats[2];
             snapshot.upcomingTheses = thesisService.getUpcomingDeadlines();
             snapshot.overdueTheses = thesisService.getOverdueTheses();
+            LocalDate today = LocalDate.now();
+            snapshot.upcomingStarts = thesisService.getUpcomingRegistrationStarts(today, today.plusDays(7));
 
             int reminderDays = Integer.parseInt(configService.getValue("general", "deadline_reminder_days", "7"));
             LocalDate checkDate = LocalDate.now().plusDays(reminderDays);
@@ -222,6 +289,15 @@ public class DashboardController {
             .collect(Collectors.toList());
         updateOverdueDisplay();
 
+        allUpcomingStarts = snapshot.upcomingStarts.stream()
+            .map(t -> new StartItem(
+                t.getStudentId(),
+                ((t.getName() == null ? "" : t.getName()) + " " +
+                    (t.getSurname() == null ? "" : t.getSurname())).trim(),
+                t.getStartDate()))
+            .collect(Collectors.toList());
+        updateUpcomingStartsDisplay();
+
         pendingRegistrationCount.setText(String.valueOf(snapshot.pendingRegistrationCount));
         pendingSubmissionCount.setText(String.valueOf(snapshot.pendingSubmissionCount));
         pendingDeadlineCount.setText(String.valueOf(snapshot.pendingDeadlineCount));
@@ -233,6 +309,7 @@ public class DashboardController {
         long completed = 0;
         List<Thesis> upcomingTheses = List.of();
         List<Thesis> overdueTheses = List.of();
+        List<Thesis> upcomingStarts = List.of();
         long pendingRegistrationCount = 0;
         long pendingSubmissionCount = 0;
         long pendingDeadlineCount = 0;
@@ -295,6 +372,13 @@ public class DashboardController {
     private void onOverdueTileClick(MouseEvent event) {
         if (mainController != null) {
             mainController.showThesisGridWithDeadlineFilter("overdue");
+        }
+    }
+
+    @FXML
+    private void onUpcomingStartsTileClick(MouseEvent event) {
+        if (mainController != null) {
+            mainController.showThesisGridWithUpcomingStartFilter();
         }
     }
     
@@ -446,5 +530,8 @@ public class DashboardController {
         public String getThesisId() { return thesisId; }
         public String getTitle() { return title; }
         public LocalDate getDeadline() { return deadline; }
+    }
+
+    private record StartItem(String studentId, String studentName, LocalDate startDate) {
     }
 }
